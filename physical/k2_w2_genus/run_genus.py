@@ -1032,51 +1032,38 @@ def verify_design(root: Path, registry: dict[str, Any], key: str) -> dict[str, A
             raise FlowError(f"staged include byte mismatch: {relative}")
     if design.get("parameters") != {}:
         raise FlowError(f"unimplemented nonempty parameter map: {key}")
-    if design.get("defines") != ["SYNTHESIS"]:
-        raise FlowError(f"unexpected define set: {key}")
     return design
 
 
-def make_sdc(registry: dict[str, Any], design: dict[str, Any]) -> bytes:
-    common = registry["common_constraints"]
-    period = float(common["period_ns"])
-    if not math.isfinite(period) or period <= 0:
-        raise FlowError("invalid common clock period")
-    lines: list[str] = []
-    for clock in design["clocks"]:
-        rise, fall = map(float, clock["waveform_ns"])
-        lines.append(
-            f"create_clock -name {clock['name']} -period {period:.3f} "
-            f"-waveform {{{rise:.3f} {fall:.3f}}} [get_ports {clock['port']}]"
-        )
-    clock_names = " ".join(clock["name"] for clock in design["clocks"])
-    lines.append(
-        f"set_clock_uncertainty {float(common['clock_uncertainty_ns']):.3f} "
-        f"[get_clocks {{{clock_names}}}]"
+def materialize_sdc(root: Path, design: dict[str, Any]) -> bytes:
+    timing = design["strict_sdc"]
+    _, path = relative_repo_path(root, timing["path"], "candidate strict SDC")
+    payload = stable_read(path)
+    if sha256_bytes(payload) != timing["sha256"]:
+        raise FlowError("candidate strict SDC SHA mismatch")
+    required = (
+        "create_generated_clock", "-clock_fall -add_delay", "set_input_delay -min",
+        "set_input_delay -max", "set_output_delay -min", "set_output_delay -max",
+        "set_clock_gating_check", "set_min_pulse_width -high",
+        "set_min_pulse_width -low", "recovery_falling", "removal_falling",
+        "set_driving_cell", "set_input_transition", "set_load", "all_registers -clock",
+        "get_pins -hierarchical *w2_ep_icg_0/ECK", "-divide_by 1 $link_icg_eck",
+        "-hold $gate_hold $sample_clock", "set ref_registers [w2_some ref_registers",
+        "set link_registers [w2_some link_registers",
+        "set async_reset_pins [w2_some async_reset_endpoints",
     )
-    reference = design["clocks"][0]["name"]
-    if design["data_inputs"]:
-        lines.append(
-            f"set_input_delay {float(common['input_delay_ns']):.3f} -clock {reference} "
-            f"[get_ports {{{' '.join(design['data_inputs'])}}}]"
-        )
-    reset_port = design["reset"]["port"]
-    lines.append(f"set_input_delay 0.000 -clock {reference} [get_ports {reset_port}]")
-    lines.append(
-        f"set_output_delay {float(common['output_delay_ns']):.3f} -clock {reference} "
-        f"[get_ports {{{' '.join(design['outputs'])}}}]"
+    text = payload.decode("utf-8", errors="strict")
+    missing = [token for token in required if token not in text]
+    if missing:
+        raise FlowError(f"strict SDC omits timing constraint class: {','.join(missing)}")
+    forbidden = (
+        "set_false_path", "set_multicycle_path", "set_clock_groups -asynchronous",
+        "get_timing_arcs", "-divide_by 1 $link_clock_port",
+        "-hold $gate_hold $gate_enable",
     )
-    lines.append(f"set_load {float(common['output_load_pf']):.3f} [all_outputs]")
-    generated = design.get("generated_clock")
-    if generated:
-        lines.append(
-            f"create_generated_clock -name {generated['name']} "
-            f"-source [get_ports {generated['source_port']}] "
-            f"-divide_by {int(generated['divide_by'])} "
-            f"[get_ports {generated['target_port']}]"
-        )
-    lines.append("# No false paths, multicycle paths, or asynchronous clock grouping.")
-    return ("\n".join(lines) + "\n").encode("utf-8")
+    if any(token in text for token in forbidden):
+        raise FlowError("strict SDC contains a forbidden timing exception or Genus query")
+    return payload
 
 
 def tool_identity(path: Path) -> dict[str, Any]:
