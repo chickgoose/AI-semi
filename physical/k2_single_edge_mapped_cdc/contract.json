@@ -1,0 +1,61 @@
+{
+  "schema": "k2_single_edge_mapped_cdc_contract_v1",
+  "status": "DRAFT_STRUCTURAL_GATE_RELEASE_HOLD",
+  "candidate_order": ["a2_single_edge", "a3_single_edge"],
+  "tops": {
+    "a2_single_edge": "a2_batched_iwrr_single_edge_top",
+    "a3_single_edge": "a3_exact_scalar_prefix_k2_single_edge_top"
+  },
+  "ordered_top_abi": [
+    {"name": "clk_i", "direction": "input", "width": 1},
+    {"name": "rst_i", "direction": "input", "width": 1},
+    {"name": "link_enable_i", "direction": "input", "width": 1},
+    {"name": "source_pending_i", "direction": "input", "width": 16},
+    {"name": "source_accept_o", "direction": "output", "width": 16},
+    {"name": "accept_count_o", "direction": "output", "width": 2},
+    {"name": "accept_addr0_o", "direction": "output", "width": 4},
+    {"name": "accept_addr1_o", "direction": "output", "width": 4},
+    {"name": "link_valid_o", "direction": "output", "width": 1},
+    {"name": "link_addr0_o", "direction": "output", "width": 4},
+    {"name": "link_addr1_o", "direction": "output", "width": 4},
+    {"name": "retire_valid_o", "direction": "output", "width": 2},
+    {"name": "retire_addr0_o", "direction": "output", "width": 4},
+    {"name": "retire_addr1_o", "direction": "output", "width": 4},
+    {"name": "protocol_error_o", "direction": "output", "width": 1},
+    {"name": "drain_idle_o", "direction": "output", "width": 1}
+  ],
+  "clock": {
+    "name": "single_edge_clk",
+    "port": "clk_i",
+    "edge": "posedge",
+    "generated_clocks_allowed": false,
+    "gated_clocks_allowed": false,
+    "falling_clocks_allowed": false,
+    "unknown_clocks_allowed": false
+  },
+  "reset": {
+    "port": "rst_i",
+    "semantics": "SYNCHRONOUS_ACTIVE_HIGH",
+    "latches_allowed": false,
+    "asynchronous_controls_allowed": false,
+    "data_cone_binding_required_without_dedicated_sync_pin": true
+  },
+  "vectorless_binding": {
+    "receipt_schema": "k2_single_edge_vectorless_diagnostic_receipt_v2",
+    "receipt_status": "DIAGNOSTIC_COMPLETE_UNVERIFIED",
+    "evidence_class": "GENUS_MAPPED_A2_A3_SINGLE_EDGE_DEFAULT_VECTORLESS_DIAGNOSTIC",
+    "required_artifact_roles": ["mapped_netlist", "mapped_sdc", "report_power"]
+  },
+  "analysis": {
+    "schema": "k2_single_edge_mapped_cdc_analysis_v1",
+    "accepted_origin": "EXTERNAL_MAPPED_CELL_CLASSIFIER",
+    "allowed_instance_kinds": ["combinational", "sequential", "clock_buffer"],
+    "forbidden_instance_kinds": ["latch", "clock_gate", "clock_generator", "unknown"]
+  },
+  "decision": {
+    "success_status": "PASS_BOUNDED_STRUCTURAL_MAPPED_CDC_RDC",
+    "comparison_ready": false,
+    "release_authority": false,
+    "maximum_decision": "HOLD_UNAUTHENTICATED_ANALYZER_AND_PRODUCER"
+  }
+}
