@@ -1,7 +1,7 @@
 {
   "schema": "redred-local-runner-manifest-v1",
-  "profile": "redred-related-local-321",
-  "expected_total_tests": 321,
+  "profile": "redred-related-local-325",
+  "expected_total_tests": 325,
   "allowed_parent_environment": [
     "PATH"
   ],
@@ -80,7 +80,7 @@
     },
     {
       "id": "endpoint_physical_local_compatibility",
-      "expected_tests": 37,
+      "expected_tests": 41,
       "timeout_seconds": 300,
       "argv": ["{bash}", "tests/k2_single_edge_endpoint/run_all.sh"],
       "env": {}

@@ -34,7 +34,7 @@ PRODUCTION_INVENTORY = {
     "native_campaign": (Path("tests/redred_single_edge_campaign"), 112),
     "native_aggregate_adversarial": (
         Path("tests/redred_native_adapter_aggregate_adversarial"), 13),
-    "endpoint_physical_local_compatibility": (Path("tests/k2_single_edge_endpoint"), 37),
+    "endpoint_physical_local_compatibility": (Path("tests/k2_single_edge_endpoint"), 41),
     "vectorless_diagnostic": (Path("tests/k2_single_edge_vectorless"), 30),
     "system_goal_policy": (Path("tests/redred_system_goal"), 36),
     "current_final_selection": (Path("tests/redred_final_selection"), 19),
@@ -58,11 +58,11 @@ def write_json(path: Path, value: object) -> None:
 
 
 class ProductionManifestTests(unittest.TestCase):
-    def test_manifest_is_exact_321_inventory(self) -> None:
+    def test_manifest_is_exact_325_inventory(self) -> None:
         manifest, _ = RUNNER.load_manifest(ROOT)
         rows = {row["id"]: row["expected_tests"] for row in manifest["suites"]}
         self.assertEqual(rows, {key: value[1] for key, value in PRODUCTION_INVENTORY.items()})
-        self.assertEqual(sum(rows.values()), 321)
+        self.assertEqual(sum(rows.values()), 325)
 
     def test_source_test_methods_match_manifest_counts(self) -> None:
         observed: dict[str, int] = {}
@@ -79,7 +79,7 @@ class ProductionManifestTests(unittest.TestCase):
         self.assertEqual(observed, {
             key: value[1] for key, value in PRODUCTION_INVENTORY.items()
         })
-        self.assertEqual(sum(observed.values()), 321)
+        self.assertEqual(sum(observed.values()), 325)
 
     def test_required_object_closure_is_available_and_ancestral(self) -> None:
         manifest, _ = RUNNER.load_manifest(ROOT)
@@ -115,7 +115,7 @@ class FixtureRepository:
             "import os, sys\n"
             "assert 'REDRED_SECRET' not in os.environ\n"
             "print('fixture stdout')\n"
-            "sys.stderr.write('Ran 321 tests in 0.001s\\n')\n",
+            "sys.stderr.write('Ran 325 tests in 0.001s\\n')\n",
             encoding="utf-8",
         )
         self.tracked.write_text("original\n", encoding="utf-8")
@@ -124,13 +124,13 @@ class FixtureRepository:
         self.manifest_path = self.repo / "tools/redred_local_runner/manifest.json"
         self.manifest = {
             "schema": "redred-local-runner-manifest-v1",
-            "profile": "redred-related-local-321",
-            "expected_total_tests": 321,
+            "profile": "redred-related-local-325",
+            "expected_total_tests": 325,
             "allowed_parent_environment": ["PATH"],
             "required_git_objects": [{"role": "fixture_base", "commit": self.base}],
             "suites": [{
                 "id": "fixture_suite",
-                "expected_tests": 321,
+                "expected_tests": 325,
                 "timeout_seconds": 30,
                 "argv": ["{python}", "-B", "fixture/suite.py"],
                 "env": {},
@@ -169,13 +169,13 @@ class RunnerBehaviorTests(unittest.TestCase):
             receipt = RUNNER.run_profile(
                 self.fixture.repo, self.fixture.head, self.receipt_path())
         self.assertEqual(receipt["status"], "PASS")
-        self.assertEqual(receipt["totals"]["observed"], 321)
+        self.assertEqual(receipt["totals"]["observed"], 325)
         self.assertEqual(receipt["totals"]["suite_count_executed"], 1)
         row = receipt["suites"][0]
         self.assertEqual(row["stdout_sha256"], hashlib.sha256(b"fixture stdout\n").hexdigest())
         self.assertEqual(
             row["stderr_sha256"],
-            hashlib.sha256(b"Ran 321 tests in 0.001s\n").hexdigest(),
+            hashlib.sha256(b"Ran 325 tests in 0.001s\n").hexdigest(),
         )
         persisted = json.loads(self.receipt_path().read_text(encoding="utf-8"))
         unsigned = dict(persisted)
@@ -236,7 +236,7 @@ class RunnerBehaviorTests(unittest.TestCase):
             "from pathlib import Path\n"
             "import sys\n"
             "Path('fixture/tracked.txt').write_text('mutated\\n')\n"
-            "sys.stderr.write('Ran 321 tests in 0.001s\\n')\n",
+            "sys.stderr.write('Ran 325 tests in 0.001s\\n')\n",
             encoding="utf-8",
         )
         self.fixture.commit("mutating suite")

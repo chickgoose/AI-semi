@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Non-destructive, fail-closed runner for the REDRED 321-test local profile."""
+"""Non-destructive, fail-closed runner for the REDRED 325-test local profile."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from typing import Any, Iterable
 ROOT = Path(__file__).resolve().parents[2]
 RUNNER_REL = Path("tools/redred_local_runner/runner.py")
 MANIFEST_REL = Path("tools/redred_local_runner/manifest.json")
-EXPECTED_PROFILE_TOTAL = 321
+EXPECTED_PROFILE_TOTAL = 325
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 TEST_COUNT = re.compile(rb"(?:^|\n)Ran ([0-9]+) tests? in [^\n]+")
 PLACEHOLDERS = {"{python}", "{bash}", "{repo}", "{attempt}"}
@@ -101,7 +101,7 @@ def load_manifest(repo: Path) -> tuple[dict[str, Any], bytes]:
     }, "runner manifest")
     if manifest["schema"] != "redred-local-runner-manifest-v1":
         raise RunnerError("unsupported runner manifest schema")
-    if manifest["profile"] != "redred-related-local-321":
+    if manifest["profile"] != "redred-related-local-325":
         raise RunnerError("unexpected runner profile")
     if manifest["expected_total_tests"] != EXPECTED_PROFILE_TOTAL:
         raise RunnerError(f"manifest total must be exactly {EXPECTED_PROFILE_TOTAL}")
@@ -397,7 +397,7 @@ def run_profile(repo: Path, expected_commit: str, receipt_path: Path) -> dict[st
     descriptor = reserve_receipt(receipt_path, repo)
     receipt: dict[str, Any] = {
         "schema": "redred-local-run-receipt-v1",
-        "profile": "redred-related-local-321",
+        "profile": "redred-related-local-325",
         "started_utc": utc_now(),
         "finished_utc": None,
         "status": "FAIL",
@@ -531,7 +531,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"REDRED_LOCAL_RUNNER_FAIL receipt={args.receipt} error={result['error']}",
               file=sys.stderr)
         return 1
-    print(f"REDRED_LOCAL_321_PASS receipt={args.receipt} sha256={result['receipt_sha256']}")
+    print(f"REDRED_LOCAL_325_PASS receipt={args.receipt} sha256={result['receipt_sha256']}")
     return 0
 
 
