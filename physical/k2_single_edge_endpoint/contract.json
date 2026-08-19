@@ -161,6 +161,7 @@
     "physical": {
       "process_node_nm": "45",
       "site": "CoreSite",
+      "site_normalization": "REPLACE_BUFX2_WITH_BUFX4_AND_DONT_USE_BUFX2",
       "aspect_ratio": "1.0",
       "core_utilization": "0.35",
       "core_margin_um": "10",
@@ -177,7 +178,7 @@
   "flow_templates": {
     "genus": {"path": "physical/k2_single_edge_endpoint/genus_single_edge.tcl", "sha256": "305cee38d5d1aec67d9367bb56c2700501a49fea62c0c8ed8c21d30033a4ce79"},
     "innovus_mmmc": {"path": "physical/k2_single_edge_endpoint/innovus_mmmc_single_edge.tcl", "sha256": "425fed71eeb06b39ed2f598eca8f9b938d67e9c140cc6930e2f65e6b087d92e9"},
-    "innovus": {"path": "physical/k2_single_edge_endpoint/innovus_single_edge.tcl", "sha256": "d749be4794b5b6c197b8284dbf1858c233860ef3e3d005c1ff4c8d76c7763bbf"}
+    "innovus": {"path": "physical/k2_single_edge_endpoint/innovus_single_edge.tcl", "sha256": "7e4877033b35b5fdf519b71f28840adfc89f4b87e9e7f5b839254091b0cc6b8c"}
   },
   "commands": {
     "genus_argv_tail": ["-batch", "-files", "physical/k2_single_edge_endpoint/genus_single_edge.tcl"],
@@ -196,12 +197,24 @@
     "nonzero_artifact_evidence_classification": "UNBOUND_NONZERO_EXIT_FILES_NOT_LEDGER_ELIGIBLE",
     "local_tests_must_not_invoke_real_tools": true
   },
+  "bounded_eco": {
+    "schema": "k2_single_edge_eco_iteration_receipt_v1",
+    "monotonic_epsilon_ns": 0.000001,
+    "final_hold_target_slack_ns": 0.005,
+    "phases": [
+      {"role": "eco_hold_pre_setup", "path": "innovus/reports/eco_hold_pre_setup.machine", "phase": "pre_setup_hold", "view": "se_hold_view", "check": "hold", "optimizer": "postRoute_hold", "allow_setup_tns_degrade": "true", "max_iterations": 3},
+      {"role": "eco_setup_recovery", "path": "innovus/reports/eco_setup_recovery.machine", "phase": "setup_recovery", "view": "se_setup_view", "check": "setup", "optimizer": "postRoute", "allow_setup_tns_degrade": "NA", "max_iterations": 6},
+      {"role": "eco_hold_final", "path": "innovus/reports/eco_hold_final.machine", "phase": "final_hold_reclosure", "view": "se_hold_view", "check": "hold", "optimizer": "postRoute_hold", "allow_setup_tns_degrade": "true", "max_iterations": 3}
+    ],
+    "all_phases_must_close": true,
+    "final_setup_and_hold_remeasured_after_last_eco": true
+  },
   "artifact_ledger": {
     "schema": "k2_single_edge_artifact_ledger_v2",
     "required_roles": [
       "genus_execution_receipt", "genus_log", "genus_timing", "genus_area", "genus_check_design", "genus_timing_intent", "genus_qor", "genus_power", "genus_clocks",
       "mapped_netlist", "mapped_sdc", "mapped_sdf",
-      "innovus_execution_receipt", "innovus_log", "setup_timing", "setup_timing_machine", "hold_timing", "hold_timing_machine",
+      "innovus_execution_receipt", "innovus_log", "eco_hold_pre_setup", "eco_setup_recovery", "eco_hold_final", "setup_timing", "setup_timing_machine", "hold_timing", "hold_timing_machine",
       "postroute_area", "postroute_power", "check_timing", "check_design_pre_place", "check_place", "check_design_post_route", "route",
       "drc", "antenna", "connectivity", "pg_connectivity",
       "postroute_netlist", "postroute_sdf", "postroute_spef", "innovus_database_manifest",
@@ -209,7 +222,7 @@
     ],
     "each_row_requires": ["role", "path", "sha256", "size_bytes", "producer_command_sha256"],
     "native_zero_violation_roles": ["drc", "antenna", "connectivity", "pg_connectivity"],
-    "timing_closure_roles": ["setup_timing_machine", "hold_timing_machine"]
+    "timing_closure_roles": ["eco_hold_pre_setup", "eco_setup_recovery", "eco_hold_final", "setup_timing_machine", "hold_timing_machine"]
   },
   "qualification": {
     "static_preflight_may_pass": true,
@@ -220,6 +233,9 @@
     "clean_native_logs_required": true,
     "producer_authentication_available": false,
     "zero_setup_and_hold_violations_required": true,
+    "bounded_eco_receipts_required": true,
+    "bounded_eco_all_phases_closed_required": true,
+    "final_timing_must_match_post_eco_state": true,
     "zero_drc_antenna_and_connectivity_required": true,
     "no_unconstrained_or_missing_io_load_checks_required": true,
     "exact_native_report_context_required": true,
