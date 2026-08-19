@@ -1,0 +1,140 @@
+{
+  "schema": "redred-local-runner-manifest-v1",
+  "profile": "redred-related-local-321",
+  "expected_total_tests": 321,
+  "allowed_parent_environment": [
+    "PATH"
+  ],
+  "required_git_objects": [
+    {
+      "role": "synthetic_v2_publication",
+      "commit": "0d5a1da74fb5a45e567f6b05a555d6a5db698147"
+    },
+    {
+      "role": "system_goal_subordinate_diagnostics",
+      "commit": "119133d39ec7bbf4e341e515b784cfcb00e27c29"
+    },
+    {
+      "role": "final_selection_policy",
+      "commit": "3b3a4269344cd4e3f792e59a3364ee906ea1de7d"
+    },
+    {
+      "role": "public_v2_validator",
+      "commit": "429dbcb80cb14b04d185353d7a2f92c36238701b"
+    },
+    {
+      "role": "single_edge_endpoint_integration",
+      "commit": "4ce4836fab1309d3468db8e660d2da9af371f784"
+    },
+    {
+      "role": "local_rtl_server_compatibility",
+      "commit": "527bf36451229e630c162369732475f5fbd8458c"
+    },
+    {
+      "role": "historical_6p5ns_reference",
+      "commit": "61de7fdbd3b3160d3ce91dcb3ce0a1cc5fc4d078"
+    },
+    {
+      "role": "native_campaign_receipt",
+      "commit": "653d05258731ff8a01c3b8fa8303ded7af5b1155"
+    },
+    {
+      "role": "compile_compatible_vectorless_contract",
+      "commit": "6885bfb105cc2a11c81cc61a1f734dbd59c5f509"
+    },
+    {
+      "role": "hardened_single_edge_rtl",
+      "commit": "6fc5e167918fa4c54786c9a3abb5f60ecd8b991b"
+    },
+    {
+      "role": "hardened_single_edge_replay",
+      "commit": "72491e45a35e6883bd4ee65d5c30409c108ab190"
+    },
+    {
+      "role": "single_edge_qna_boundary",
+      "commit": "775ec4ba081c611cac88d4d75b05a1da3c68a543"
+    },
+    {
+      "role": "known_motion_provenance",
+      "commit": "78eb019c56f2aab4b844c0fe925a5f2252fca256"
+    },
+    {
+      "role": "endpoint_vectorless_compile_abi",
+      "commit": "800b4c51652fa665d37a8634a54394eba36d038c"
+    }
+  ],
+  "suites": [
+    {
+      "id": "native_campaign",
+      "expected_tests": 112,
+      "timeout_seconds": 900,
+      "argv": ["{bash}", "tests/redred_single_edge_campaign/run_all.sh"],
+      "env": {}
+    },
+    {
+      "id": "native_aggregate_adversarial",
+      "expected_tests": 13,
+      "timeout_seconds": 180,
+      "argv": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tests/redred_native_adapter_aggregate_adversarial", "-p", "test_*.py", "-v"],
+      "env": {}
+    },
+    {
+      "id": "endpoint_physical_local_compatibility",
+      "expected_tests": 37,
+      "timeout_seconds": 300,
+      "argv": ["{bash}", "tests/k2_single_edge_endpoint/run_all.sh"],
+      "env": {}
+    },
+    {
+      "id": "vectorless_diagnostic",
+      "expected_tests": 30,
+      "timeout_seconds": 300,
+      "argv": ["{bash}", "tests/k2_single_edge_vectorless/run_all.sh"],
+      "env": {}
+    },
+    {
+      "id": "system_goal_policy",
+      "expected_tests": 36,
+      "timeout_seconds": 300,
+      "argv": ["{bash}", "tests/redred_system_goal/run_all.sh"],
+      "env": {}
+    },
+    {
+      "id": "current_final_selection",
+      "expected_tests": 19,
+      "timeout_seconds": 180,
+      "argv": ["{bash}", "tests/redred_final_selection/run_all.sh"],
+      "env": {}
+    },
+    {
+      "id": "source_structure_pdk",
+      "expected_tests": 17,
+      "timeout_seconds": 180,
+      "argv": ["{bash}", "tests/redred_single_edge_pdk_legality/run_all.sh"],
+      "env": {}
+    },
+    {
+      "id": "source_cdc_rdc",
+      "expected_tests": 23,
+      "timeout_seconds": 300,
+      "argv": ["{bash}", "tests/redred_single_edge_cdc_rdc/run_all.sh"],
+      "env": {}
+    },
+    {
+      "id": "known_motion_coordinate",
+      "expected_tests": 24,
+      "timeout_seconds": 180,
+      "argv": ["{python}", "-B", "-m", "unittest", "discover", "-s", "tests/known_motion_coordinate", "-p", "test_*.py", "-v"],
+      "env": {}
+    },
+    {
+      "id": "historical_selector_quarantine",
+      "expected_tests": 10,
+      "timeout_seconds": 180,
+      "argv": ["{bash}", "tests/k2_final_selection/run_all.sh"],
+      "env": {
+        "K2_FINAL_SELECTION_OUT": "{attempt}/historical-selector.json"
+      }
+    }
+  ]
+}
