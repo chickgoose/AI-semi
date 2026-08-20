@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Final, Sequence
+from typing import Final, Iterator, Sequence
 
 
 Vector2 = tuple[float, float]
@@ -29,6 +29,7 @@ IN_FOV: Final = "in_fov"
 OUTSIDE_REFERENCE_IMAGE: Final = "outside_reference_image"
 BEHIND_REFERENCE: Final = "behind_reference"
 INVALID_DISTORTION: Final = "invalid_distortion"
+COORDINATE_OOF: Final = "coordinate_oof"
 
 WARP_STATUSES: Final = frozenset(
     {IN_FOV, OUTSIDE_REFERENCE_IMAGE, BEHIND_REFERENCE, INVALID_DISTORTION}
@@ -182,6 +183,19 @@ def quaternion_xyzw_to_world_camera_matrix(
             1.0 - 2.0 * (x * x + y * y),
         ),
     )
+
+
+def quaternion_xyzw_to_matrix(
+    quaternion_xyzw: Sequence[float],
+) -> Matrix3:
+    """Compatibility name for the active xyzw camera-to-world matrix.
+
+    This is intentionally a function instead of an assignment so that the
+    shorter public name has its own documented contract and traceback while
+    retaining exactly the same validation and numerical implementation.
+    """
+
+    return quaternion_xyzw_to_world_camera_matrix(quaternion_xyzw)
 
 
 def slerp_xyzw(
@@ -357,6 +371,42 @@ class RelativeGeometry:
         return self.rotation_reference_to_current
 
 
+def _world_camera_rotation(
+    value: WorldCameraPose | Sequence[float] | Sequence[Sequence[float]],
+    where: str,
+) -> Matrix3:
+    if isinstance(value, WorldCameraPose):
+        return value.rotation_world_camera
+    if isinstance(value, (tuple, list)) and len(value) == 4:
+        return quaternion_xyzw_to_world_camera_matrix(value)  # type: ignore[arg-type]
+    return _matrix3(value, where)  # type: ignore[arg-type]
+
+
+def relative_world_to_sensor(
+    reference_world_camera: WorldCameraPose
+    | Sequence[float]
+    | Sequence[Sequence[float]],
+    current_world_camera: WorldCameraPose
+    | Sequence[float]
+    | Sequence[Sequence[float]],
+) -> Matrix3:
+    """Return ``R_WCt.T @ R_WC0`` from two absolute camera-to-world inputs.
+
+    Each input may be a :class:`WorldCameraPose`, an xyzw quaternion, or a
+    finite 3x3 ``R_WC`` matrix.  The argument order is always reference then
+    current.  Translation is outside this rotation-only compatibility helper;
+    callers needing retained translation should use :func:`relative_geometry`.
+    """
+
+    reference_rotation = _world_camera_rotation(
+        reference_world_camera, "reference_world_camera"
+    )
+    current_rotation = _world_camera_rotation(
+        current_world_camera, "current_world_camera"
+    )
+    return matmul(transpose(current_rotation), reference_rotation)
+
+
 def relative_geometry(
     reference: WorldCameraPose, current: WorldCameraPose
 ) -> RelativeGeometry:
@@ -443,6 +493,32 @@ class UndistortionResult:
         elif self.x_undistorted is not None or self.y_undistorted is not None:
             raise GeometryError("invalid distortion must not expose an undistorted point")
 
+    def as_pair(self) -> Vector2:
+        """Return a valid point pair or raise for fail-closed invalid geometry."""
+
+        if self.status != IN_FOV:
+            raise GeometryError("invalid distortion has no undistorted point")
+        assert self.x_undistorted is not None
+        assert self.y_undistorted is not None
+        return self.x_undistorted, self.y_undistorted
+
+    def __iter__(self) -> Iterator[float]:
+        """Support legacy ``x, y = undistort_normalized(...)`` callers.
+
+        Invalid results remain inspectable through ``status``.  Attempting to
+        consume an invalid result as a point raises :class:`GeometryError`, so
+        pair-style compatibility cannot silently propagate NaN/Inf or failed
+        inversion.
+        """
+
+        yield from self.as_pair()
+
+    def __len__(self) -> int:
+        return 2
+
+    def __getitem__(self, index: int) -> float:
+        return self.as_pair()[index]
+
 
 def undistort_normalized(
     x_distorted: float,
@@ -496,6 +572,23 @@ def undistort_normalized(
     )
 
 
+def undistort_normalized_pair(
+    x_distorted: float,
+    y_distorted: float,
+    calibration: RadtanCalibration,
+) -> Vector2:
+    """Strict pair-returning compatibility wrapper for radtan inversion.
+
+    Unlike the status-bearing canonical function, this wrapper raises
+    :class:`GeometryError` for non-finite input, zero radial denominator, or
+    non-convergence because its return type has no status channel.
+    """
+
+    x = _finite_number(x_distorted, "x_distorted")
+    y = _finite_number(y_distorted, "y_distorted")
+    return undistort_normalized(x, y, calibration).as_pair()
+
+
 def deterministic_pixel_round(value: float) -> int:
     """Round a non-negative continuous pixel coordinate via ``floor(v+0.5)``."""
 
@@ -503,6 +596,38 @@ def deterministic_pixel_round(value: float) -> int:
     if checked < 0.0:
         raise GeometryError("pixel coordinate must be non-negative before rounding")
     return int(math.floor(checked + 0.5))
+
+
+def round_pixel(value: float) -> int:
+    """Compatibility name for deterministic ``floor(value + 0.5)`` rounding."""
+
+    return deterministic_pixel_round(value)
+
+
+def continuous_in_fov(
+    x_reference: float,
+    y_reference: float,
+    width_or_calibration: int | RadtanCalibration,
+    height: int | None = None,
+) -> bool:
+    """Classify a continuous raw-reference coordinate before rounding.
+
+    Pass either ``(x, y, calibration)`` or ``(x, y, width, height)``.  Invalid
+    or non-finite inputs raise :class:`GeometryError`; ``False`` is reserved
+    for valid geometry outside the closed reference lattice.
+    """
+
+    x = _finite_number(x_reference, "x_reference")
+    y = _finite_number(y_reference, "y_reference")
+    if isinstance(width_or_calibration, RadtanCalibration):
+        if height is not None:
+            raise GeometryError("height must be omitted when calibration is supplied")
+        width = width_or_calibration.width
+        checked_height = width_or_calibration.height
+    else:
+        width = _positive_integer(width_or_calibration, "width")
+        checked_height = _positive_integer(height, "height")
+    return 0.0 <= x <= width - 1 and 0.0 <= y <= checked_height - 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -554,6 +679,51 @@ class WarpResult:
         """Whether this result must be excluded from valid-geometry OOF counts."""
 
         return self.status == INVALID_DISTORTION
+
+
+@dataclass(frozen=True, slots=True)
+class RawPixelWarpResult:
+    """Compatibility result using legacy pixel names and an OOF reason field."""
+
+    status: str
+    reason: str | None = None
+    u: int | None = None
+    v: int | None = None
+    u_float: float | None = None
+    v_float: float | None = None
+    ray_z: float | None = None
+    distortion_iterations: int = 0
+
+    def __post_init__(self) -> None:
+        if self.status not in (IN_FOV, COORDINATE_OOF):
+            raise GeometryError("invalid raw-pixel compatibility status")
+        if self.status == IN_FOV:
+            if self.reason is not None:
+                raise GeometryError("in_fov compatibility result must not have a reason")
+            if (
+                isinstance(self.u, bool)
+                or not isinstance(self.u, int)
+                or isinstance(self.v, bool)
+                or not isinstance(self.v, int)
+            ):
+                raise GeometryError("in_fov compatibility result requires integer pixels")
+        else:
+            if self.reason not in RAW_ESCAPE_STATUSES:
+                raise GeometryError("coordinate_oof requires a geometric OOF reason")
+            if self.u is not None or self.v is not None:
+                raise GeometryError("coordinate_oof must not expose rounded pixels")
+        if self.u_float is not None:
+            _finite_number(self.u_float, "u_float")
+        if self.v_float is not None:
+            _finite_number(self.v_float, "v_float")
+        if self.ray_z is not None:
+            _finite_number(self.ray_z, "ray_z")
+        if (
+            isinstance(self.distortion_iterations, bool)
+            or not isinstance(self.distortion_iterations, int)
+            or self.distortion_iterations < 0
+        ):
+            raise GeometryError("distortion_iterations must be non-negative")
 
 
 def warp_raw_sensor_to_reference(
@@ -619,10 +789,7 @@ def warp_raw_sensor_to_reference(
             ray_z=ray_z,
             distortion_iterations=undistorted.iterations,
         )
-    if not (
-        0.0 <= reference_x <= calibration.width - 1
-        and 0.0 <= reference_y <= calibration.height - 1
-    ):
+    if not continuous_in_fov(reference_x, reference_y, calibration):
         return WarpResult(
             status=OUTSIDE_REFERENCE_IMAGE,
             x_reference_float=reference_x,
@@ -641,8 +808,62 @@ def warp_raw_sensor_to_reference(
     )
 
 
+def warp_raw_pixel(
+    x_raw: float,
+    y_raw: float,
+    calibration: RadtanCalibration,
+    geometry_or_world_to_sensor: RelativeGeometry | Sequence[Sequence[float]],
+) -> RawPixelWarpResult:
+    """Compatibility entry point for the rotation-only raw-reference warp.
+
+    The final argument may be the rich :class:`RelativeGeometry` value or the
+    model-facing ``R_Ct_C0`` world/reference-to-current-sensor matrix.  Matrix
+    callers get an exact transpose for ``R_C0_Ct`` and zero retained
+    translation.  For compatibility, an in-FOV result exposes
+    ``u/v/u_float/v_float``.  Valid geometric OOF is represented as
+    ``status=coordinate_oof`` with a disjoint reason.  Invalid distortion
+    raises because this compatibility schema has no invalid-geometry status;
+    use :func:`warp_raw_sensor_to_reference` for the richer result.
+    """
+
+    if isinstance(geometry_or_world_to_sensor, RelativeGeometry):
+        geometry = geometry_or_world_to_sensor
+    else:
+        world_to_sensor = _matrix3(
+            geometry_or_world_to_sensor, "rotation_world_to_sensor"
+        )
+        geometry = RelativeGeometry(
+            rotation_reference_to_current=world_to_sensor,
+            rotation_sensor_to_reference=transpose(world_to_sensor),
+            translation_current_in_reference=(0.0, 0.0, 0.0),
+            translation_reference_in_current=(0.0, 0.0, 0.0),
+        )
+    result = warp_raw_sensor_to_reference(x_raw, y_raw, calibration, geometry)
+    if result.status == INVALID_DISTORTION:
+        raise GeometryError("raw pixel warp failed radial-tangential inversion")
+    if result.status == IN_FOV:
+        return RawPixelWarpResult(
+            status=IN_FOV,
+            u=result.x_reference,
+            v=result.y_reference,
+            u_float=result.x_reference_float,
+            v_float=result.y_reference_float,
+            ray_z=result.ray_z,
+            distortion_iterations=result.distortion_iterations,
+        )
+    return RawPixelWarpResult(
+        status=COORDINATE_OOF,
+        reason=result.status,
+        u_float=result.x_reference_float,
+        v_float=result.y_reference_float,
+        ray_z=result.ray_z,
+        distortion_iterations=result.distortion_iterations,
+    )
+
+
 __all__ = [
     "BEHIND_REFERENCE",
+    "COORDINATE_OOF",
     "GeometryError",
     "IN_FOV",
     "INVALID_DISTORTION",
@@ -653,6 +874,7 @@ __all__ = [
     "RADTAN_INVERSE_STEP_TOLERANCE",
     "RAW_ESCAPE_STATUSES",
     "RadtanCalibration",
+    "RawPixelWarpResult",
     "RelativeGeometry",
     "SLERP_LINEAR_DOT_THRESHOLD",
     "TimedWorldCameraPose",
@@ -661,16 +883,22 @@ __all__ = [
     "WARP_STATUSES",
     "WarpResult",
     "WorldCameraPose",
+    "continuous_in_fov",
     "deterministic_pixel_round",
     "distort_normalized",
     "interpolate_world_camera_pose",
     "matmul",
     "matvec",
     "normalize_quaternion_xyzw",
+    "quaternion_xyzw_to_matrix",
     "quaternion_xyzw_to_world_camera_matrix",
     "relative_geometry",
+    "relative_world_to_sensor",
+    "round_pixel",
     "slerp_xyzw",
     "transpose",
     "undistort_normalized",
+    "undistort_normalized_pair",
+    "warp_raw_pixel",
     "warp_raw_sensor_to_reference",
 ]
