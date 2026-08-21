@@ -202,9 +202,18 @@ _EXPECTED_FIFO_MINIMUM_ZERO_LOSS_RULE = {
         "same_arrivals_ordering_service_deadline_and_retirement_without_fifo_pressure_action"
     ),
     "no_pressure_replay_validity": "finite_and_full_conservation_required",
-    "authoritative_no_pressure_replay_value": "exact_observed_peak_buffer_entries",
-    "no_pressure_replay_may_change_bounded_decisions": False,
-    "missing_nonterminating_unbounded_or_nonconserving_replay": "protocol_failure",
+    "authoritative_no_pressure_replay_value": (
+        "exact_observed_peak_buffer_entries"
+    ),
+    "no_pressure_replay_decisions_may_differ_after_bounded_pressure": True,
+    "no_pressure_replay_decisions_scope": (
+        "counterfactual_diagnostic_evidence_only"
+    ),
+    "no_pressure_replay_may_alter_or_replace_bounded_decisions_or_receipts": False,
+    "bounded_decisions_and_receipts_remain_authoritative": True,
+    "missing_nonterminating_unbounded_or_nonconserving_replay": (
+        "protocol_failure"
+    ),
     "proven_depth_above_bounded_entries_evidence_valid": True,
     "proven_depth_above_bounded_entries_disposition": "STOP",
     "proven_depth_above_bounded_entries_reason": "fixed_cost_bound_violation",
