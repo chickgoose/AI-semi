@@ -74,6 +74,32 @@ _ASSAY_FILES = (
     _ORACLE_POSES,
     _ORACLE_SCHEDULE,
 )
+_ASSAY_EVENT_RECORD_FIELDS = frozenset(
+    (
+        "window_id",
+        "event_id",
+        "event_sequence_tag",
+        "timestamp_ns",
+        "x",
+        "y",
+        "polarity",
+        "sensor_ray",
+        "is_query",
+        "window_event_ordinal",
+        "occurrence_cycle",
+        "equal_timestamp_cluster_id",
+        "equal_timestamp_cluster_size",
+        "occurrence_batch_id",
+        "occurrence_lane",
+        "occurrence_batch_size",
+        "occurrence_pose_snapshot_sha256",
+        "causal_pose_source_index",
+        "payload_hex",
+        "presentation_cycle",
+        "presentation_lane",
+        "serializer_queue_cycles",
+    )
+)
 _REASON_ALIASES = {
     "missing_left_pose": "missing_bracket",
     "invalid_bracket": "invalid_pose",
@@ -109,20 +135,73 @@ _ARM_CATEGORY_REASONS = {
 }
 
 _STATE_COMPONENTS_BITS = (
-    ("delayed_fifo_1024x102_payload", 1024 * 102),
-    ("ingress_staging_6x102_payload", 6 * 102),
-    ("pose_ring_16x192_payload", 16 * 192),
-    ("fifo_read_write_pointers_and_count", 31),
-    ("ingress_count_and_cursor", 6),
-    ("pose_ring_pointer_and_valid", 9),
-    ("pose_ring_16x11_live_references", 16 * 11),
-    ("two_lane_102bit_pipeline", 2 * 102),
-    ("pose_ingress_register", 192),
-    ("global_cycle_counter", 21),
-    ("status_counters", 28),
+    ("delayed_fifo_payload", 1024 * 102),
+    ("ingress_capture_payload", 6 * 102),
+    ("pose_ring_payload", 16 * 192),
+    ("delayed_fifo_pointers_and_occupancy", 31),
+    ("ingress_serializer_count_and_cursor", 6),
+    ("pose_ring_write_pointer_and_valid_count", 9),
+    ("pose_ring_live_reference_counters", 16 * 11),
+    ("transform_pipeline_payload", 2 * 102),
+    ("atomic_pose_ingress_staging", 192),
+    ("global_cycle_and_deadline_counter", 21),
+    ("expected_and_retired_receipt_counters", 28),
 )
 _CONSERVATIVE_INCREMENTAL_STATE_BITS = 108_799
 _CONSERVATIVE_POSE_BANDWIDTH_BITS_PER_SECOND = 192_000
+_EVENT_RECORD_BITS = 102
+_EVENT_SEQUENCE_TAG_BITS = 24
+_EVENT_SEQUENCE_TAG_MODULUS = 1 << _EVENT_SEQUENCE_TAG_BITS
+_MAXIMUM_SIMULTANEOUS_LIVE_REFERENCES = 1032
+_SOURCE_EVENT_ID_SPAN_LIMIT = 1 << 23
+_EXPECTED_EVENT_RECORD_IDENTITY = {
+    "payload_field": "transport_sequence_tag_not_dataset_event_index",
+    "transport_sequence_tag_bits": 24,
+    "transport_sequence_tag_modulus": 1 << 24,
+    "transport_sequence_tag_rule": "source_event_id_modulo_2^24",
+    "independent_reset_domain": "each_independently_simulated_window",
+    "per_window_transport_sequence_tag_uniqueness_required": True,
+    "max_source_event_id_span_per_window_rule": (
+        "serialized_max_source_event_id_minus_min_source_event_id_strictly_less_than_2^23"
+    ),
+    "global_selected_transport_tags_unique": True,
+    "global_selected_transport_tag_scope": "frozen_24_window_assay_artifact",
+    "cross_window_source_event_id_range_used_as_live_span": False,
+    "full_source_event_id_scope": (
+        "score_free_artifacts_and_receipts_verification_only"
+    ),
+    "full_source_event_id_hardware_state_bits": 0,
+    "timestamp_bits": 36,
+    "timestamp_role": "retained_functional_motion_data",
+    "maximum_simultaneous_live_records": 1032,
+    "maximum_simultaneous_live_records_role": (
+        "capacity_fact_only_not_wrap_safety_evidence"
+    ),
+    "serial_number_half_range": 1 << 23,
+    "wrap_safety_source_event_id_span_rule": (
+        "every_simultaneously_live_or_replayable_set_max_source_event_id_minus_min_source_event_id_strictly_less_than_2^23"
+    ),
+    "cycle_observer_alias_policy": (
+        "verify_transport_tags_fail_closed_on_alias_and_never_use_full_source_event_ids_to_mask_collision"
+    ),
+    "mismatch_collision_or_span_violation": "fail_closed_before_scoring",
+}
+_EXPECTED_FIFO_MINIMUM_ZERO_LOSS_RULE = {
+    "bounded_peak_authoritative_if": (
+        "fifo_full_forced_bypass_count_is_zero_and_full_conservation_holds"
+    ),
+    "authoritative_bounded_value": "observed_peak_buffer_entries",
+    "bounded_peak_authoritative_if_any_fifo_full_forced_bypass": False,
+    "otherwise": (
+        "fail_closed_unless_separate_score_free_unbounded_depth_replay_proves_depth"
+    ),
+    "unbounded_depth_replay_method": (
+        "same_arrivals_ordering_service_deadline_and_retirement_without_fifo_pressure_action"
+    ),
+    "unbounded_depth_replay_may_change_bounded_decisions": False,
+    "nontermination_unbounded_growth_or_unaccounted_event": "hard_stop",
+    "proven_depth_above_bounded_entries": "hard_stop",
+}
 _CALIBRATION_FIELDS = (
     "width",
     "height",
@@ -226,7 +305,7 @@ def _validate_payload(row: Mapping[str, Any]) -> None:
     if value >= 1 << 102:
         raise IntegrationError("event payload exceeds 102 bits")
     fields = (
-        ("event_id", 24),
+        ("event_sequence_tag", _EVENT_SEQUENCE_TAG_BITS),
         ("window_event_ordinal", 11),
         ("timestamp_ns", 36),
         ("x", 8),
@@ -241,6 +320,310 @@ def _validate_payload(row: Mapping[str, Any]) -> None:
         value >>= width
     if value:
         raise IntegrationError("event payload has trailing bits")
+
+
+def _validate_window_event_tags(rows: Sequence[Mapping[str, Any]]) -> None:
+    seen = {}  # type: Dict[int, Tuple[str, int]]
+    ids_by_window = {}  # type: Dict[str, List[int]]
+    for row in rows:
+        window_id = row.get("window_id")
+        if type(window_id) is not str:
+            raise IntegrationError("assay event window_id must be an exact string")
+        event_id = _require_int(row.get("event_id"), "event.event_id", 0)
+        tag = _require_int(
+            row.get("event_sequence_tag"), "event.event_sequence_tag", 0
+        )
+        if tag >= _EVENT_SEQUENCE_TAG_MODULUS:
+            raise IntegrationError("event_sequence_tag exceeds 24 bits")
+        if tag != event_id % _EVENT_SEQUENCE_TAG_MODULUS:
+            raise IntegrationError("event_sequence_tag differs from event_id modulo 2^24")
+        if tag in seen:
+            raise IntegrationError(
+                "event_sequence_tag is not globally unique in selected assay events"
+            )
+        seen[tag] = (window_id, event_id)
+        ids_by_window.setdefault(window_id, []).append(event_id)
+    for window_id, event_ids in ids_by_window.items():
+        source_span = max(event_ids) - min(event_ids)
+        if source_span >= _SOURCE_EVENT_ID_SPAN_LIMIT:
+            raise IntegrationError(
+                "window source_event_id_span must be less than 2^23: %s"
+                % window_id
+            )
+
+
+def _validate_event_tag_manifest_evidence(
+    rows: Sequence[Mapping[str, Any]], manifest: Mapping[str, Any]
+) -> None:
+    tags = [
+        _require_int(row.get("event_sequence_tag"), "event.event_sequence_tag", 0)
+        for row in rows
+    ]
+    expected_tag_hash = canonical_sha256(tags)
+    event_inputs = _require_mapping(manifest.get("event_inputs"), "event_inputs")
+    if (
+        _require_int(event_inputs.get("selected_event_count"), "selected_event_count", 0)
+        != len(tags)
+        or _require_int(
+            event_inputs.get("event_sequence_tag_count"),
+            "event_sequence_tag_count",
+            0,
+        )
+        != len(tags)
+        or event_inputs.get("event_sequence_tags_globally_unique") is not True
+        or _require_sha(
+            event_inputs.get("ordered_event_sequence_tags_sha256"),
+            "ordered selected event_sequence_tag hash",
+        )
+        != expected_tag_hash
+        or event_inputs.get("window_reset_domains") is not True
+        or _require_int(
+            event_inputs.get("window_source_event_id_span_limit_exclusive"),
+            "window source_event_id span limit",
+            1,
+        )
+        != _SOURCE_EVENT_ID_SPAN_LIMIT
+    ):
+        raise IntegrationError("manifest-wide event_sequence_tag evidence differs")
+
+    windows = manifest.get("windows")
+    if not isinstance(windows, list):
+        raise IntegrationError("manifest windows must be an array")
+    rows_by_window = {}  # type: Dict[str, List[Mapping[str, Any]]]
+    for row in rows:
+        rows_by_window.setdefault(str(row.get("window_id")), []).append(row)
+    manifest_window_ids = []  # type: List[str]
+    summaries_by_window = {}  # type: Dict[str, Mapping[str, Any]]
+    for summary in windows:
+        if not isinstance(summary, Mapping):
+            raise IntegrationError("manifest window summary must be an object")
+        window_id = summary.get("window_id")
+        if type(window_id) is not str:
+            raise IntegrationError("manifest window_id must be an exact string")
+        if window_id in summaries_by_window:
+            raise IntegrationError("event tag window summary is duplicated")
+        manifest_window_ids.append(window_id)
+        summaries_by_window[window_id] = summary
+    if tuple(manifest_window_ids) != tuple(rows_by_window):
+        raise IntegrationError("event tag window evidence population or order differs")
+
+    window_evidence = []  # type: List[Mapping[str, Any]]
+    for window_id, window_rows in rows_by_window.items():
+        summary = summaries_by_window[window_id]
+        event_ids = [
+            _require_int(row.get("event_id"), "event.event_id", 0)
+            for row in window_rows
+        ]
+        window_tags = [
+            _require_int(
+                row.get("event_sequence_tag"), "event.event_sequence_tag", 0
+            )
+            for row in window_rows
+        ]
+        expected_min = min(event_ids)
+        expected_max = max(event_ids)
+        expected_span = expected_max - expected_min
+        if (
+            _require_int(
+                summary.get("selected_event_count"),
+                "window selected_event_count",
+                0,
+            )
+            != len(window_rows)
+            or _require_int(
+                summary.get("min_source_event_id"),
+                "window source_event_id_min",
+                0,
+            )
+            != expected_min
+            or _require_int(
+                summary.get("max_source_event_id"),
+                "window source_event_id_max",
+                0,
+            )
+            != expected_max
+            or _require_int(
+                summary.get("source_event_id_span"),
+                "window source_event_id_span",
+                0,
+            )
+            != expected_span
+            or expected_span >= _SOURCE_EVENT_ID_SPAN_LIMIT
+            or _require_sha(
+                summary.get("ordered_event_sequence_tags_sha256"),
+                "window ordered event_sequence_tag hash",
+            )
+            != canonical_sha256(window_tags)
+        ):
+            raise IntegrationError("per-window event_sequence_tag evidence differs")
+        window_evidence.append({
+            "window_id": window_id,
+            "min_source_event_id": expected_min,
+            "max_source_event_id": expected_max,
+            "source_event_id_span": expected_span,
+            "ordered_event_sequence_tags_sha256": canonical_sha256(window_tags),
+        })
+    expected_window_evidence_hash = canonical_sha256(window_evidence)
+    if _require_sha(
+        event_inputs.get("window_source_event_id_evidence_sha256"),
+        "window source_event_id evidence hash",
+    ) != expected_window_evidence_hash:
+        raise IntegrationError("manifest window event tag evidence hash differs")
+
+    authority = _require_mapping(
+        manifest.get("authoritative_input_binding"),
+        "manifest.authoritative_input_binding",
+    )
+    authority_tags = _require_mapping(
+        authority.get("event_sequence_tags"), "authority.event_sequence_tags"
+    )
+    expected_authority_tags = {
+        "derivation": "event_id_mod_2^24",
+        "bits": _EVENT_SEQUENCE_TAG_BITS,
+        "event_sequence_tag_count": len(tags),
+        "event_sequence_tags_globally_unique": True,
+        "ordered_event_sequence_tags_sha256": expected_tag_hash,
+        "window_reset_domains": True,
+        "window_source_event_id_span_limit_exclusive": (
+            _SOURCE_EVENT_ID_SPAN_LIMIT
+        ),
+        "window_source_event_id_evidence_sha256": expected_window_evidence_hash,
+    }
+    if dict(authority_tags) != expected_authority_tags:
+        raise IntegrationError("authoritative event_sequence_tag evidence differs")
+
+
+def _validate_event_record_shape(row: Mapping[str, Any]) -> None:
+    actual = frozenset(row)
+    if actual != _ASSAY_EVENT_RECORD_FIELDS:
+        missing = sorted(_ASSAY_EVENT_RECORD_FIELDS - actual)
+        extra = sorted(actual - _ASSAY_EVENT_RECORD_FIELDS)
+        raise IntegrationError(
+            "assay event record field set differs: missing=%r extra=%r"
+            % (missing, extra)
+        )
+    if type(row["is_query"]) is not bool:
+        raise IntegrationError("assay event is_query must be an exact bool")
+
+
+def _validate_event_record_identity_contract(value: Any) -> Mapping[str, Any]:
+    timing = _require_mapping(value, "contract.timing")
+    identity = _require_mapping(
+        timing.get("event_record_identity"), "contract event record identity"
+    )
+    if (
+        dict(identity) != _EXPECTED_EVENT_RECORD_IDENTITY
+        or timing.get("event_record_bits") != _EVENT_RECORD_BITS
+        or timing.get("event_record_includes_causal_pose_index_bits") != 14
+    ):
+        raise IntegrationError("event record identity contract differs")
+    return identity
+
+
+def _validate_score_free_accounting_contract(value: Any) -> Mapping[str, Any]:
+    accounting = _require_mapping(value, "contract.score_free_accounting")
+    if accounting.get("schema") != "redred.mc_wtb.stage4_score_free_accounting/v1":
+        raise IntegrationError("score-free accounting schema differs")
+
+    corrected = _require_mapping(
+        accounting.get("corrected_reason_allowlist_by_arm"),
+        "score-free corrected reason taxonomy",
+    )
+    raw = _require_mapping(
+        accounting.get("raw_reason_classification_by_arm"),
+        "score-free raw reason taxonomy",
+    )
+    arm_names = frozenset(arm.value for arm in Arm)
+    if frozenset(corrected) != arm_names or frozenset(raw) != arm_names:
+        raise IntegrationError("score-free accounting arm taxonomy differs")
+    category_labels = {
+        "freshness": "freshness_veto",
+        "invalid": "invalid_pose_bypass",
+        "operational": "operational_waste",
+    }
+    for arm, policy in _ARM_CATEGORY_REASONS.items():
+        corrected_reasons = corrected[arm.value]
+        if not isinstance(corrected_reasons, list) or frozenset(
+            corrected_reasons
+        ) != policy["corrected"]:
+            raise IntegrationError("score-free corrected reason taxonomy differs")
+        expected_raw = {}
+        for implementation_name, contract_name in category_labels.items():
+            expected_raw.update(
+                (reason, contract_name) for reason in policy[implementation_name]
+            )
+        if dict(_require_mapping(raw[arm.value], "score-free raw arm taxonomy")) != expected_raw:
+            raise IntegrationError("score-free raw reason taxonomy differs")
+    if (
+        accounting.get("corrected_disposition") != "corrected_world_ray"
+        or accounting.get("corrected_disposition_classification")
+        != ["attempted_correction"]
+        or accounting.get("unknown_arm_disposition_reason") != "protocol_failure"
+    ):
+        raise IntegrationError("score-free disposition taxonomy differs")
+
+    state = _require_mapping(
+        accounting.get("common_state_envelope"),
+        "score-free common state envelope",
+    )
+    if (
+        state.get("components_bits") != dict(_STATE_COMPONENTS_BITS)
+        or state.get("component_count") != len(_STATE_COMPONENTS_BITS)
+        or state.get("incremental_state_bits")
+        != _CONSERVATIVE_INCREMENTAL_STATE_BITS
+        or state.get("live_reference_counter_entries") != 16
+        or state.get("live_reference_counter_width_bits") != 11
+        or state.get("maximum_simultaneous_live_references")
+        != _MAXIMUM_SIMULTANEOUS_LIVE_REFERENCES
+        or _MAXIMUM_SIMULTANEOUS_LIVE_REFERENCES
+        >= _EVENT_SEQUENCE_TAG_MODULUS
+        or sum(value for _, value in _STATE_COMPONENTS_BITS)
+        != _CONSERVATIVE_INCREMENTAL_STATE_BITS
+    ):
+        raise IntegrationError("score-free 11-component state accounting differs")
+
+    pose = _require_mapping(
+        accounting.get("pose_interface"), "score-free pose interface"
+    )
+    if (
+        pose.get("packet_bits") != 192
+        or pose.get("packets_per_second") != 1000
+        or pose.get("pose_bandwidth_bits_per_second")
+        != _CONSERVATIVE_POSE_BANDWIDTH_BITS_PER_SECOND
+    ):
+        raise IntegrationError("score-free pose bandwidth accounting differs")
+
+    event_bandwidth = _require_mapping(
+        accounting.get("query_event_bandwidth"),
+        "score-free event bandwidth",
+    )
+    residence = _require_mapping(
+        accounting.get("residence_bit_cycles"),
+        "score-free residence bit-cycles",
+    )
+    if (
+        event_bandwidth.get("record_bits") != _EVENT_RECORD_BITS
+        or residence.get("record_bits") != _EVENT_RECORD_BITS
+        or residence.get("buffer_bit_cycles_rule")
+        != "102*(sum_all_events(admission_cycle-occurrence_cycle)+indicator_arm_is_delayed_exact*sum_all_events(retire_cycle-admission_cycle))"
+    ):
+        raise IntegrationError("score-free 102-bit event accounting differs")
+
+    fifo = _require_mapping(accounting.get("delayed_fifo"), "score-free delayed FIFO")
+    minimum_rule = _require_mapping(
+        fifo.get("minimum_zero_loss_buffer_entries"),
+        "score-free delayed FIFO conditional rule",
+    )
+    if (
+        fifo.get("bounded_entries") != 1024
+        or fifo.get("full_action") != "oldest_eligible_head_ordered_raw_bypass"
+        or fifo.get("full_reason") != "fifo_full_forced_bypass"
+        or fifo.get("full_classification") != "operational_waste"
+        or fifo.get("external_or_unbounded_overflow_queue_allowed") is not False
+        or dict(minimum_rule) != _EXPECTED_FIFO_MINIMUM_ZERO_LOSS_RULE
+    ):
+        raise IntegrationError("score-free delayed FIFO conditional rule differs")
+    return accounting
 
 
 @dataclass(frozen=True)
@@ -462,6 +845,10 @@ def load_assay_bundle(
     if manifest.get("schema") != "redred.mc_wtb.stage4_score_free_inputs/v2":
         raise IntegrationError("assay manifest schema is not v2")
     contract = load_comparison_contract()
+    _validate_event_record_identity_contract(contract.timing)
+    _validate_score_free_accounting_contract(
+        contract.as_dict().get("score_free_accounting")
+    )
     if manifest.get("comparison_contract_sha256") != contract.canonical_sha256:
         raise IntegrationError("assay manifest contract hash differs")
     registry = _require_mapping(manifest.get("registry"), "manifest.registry")
@@ -542,11 +929,14 @@ def load_assay_bundle(
     ) or authority.get("runtime") != generator_runtime.get("runtime"):
         raise IntegrationError("generator/runtime authority binding differs")
     for row in loaded[_EVENTS]:
+        _validate_event_record_shape(row)
         _validate_payload(row)
         _recompute_sensor_ray(row, calibration)
         timestamp_ns = _require_int(row.get("timestamp_ns"), "event timestamp", 0)
         if forbidden[0] <= timestamp_ns < forbidden[1]:
             raise IntegrationError("forbidden event reached assay inputs")
+    _validate_window_event_tags(loaded[_EVENTS])
+    _validate_event_tag_manifest_evidence(loaded[_EVENTS], manifest)
     event_ids = tuple(_require_int(row.get("event_id"), "event_id", 0) for row in loaded[_EVENTS])
     if any(right <= left for left, right in zip(event_ids, event_ids[1:])):
         raise IntegrationError("assay event IDs are not globally ordered")
@@ -794,11 +1184,15 @@ def build_window_cycle_inputs(bundle: AssayBundle, window_id: str) -> WindowCycl
 
     if not isinstance(bundle, AssayBundle):
         raise IntegrationError("bundle must be a validated AssayBundle")
+    _validate_window_event_tags(bundle.events)
+    _validate_event_tag_manifest_evidence(bundle.events, bundle.manifest)
     start, query_start, end = _window_limits(bundle.manifest, window_id)
     event_rows = tuple(row for row in bundle.events if row.get("window_id") == window_id)
     if not event_rows:
         raise IntegrationError("window has no assay events")
     for row in event_rows:
+        _validate_event_record_shape(row)
+        _validate_payload(row)
         timestamp_ns = _require_int(row.get("timestamp_ns"), "event timestamp", 0)
         if not start <= timestamp_ns < end:
             raise IntegrationError("assay event lies outside serialized window limits")
@@ -1097,11 +1491,53 @@ def _ceil_rate(records: int, bits: int, duration_ns: int) -> int:
     return (records * bits * 1_000_000_000 + duration_ns - 1) // duration_ns
 
 
+def _validate_live_event_id_scope(
+    result: SimulationResult, maximum_live: int, source_id_span_limit: int
+) -> None:
+    occurrences = {}  # type: Dict[int, List[int]]
+    retirements = {}  # type: Dict[int, List[int]]
+    receipt_event_ids = set()
+    for receipt in result.cycle_receipts:
+        if receipt.retire_cycle < receipt.occurrence_cycle:
+            raise IntegrationError("cycle receipt has negative live tag interval")
+        if receipt.event_id in receipt_event_ids:
+            raise IntegrationError("cycle receipt repeats a full event_id")
+        receipt_event_ids.add(receipt.event_id)
+        occurrences.setdefault(receipt.occurrence_cycle, []).append(receipt.event_id)
+        retirements.setdefault(receipt.retire_cycle, []).append(receipt.event_id)
+    live_ids = set()  # type: set
+    peak = 0
+    boundaries = sorted(set(occurrences) | set(retirements))
+    for cycle in boundaries:
+        for event_id in occurrences.get(cycle, ()):
+            if event_id in live_ids:
+                raise IntegrationError("live full event_id is duplicated")
+            live_ids.add(event_id)
+        peak = max(peak, len(live_ids))
+        if live_ids and max(live_ids) - min(live_ids) >= source_id_span_limit:
+            raise IntegrationError(
+                "live source_event_id span must be less than 2^23"
+            )
+        for event_id in retirements.get(cycle, ()):
+            if event_id not in live_ids:
+                raise IntegrationError("cycle receipt live tag scope underflowed")
+            live_ids.remove(event_id)
+    if live_ids:
+        raise IntegrationError("cycle receipt live tag scope does not conserve")
+    if peak > maximum_live:
+        raise IntegrationError("event_sequence_tag maximum live count exceeded")
+
+
 def _derive_accounting(
     inputs: WindowCycleInputs,
     result: SimulationResult,
     converted: Sequence[DecisionRecord],
 ) -> Tuple[ScoreFreeAccounting, ScoreFreeAccountingEvidence]:
+    contract = load_comparison_contract()
+    identity_contract = _validate_event_record_identity_contract(contract.timing)
+    accounting_contract = _validate_score_free_accounting_contract(
+        contract.as_dict().get("score_free_accounting")
+    )
     if len(converted) != len(result.records) or tuple(
         record.event_id for record in converted
     ) != tuple(record.event_id for record in result.records):
@@ -1154,10 +1590,20 @@ def _derive_accounting(
     buffer_bit_cycles = result.event_record_bits * (
         serializer_entry_cycles + delayed_fifo_entry_cycles
     )
-    if sum(value for _, value in _STATE_COMPONENTS_BITS) != (
-        _CONSERVATIVE_INCREMENTAL_STATE_BITS
+    fifo_contract = _require_mapping(
+        accounting_contract.get("delayed_fifo"), "score-free delayed FIFO"
+    )
+    if (
+        result.event_record_bits != _EVENT_RECORD_BITS
+        or result.pose_packet_bits != 192
+        or result.buffer_entries != fifo_contract["bounded_entries"]
     ):
-        raise IntegrationError("fixed state component accounting does not conserve")
+        raise IntegrationError("cycle-model hardware accounting differs from contract")
+    _validate_live_event_id_scope(
+        result,
+        int(identity_contract["maximum_simultaneous_live_records"]),
+        int(identity_contract["serial_number_half_range"]),
+    )
     attempted_ids = set(corrected + operational)
     attempted = tuple(
         result.records[index].event_id

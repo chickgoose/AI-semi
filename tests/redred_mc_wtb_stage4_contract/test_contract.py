@@ -24,7 +24,7 @@ class ContractTests(unittest.TestCase):
     def test_frozen_contract_and_existing_registry_validate(self) -> None:
         self.assertEqual(
             self.contract.canonical_sha256,
-            "d145ef342654069c442361f386d6b60fe2abff36d8fb7fa655dc1c0066921eba",
+            "15d04f1b8c4561290dcde752d128deb6d8cf003102d75b9638cb566c8f71549f",
         )
         receipt = validate_existing_registry(self.contract)
         self.assertEqual(receipt.window_count, 24)
@@ -176,6 +176,10 @@ class ContractTests(unittest.TestCase):
                 "full_classification": "operational_waste",
                 "external_or_unbounded_overflow_queue_allowed": False,
                 "minimum_zero_loss_buffer_entries": {
+                    "legacy_field_semantics": (
+                        "minimum_depth_avoiding_fifo_full_forced_bypass_not_"
+                        "accepted_event_loss"
+                    ),
                     "bounded_peak_authoritative_if": (
                         "fifo_full_forced_bypass_count_is_zero_and_full_"
                         "conservation_holds"
@@ -184,19 +188,29 @@ class ContractTests(unittest.TestCase):
                     "bounded_peak_authoritative_if_any_fifo_full_forced_bypass": (
                         False
                     ),
-                    "otherwise": (
-                        "fail_closed_unless_separate_score_free_unbounded_depth_"
-                        "replay_proves_depth"
+                    "required_replay_if": (
+                        "fifo_full_forced_bypass_count_is_nonzero"
                     ),
-                    "unbounded_depth_replay_method": (
+                    "no_pressure_replay_method": (
                         "same_arrivals_ordering_service_deadline_and_retirement_"
                         "without_fifo_pressure_action"
                     ),
-                    "unbounded_depth_replay_may_change_bounded_decisions": False,
-                    "nontermination_unbounded_growth_or_unaccounted_event": (
-                        "hard_stop"
+                    "no_pressure_replay_validity": (
+                        "finite_and_full_conservation_required"
                     ),
-                    "proven_depth_above_bounded_entries": "hard_stop",
+                    "authoritative_no_pressure_replay_value": (
+                        "exact_observed_peak_buffer_entries"
+                    ),
+                    "no_pressure_replay_may_change_bounded_decisions": False,
+                    "missing_nonterminating_unbounded_or_nonconserving_replay": (
+                        "protocol_failure"
+                    ),
+                    "proven_depth_above_bounded_entries_evidence_valid": True,
+                    "proven_depth_above_bounded_entries_disposition": "STOP",
+                    "proven_depth_above_bounded_entries_reason": (
+                        "fixed_cost_bound_violation"
+                    ),
+                    "proven_depth_above_bounded_entries_protocol_failure": False,
                 },
             },
         )
@@ -229,7 +243,9 @@ class ContractTests(unittest.TestCase):
                 "live_reference_counter_entries": 16,
                 "live_reference_counter_width_bits": 11,
                 "maximum_simultaneous_live_references": 1032,
+                "transport_sequence_tag_already_in_event_record": True,
                 "causal_pose_index_already_in_event_record": True,
+                "full_source_event_id_hardware_state_bits": 0,
                 "verification_hash_state_bits": 0,
                 "evidence_class": "logical_comparison_accounting_not_ppa",
             },
@@ -253,6 +269,62 @@ class ContractTests(unittest.TestCase):
         self.assertLessEqual(
             accounting["pose_interface"]["pose_bandwidth_bits_per_second"],
             gates["maximum_pose_bandwidth_bits_per_second"],
+        )
+
+    def test_event_record_identity_contract_is_exact(self) -> None:
+        timing = self.contract.as_dict()["timing"]
+        identity = timing["event_record_identity"]
+        self.assertEqual(
+            identity,
+            {
+                "payload_field": "transport_sequence_tag_not_dataset_event_index",
+                "transport_sequence_tag_bits": 24,
+                "transport_sequence_tag_modulus": 1 << 24,
+                "transport_sequence_tag_rule": "source_event_id_modulo_2^24",
+                "independent_reset_domain": "each_independently_simulated_window",
+                "per_window_transport_sequence_tag_uniqueness_required": True,
+                "max_source_event_id_span_per_window_rule": (
+                    "serialized_max_source_event_id_minus_min_source_event_id_"
+                    "strictly_less_than_2^23"
+                ),
+                "global_selected_transport_tags_unique": True,
+                "global_selected_transport_tag_scope": (
+                    "frozen_24_window_assay_artifact"
+                ),
+                "cross_window_source_event_id_range_used_as_live_span": False,
+                "full_source_event_id_scope": (
+                    "score_free_artifacts_and_receipts_verification_only"
+                ),
+                "full_source_event_id_hardware_state_bits": 0,
+                "timestamp_bits": 36,
+                "timestamp_role": "retained_functional_motion_data",
+                "maximum_simultaneous_live_records": 1032,
+                "maximum_simultaneous_live_records_role": (
+                    "capacity_fact_only_not_wrap_safety_evidence"
+                ),
+                "serial_number_half_range": 1 << 23,
+                "wrap_safety_source_event_id_span_rule": (
+                    "every_simultaneously_live_or_replayable_set_max_source_"
+                    "event_id_minus_min_source_event_id_strictly_less_than_2^23"
+                ),
+                "cycle_observer_alias_policy": (
+                    "verify_transport_tags_fail_closed_on_alias_and_never_use_"
+                    "full_source_event_ids_to_mask_collision"
+                ),
+                "mismatch_collision_or_span_violation": (
+                    "fail_closed_before_scoring"
+                ),
+            },
+        )
+        self.assertEqual(timing["event_record_bits"], 102)
+        self.assertEqual(
+            identity["maximum_simultaneous_live_records"],
+            self.contract.as_dict()["score_free_accounting"]
+            ["common_state_envelope"]["maximum_simultaneous_live_references"],
+        )
+        self.assertEqual(
+            identity["maximum_simultaneous_live_records_role"],
+            "capacity_fact_only_not_wrap_safety_evidence",
         )
 
     def test_contract_rejects_duplicate_key_extra_field_and_wrong_type(self) -> None:

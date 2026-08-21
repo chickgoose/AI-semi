@@ -19,7 +19,7 @@ class ContractError(ValueError):
 
 
 CONTRACT_SCHEMA = "redred.mc_wtb.stage4_comparison_contract/v1"
-EXPECTED_CANONICAL_SHA256 = "d145ef342654069c442361f386d6b60fe2abff36d8fb7fa655dc1c0066921eba"
+EXPECTED_CANONICAL_SHA256 = "15d04f1b8c4561290dcde752d128deb6d8cf003102d75b9638cb566c8f71549f"
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONTRACT_PATH = (
     _REPOSITORY_ROOT

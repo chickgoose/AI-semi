@@ -53,6 +53,28 @@ the event.
   one-cycle transform pipeline, 102-bit event records, 192-bit pose packets,
   and at most 1,024 delayed events.
   These are cycle/state accounting constants, not measured physical results.
+- The 24-bit identity field inside each 102-bit event record is a modulo
+  transport sequence tag, not a 24-bit dataset event index. For every record,
+  `transport_sequence_tag = source_event_id mod 2^24`. Each independently
+  simulated window is a reset domain. Its serialized score-free evidence must
+  prove unique tags and
+  `max(source_event_id) - min(source_event_id) < 2^23`. Every set of records
+  that can be simultaneously live or replayable must independently satisfy
+  that same source-ID-span bound; the live-record count alone does not prove
+  wrap safety. The frozen selected 24-window assay must additionally prove
+  global uniqueness of all selected transport tags. This extra artifact-wide
+  collision check does not combine the independent window reset domains, and
+  the roughly 20-million cross-window source-ID range is not a live span and
+  must not be compared with `2^23`.
+- The full source `event_id` remains in score-free artifacts and receipts as
+  verification identity only and contributes zero hardware-state bits. The
+  full 36-bit timestamp remains in the 102-bit record because it is functional
+  motion data. The cycle model and observer must verify the modulo tag and
+  detect aliases in the transport-tag domain; they may not use distinct full
+  source IDs to make colliding tags appear distinct. A tag mismatch,
+  collision, or source-ID-span violation fails closed before scoring. The
+  maximum of 1,032 simultaneously live records (1,024 delayed, six ingress,
+  and two pipeline) remains a separate capacity fact only.
 - The source may present up to six records in one occurrence cycle, matching
   the existing occurrence-preserving baseline. A charged six-entry ingress
   capture takes the complete batch atomically, binds its occurrence pose
@@ -271,12 +293,21 @@ For the same trace and service rules, when the bounded run has zero
 `fifo_full_forced_bypass` records and full event conservation, its observed
 peak buffer occupancy is the exact `minimum_zero_loss_buffer_entries`. If even
 one `fifo_full_forced_bypass` occurs, the bounded peak is clipped and is not
-authoritative. That case fails closed unless a separate score-free unbounded-
-depth diagnostic replay with the same arrivals, ordering, service, deadline,
-and retirement rules, but without the 1,024-entry pressure action, proves the
-required depth. The diagnostic cannot alter bounded-run decisions. A
-nonterminating/unbounded diagnostic, any inability to account every input
-event, or a proven depth above 1,024 is a hard stop.
+authoritative. In that case a separate score-free no-pressure replay must use
+the same arrivals, ordering, service, deadline, and retirement rules, but omit
+the 1,024-entry pressure action. If and only if that replay terminates and
+fully conserves every input event, its exact observed peak buffer occupancy is
+the authoritative `minimum_zero_loss_buffer_entries`. The diagnostic cannot
+alter bounded-run decisions.
+
+`minimum_zero_loss_buffer_entries` is a legacy field name: it means the
+minimum depth that avoids `fifo_full_forced_bypass` for the same trace and
+service, not absence of accepted-event loss. Accepted-event conservation is a
+separate mandatory invariant. A finite, conserving no-pressure replay that
+proves a depth above 1,024 remains valid score-free evidence and produces
+comparison disposition `STOP` for a fixed-cost-bound violation; it is not a
+protocol abort. A missing, nonterminating, unbounded-growth, or nonconserving
+required replay is instead a protocol failure and cannot proceed to scoring.
 
 Every arm is conservatively charged the same common logical-state envelope:
 
@@ -296,13 +327,16 @@ Every arm is conservatively charged the same common logical-state envelope:
 | **Conservative common total** | **108,799** |
 
 The 11-bit live-reference width covers at most 1,032 simultaneous references:
-1,024 delayed, six ingress, and two pipeline records. The 14-bit causal pose
-index is already inside each 102-bit event record. Receipt, packet, artifact,
-and provenance hashes are verification-only and contribute zero logical
-hardware-state bits. Every arm is conservatively charged a 192-bit pose
-interface at 1,000 packets/s, or exactly 192,000 bit/s. These state and rate
-figures are logical comparison accounting only, not synthesis, mapped-area,
-timing, power, routing, or other PPA evidence.
+1,024 delayed, six ingress, and two pipeline records. The 24-bit modulo
+transport sequence tag, full 36-bit functional timestamp, and 14-bit causal
+pose index are already inside each 102-bit event record. The full source
+`event_id`, receipt, packet, artifact, and provenance hashes are
+verification-only and contribute zero logical hardware-state bits. The 1,032
+capacity bound is not evidence about source-ID span or wrap safety. Every arm
+is conservatively charged a 192-bit pose interface at 1,000 packets/s, or
+exactly 192,000 bit/s. These state and rate figures are logical comparison
+accounting only, not synthesis, mapped-area, timing, power, routing, or other
+PPA evidence.
 
 Latency percentiles use nearest rank on per-event integer cycle deltas, sorted
 by `(latency_cycles,event_id)`. Added latency is each policy retirement cycle

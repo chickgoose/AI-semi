@@ -69,7 +69,7 @@ def packet(pose_id, delta_ns, quaternion):
 
 def pack_event(event_id, ordinal, timestamp_ns, x, y, polarity, pose_id):
     fields = (
-        (event_id, 24),
+        (event_id % (1 << 24), 24),
         (ordinal, 11),
         (timestamp_ns, 36),
         (x, 8),
@@ -100,7 +100,20 @@ def artifact(path, rows):
     }
 
 
-def build_artifacts(root, *, include_limits=True, signed_history=True):
+def reseal_artifact_and_manifest(root, name, rows):
+    path = root / name
+    write_jsonl(path, rows)
+    manifest_path = root / "stage4_input_manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["artifacts"][name] = artifact(path, rows)
+    manifest_bytes = canonical_json_bytes(manifest)
+    manifest_path.write_bytes(manifest_bytes)
+    return hashlib.sha256(manifest_bytes).hexdigest()
+
+
+def build_artifacts(
+    root, *, include_limits=True, signed_history=True, event_id_offset=0
+):
     calibration = Calibration(
         240,
         180,
@@ -154,10 +167,10 @@ def build_artifacts(root, *, include_limits=True, signed_history=True):
     }]
 
     event_specs = (
-        (100, 12, False, 2, 0, 2, 0),
-        (101, 12, False, 2, 1, 2, 1),
-        (102, 18, True, 3, 0, 3, 0),
-        (103, 25, True, 4, 0, 4, 0),
+        (event_id_offset + 100, 12, False, 2, 0, 2, 0),
+        (event_id_offset + 101, 12, False, 2, 1, 2, 1),
+        (event_id_offset + 102, 18, True, 3, 0, 3, 0),
+        (event_id_offset + 103, 25, True, 4, 0, 4, 0),
     )
     snapshots = []
     snapshot_by_batch = {}
@@ -204,6 +217,7 @@ def build_artifacts(root, *, include_limits=True, signed_history=True):
         events.append({
             "window_id": WINDOW,
             "event_id": event_id,
+            "event_sequence_tag": event_id % (1 << 24),
             "timestamp_ns": START + delta,
             "x": x,
             "y": y,
@@ -256,6 +270,18 @@ def build_artifacts(root, *, include_limits=True, signed_history=True):
         (name, artifact(root / name, rows)) for name, rows in rows_by_file.items()
     )
     ordered_raw = b"".join((row["payload_hex"] + "\n").encode("ascii") for row in events)
+    ordered_tags = [row["event_sequence_tag"] for row in events]
+    min_source_event_id = min(row["event_id"] for row in events)
+    max_source_event_id = max(row["event_id"] for row in events)
+    source_event_id_span = max_source_event_id - min_source_event_id
+    window_tag_evidence = [{
+        "window_id": WINDOW,
+        "min_source_event_id": min_source_event_id,
+        "max_source_event_id": max_source_event_id,
+        "source_event_id_span": source_event_id_span,
+        "ordered_event_sequence_tags_sha256": canonical_sha256(ordered_tags),
+    }]
+    window_tag_evidence_sha256 = canonical_sha256(window_tag_evidence)
     authority = {
         "schema": "redred.mc_wtb.stage4_authoritative_input_binding/v1",
         "ordered_102bit_occurrence_records": {
@@ -263,6 +289,18 @@ def build_artifacts(root, *, include_limits=True, signed_history=True):
             "record_count": len(events),
             "sha256": hashlib.sha256(ordered_raw).hexdigest(),
             "ordered_event_ids_sha256": canonical_sha256([row["event_id"] for row in events]),
+        },
+        "event_sequence_tags": {
+            "derivation": "event_id_mod_2^24",
+            "bits": 24,
+            "event_sequence_tag_count": len(ordered_tags),
+            "event_sequence_tags_globally_unique": True,
+            "ordered_event_sequence_tags_sha256": canonical_sha256(ordered_tags),
+            "window_reset_domains": True,
+            "window_source_event_id_span_limit_exclusive": 1 << 23,
+            "window_source_event_id_evidence_sha256": (
+                window_tag_evidence_sha256
+            ),
         },
         "raw_source_streams": {
             "events.txt_sha256": HASH_A,
@@ -321,6 +359,10 @@ def build_artifacts(root, *, include_limits=True, signed_history=True):
         "window_id": WINDOW,
         "selected_event_count": 4,
         "query_event_count": 2,
+        "min_source_event_id": min_source_event_id,
+        "max_source_event_id": max_source_event_id,
+        "source_event_id_span": source_event_id_span,
+        "ordered_event_sequence_tags_sha256": canonical_sha256(ordered_tags),
     }
     if include_limits:
         window.update(
@@ -358,6 +400,14 @@ def build_artifacts(root, *, include_limits=True, signed_history=True):
                 "authority_sha256"
             ],
             "selected_event_count": len(events),
+            "event_sequence_tag_count": len(ordered_tags),
+            "event_sequence_tags_globally_unique": True,
+            "ordered_event_sequence_tags_sha256": canonical_sha256(ordered_tags),
+            "window_reset_domains": True,
+            "window_source_event_id_span_limit_exclusive": 1 << 23,
+            "window_source_event_id_evidence_sha256": (
+                window_tag_evidence_sha256
+            ),
             "occurrence_batch_count": len(batches),
             "ordered_selected_event_ids_sha256": canonical_sha256(
                 [row["event_id"] for row in events]
@@ -390,6 +440,258 @@ class IntegrationTests(unittest.TestCase):
                 stream.write(b" ")
             with self.assertRaisesRegex(IntegrationError, "artifact hash"):
                 load_assay_bundle(root, expected_manifest_sha256=expected)
+
+    def test_loader_requires_exact_event_fields_and_exact_bool_query_label(self):
+        cases = (
+            ("extra_field", 0, "event record field set differs"),
+            ("is_query", 1, "is_query must be an exact bool"),
+            ("event_sequence_tag", True, "must be an integer"),
+        )
+        for field, value, message in cases:
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                build_artifacts(root)
+                event_path = root / "stage4_events.jsonl"
+                rows = [json.loads(line) for line in event_path.read_text().splitlines()]
+                rows[0][field] = value
+                expected = reseal_artifact_and_manifest(
+                    root, "stage4_events.jsonl", rows
+                )
+                with self.assertRaisesRegex(IntegrationError, message):
+                    load_assay_bundle(root, expected_manifest_sha256=expected)
+
+    def test_payload_tag_wrap_retains_full_event_ids_in_receipts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            offset = 1 << 24
+            expected = build_artifacts(root, event_id_offset=offset)
+            bundle = load_assay_bundle(root, expected_manifest_sha256=expected)
+            self.assertEqual(
+                tuple(row["event_sequence_tag"] for row in bundle.events),
+                (100, 101, 102, 103),
+            )
+            inputs = build_window_cycle_inputs(bundle, WINDOW)
+            integrated = build_all_arm_window(bundle, WINDOW)
+            self.assertEqual(
+                tuple(event.event_id for event in inputs.events),
+                tuple(offset + value for value in (100, 101, 102, 103)),
+            )
+            for sealed in integrated.values():
+                self.assertEqual(
+                    tuple(record.event_id for record in sealed.query_records),
+                    (offset + 102, offset + 103),
+                )
+
+    def test_window_rejects_duplicate_sequence_tags_after_bundle_mutation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            expected = build_artifacts(root)
+            bundle = load_assay_bundle(root, expected_manifest_sha256=expected)
+            rows = list(bundle.events)
+            duplicate = dict(rows[1])
+            duplicate["event_id"] = (1 << 24) + rows[0]["event_sequence_tag"]
+            duplicate["event_sequence_tag"] = rows[0]["event_sequence_tag"]
+            payload = int(duplicate["payload_hex"], 16)
+            duplicate["payload_hex"] = "%026x" % (
+                (payload & ~((1 << 24) - 1)) | duplicate["event_sequence_tag"]
+            )
+            rows[1] = duplicate
+            with self.assertRaisesRegex(
+                IntegrationError, "not globally unique"
+            ):
+                build_window_cycle_inputs(replace(bundle, events=tuple(rows)), WINDOW)
+
+    def test_selected_tags_reject_cross_window_collision_and_window_span(self):
+        first = {
+            "window_id": "window-a",
+            "event_id": 7,
+            "event_sequence_tag": 7,
+        }
+        cross_window_collision = {
+            "window_id": "window-b",
+            "event_id": (1 << 24) + 7,
+            "event_sequence_tag": 7,
+        }
+        with self.assertRaisesRegex(IntegrationError, "not globally unique"):
+            integration._validate_window_event_tags(
+                (first, cross_window_collision)
+            )
+
+        at_valid_boundary = (
+            first,
+            {
+                "window_id": "window-a",
+                "event_id": 7 + (1 << 23) - 1,
+                "event_sequence_tag": 7 + (1 << 23) - 1,
+            },
+        )
+        integration._validate_window_event_tags(at_valid_boundary)
+        over_boundary = (
+            first,
+            {
+                "window_id": "window-a",
+                "event_id": 7 + (1 << 23),
+                "event_sequence_tag": 7 + (1 << 23),
+            },
+        )
+        with self.assertRaisesRegex(IntegrationError, r"less than 2\^23"):
+            integration._validate_window_event_tags(over_boundary)
+
+    def test_manifest_tag_count_hash_and_window_bounds_fail_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            expected = build_artifacts(root)
+            bundle = load_assay_bundle(root, expected_manifest_sha256=expected)
+            mutations = (
+                (
+                    ("event_inputs", "event_sequence_tag_count"),
+                    3,
+                    "manifest-wide",
+                ),
+                (
+                    (
+                        "event_inputs",
+                        "ordered_event_sequence_tags_sha256",
+                    ),
+                    "0" * 64,
+                    "manifest-wide",
+                ),
+                (
+                    ("event_inputs", "window_source_event_id_evidence_sha256"),
+                    "0" * 64,
+                    "window event tag evidence hash",
+                ),
+                (
+                    ("windows", 0, "source_event_id_span"),
+                    1 << 23,
+                    "per-window",
+                ),
+                (
+                    ("windows", 0, "ordered_event_sequence_tags_sha256"),
+                    "0" * 64,
+                    "per-window",
+                ),
+                (
+                    (
+                        "authoritative_input_binding",
+                        "event_sequence_tags",
+                        "ordered_event_sequence_tags_sha256",
+                    ),
+                    "0" * 64,
+                    "authoritative",
+                ),
+            )
+            for path, value, message in mutations:
+                with self.subTest(path=path):
+                    manifest = json.loads(json.dumps(bundle.manifest))
+                    target = manifest
+                    for key in path[:-1]:
+                        target = target[key]
+                    target[path[-1]] = value
+                    with self.assertRaisesRegex(IntegrationError, message):
+                        build_window_cycle_inputs(
+                            replace(bundle, manifest=manifest), WINDOW
+                        )
+
+    def test_live_full_event_id_span_is_inclusive_and_count_is_separate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            expected = build_artifacts(root)
+            bundle = load_assay_bundle(root, expected_manifest_sha256=expected)
+            inputs = build_window_cycle_inputs(bundle, WINDOW)
+            result = run_cycle_model(
+                window_id=WINDOW,
+                window_start_ns=START,
+                arm=Arm.ZOH_FRESHNESS,
+                events=inputs.events,
+                poses=inputs.dataset_poses,
+            )
+
+            def with_span(span):
+                event_ids = (0, span, 1, 2)
+                return replace(
+                    result,
+                    cycle_receipts=tuple(
+                        replace(receipt, event_id=event_ids[index])
+                        for index, receipt in enumerate(result.cycle_receipts)
+                    ),
+                )
+
+            integration._validate_live_event_id_scope(
+                with_span((1 << 23) - 1), 1032, 1 << 23
+            )
+            with self.assertRaisesRegex(IntegrationError, r"less than 2\^23"):
+                integration._validate_live_event_id_scope(
+                    with_span(1 << 23), 1032, 1 << 23
+                )
+            with self.assertRaisesRegex(IntegrationError, "maximum live count"):
+                integration._validate_live_event_id_scope(
+                    with_span((1 << 23) - 1), 1, 1 << 23
+                )
+
+    def test_runtime_contract_accounting_validation_is_fail_closed(self):
+        frozen = load_comparison_contract().as_dict()["score_free_accounting"]
+        self.assertIs(
+            integration._validate_score_free_accounting_contract(frozen), frozen
+        )
+        mutations = (
+            (
+                ("raw_reason_classification_by_arm", "delayed_exact", "invalid_pose"),
+                "invalid_pose_bypass",
+                "reason taxonomy",
+            ),
+            (
+                ("common_state_envelope", "components_bits", "delayed_fifo_payload"),
+                104447,
+                "11-component state",
+            ),
+            (
+                ("common_state_envelope", "maximum_simultaneous_live_references"),
+                1033,
+                "11-component state",
+            ),
+            (
+                ("pose_interface", "pose_bandwidth_bits_per_second"),
+                191999,
+                "pose bandwidth",
+            ),
+            (
+                ("query_event_bandwidth", "record_bits"),
+                101,
+                "102-bit event",
+            ),
+            (
+                (
+                    "delayed_fifo",
+                    "minimum_zero_loss_buffer_entries",
+                    "bounded_peak_authoritative_if_any_fifo_full_forced_bypass",
+                ),
+                True,
+                "FIFO conditional rule",
+            ),
+        )
+        for path, value, message in mutations:
+            with self.subTest(path=path):
+                changed = json.loads(json.dumps(frozen))
+                target = changed
+                for key in path[:-1]:
+                    target = target[key]
+                target[path[-1]] = value
+                with self.assertRaisesRegex(IntegrationError, message):
+                    integration._validate_score_free_accounting_contract(changed)
+
+    def test_runtime_event_identity_contract_retains_36bit_timestamp(self):
+        timing = load_comparison_contract().as_dict()["timing"]
+        identity = integration._validate_event_record_identity_contract(timing)
+        self.assertEqual(identity["transport_sequence_tag_bits"], 24)
+        self.assertEqual(identity["serial_number_half_range"], 1 << 23)
+        self.assertEqual(identity["timestamp_bits"], 36)
+        changed = json.loads(json.dumps(timing))
+        changed["event_record_identity"]["timestamp_bits"] = 35
+        with self.assertRaisesRegex(
+            IntegrationError, "event record identity contract differs"
+        ):
+            integration._validate_event_record_identity_contract(changed)
 
     def test_pose_value_is_recomputed_after_outer_hashes_are_resealed(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -532,14 +834,26 @@ class IntegrationTests(unittest.TestCase):
                 self.assertEqual(accounting_evidence["state_total_bits"], 108_799)
                 state_components = accounting_evidence["state_components_bits"]
                 self.assertEqual(len(state_components), 11)
-                self.assertEqual(state_components["fifo_read_write_pointers_and_count"], 31)
-                self.assertEqual(state_components["ingress_count_and_cursor"], 6)
-                self.assertEqual(state_components["pose_ring_pointer_and_valid"], 9)
-                self.assertEqual(state_components["pose_ring_16x11_live_references"], 176)
-                self.assertEqual(state_components["two_lane_102bit_pipeline"], 204)
-                self.assertEqual(state_components["pose_ingress_register"], 192)
-                self.assertEqual(state_components["global_cycle_counter"], 21)
-                self.assertEqual(state_components["status_counters"], 28)
+                self.assertEqual(
+                    state_components["delayed_fifo_pointers_and_occupancy"], 31
+                )
+                self.assertEqual(
+                    state_components["ingress_serializer_count_and_cursor"], 6
+                )
+                self.assertEqual(
+                    state_components["pose_ring_write_pointer_and_valid_count"], 9
+                )
+                self.assertEqual(
+                    state_components["pose_ring_live_reference_counters"], 176
+                )
+                self.assertEqual(state_components["transform_pipeline_payload"], 204)
+                self.assertEqual(state_components["atomic_pose_ingress_staging"], 192)
+                self.assertEqual(
+                    state_components["global_cycle_and_deadline_counter"], 21
+                )
+                self.assertEqual(
+                    state_components["expected_and_retired_receipt_counters"], 28
+                )
                 self.assertEqual(
                     accounting_evidence["pose_bandwidth_total_bps"], 192_000
                 )
