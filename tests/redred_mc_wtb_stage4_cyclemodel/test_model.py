@@ -4,19 +4,33 @@ from dataclasses import replace
 import unittest
 
 from benchmarks.redred_mc_wtb_stage4_cyclemodel import (
+    ARM_LABELS,
     BUFFER_ENTRIES,
     CAUSAL_POSE_INDEX_BITS,
+    CAUSAL_POSE_INDEX_LIMIT,
     DELAYED_DEADLINE_CYCLES,
     INGRESS_STAGING_ENTRIES,
+    POSE_RING_ENTRIES,
+    POSE_RING_STATE_BITS,
+    POSE_ID_GAPS_ALLOWED,
     RAW_INGRESS_LANES,
     Arm,
     CycleModelError,
     Event,
     PosePacket,
+    PoseRingSafetyError,
     PoseSource,
     ceil_div,
+    pose_timestamp_to_cycle,
+    pose_ring_slot,
     run_cycle_model,
+    signed_ceil_div,
     timestamp_to_cycle,
+)
+from benchmarks.redred_mc_wtb_stage4_contract.receipt import (
+    ARM_LABELS as RECEIPT_ARM_LABELS,
+    DELAYED_RAW_REASONS as RECEIPT_DELAYED_RAW_REASONS,
+    DecisionRecord as ReceiptDecisionRecord,
 )
 
 
@@ -57,6 +71,7 @@ def simulate(arm, events, poses):
         arm=arm,
         events=events,
         poses=poses,
+        synthetic_test_mode=True,
     )
 
 
@@ -69,6 +84,32 @@ class IntegerTimingTests(unittest.TestCase):
         self.assertEqual(timestamp_to_cycle(14, 0), 3)
         self.assertEqual(ceil_div(6_000_000 * 1_000, 6_500), 923_077)
         self.assertEqual(DELAYED_DEADLINE_CYCLES, 923_077)
+
+    def test_pose_cycles_allow_signed_pre_window_history_only(self):
+        self.assertEqual(pose_timestamp_to_cycle(80, 100), -3)
+        self.assertEqual(pose_timestamp_to_cycle(90, 100), -1)
+        self.assertEqual(signed_ceil_div(-20_000, 6_500), -3)
+        self.assertEqual(signed_ceil_div(-10_000, 6_500), -1)
+        with self.assertRaisesRegex(CycleModelError, "precedes window"):
+            timestamp_to_cycle(90, 100)
+
+        poses = [
+            PosePacket.dataset(10, 80, 100, SHA_A),
+            PosePacket.dataset(11, 90, 100, SHA_B),
+        ]
+        result = run_cycle_model(
+            window_id=WINDOW,
+            window_start_ns=100,
+            arm=Arm.CAUSAL_CAV,
+            events=[Event(1, 100)],
+            poses=poses,
+            synthetic_test_mode=True,
+        )
+        record = result.records[0]
+        self.assertEqual(record.occurrence_cycle, 0)
+        self.assertEqual(record.occurrence_pose_commit_cycles, (-3, -1))
+        self.assertEqual(record.used_pose_ids, (10, 11))
+        self.assertEqual(record.retire_cycle, 1)
 
     def test_integer_api_rejects_bool_negative_and_pre_window_time(self):
         with self.assertRaises(CycleModelError):
@@ -157,14 +198,14 @@ class CausalArmTests(unittest.TestCase):
         self.assertEqual(bypass.disposition_reason, "stale_pose")
 
     def test_oracle_commit_and_visibility_delays_are_both_observed(self):
-        oracle = PosePacket.oracle_1khz(20, 0, START, SHA_A)
+        oracle = PosePacket.oracle_1khz(0, 0, START, SHA_A)
         self.assertEqual(oracle.commit_cycle, 1)
         events = [Event(1, 6), Event(2, 13)]
         result = simulate(Arm.ORACLE_1KHZ, events, [oracle])
         self.assertEqual(result.records[0].occurrence_cycle, 1)
         self.assertEqual(result.records[0].disposition_reason, "no_occurrence_pose")
         self.assertEqual(result.records[1].occurrence_cycle, 2)
-        self.assertEqual(result.records[1].used_pose_ids, (20,))
+        self.assertEqual(result.records[1].used_pose_ids, (0,))
         self.assertEqual(result.records[1].disposition_reason, "oracle_fresh_zoh")
         self.assertEqual(result.arm_disposition_label, "INTERFACE_VALUE_ONLY")
 
@@ -244,7 +285,7 @@ class DelayedArmTests(unittest.TestCase):
         )
         self.assertEqual(
             [record.disposition_reason for record in result.records[:2]],
-            ["full_pressure_oldest_bypass", "full_pressure_oldest_bypass"],
+            ["fifo_full_forced_bypass", "fifo_full_forced_bypass"],
         )
         self.assertFalse(result.records[0].intentional_future_pose_use)
         self.assertFalse(result.records[1].intentional_future_pose_use)
@@ -278,7 +319,7 @@ class DelayedArmTests(unittest.TestCase):
         self.assertEqual(len(result.records), 1)
         self.assertEqual(result.records[0].event_id, 7)
         self.assertEqual(result.records[0].disposition, "raw_bypass")
-        self.assertEqual(result.records[0].disposition_reason, "missing_left_pose")
+        self.assertEqual(result.records[0].disposition_reason, "missing_bracket")
 
     def test_invalid_right_bracket_raw_bypass_records_no_future_pose_use(self):
         result = simulate(
@@ -288,7 +329,7 @@ class DelayedArmTests(unittest.TestCase):
         )
         record = result.records[0]
         self.assertEqual(record.disposition, "raw_bypass")
-        self.assertEqual(record.disposition_reason, "invalid_bracket")
+        self.assertEqual(record.disposition_reason, "invalid_pose")
         self.assertEqual(record.used_pose_ids, (10,))
         self.assertFalse(record.intentional_future_pose_use)
         self.assertTrue(
@@ -337,6 +378,343 @@ class DelayedArmTests(unittest.TestCase):
 
 
 class ContractAndRecordTests(unittest.TestCase):
+    def test_integration_pose_index_is_required_verified_and_exposed(self):
+        pose = dataset_pose(10, 0)
+        result = run_cycle_model(
+            window_id=WINDOW,
+            window_start_ns=START,
+            arm=Arm.ZOH_FRESHNESS,
+            events=[Event(1, 13, causal_pose_index=10)],
+            poses=[pose],
+        )
+        self.assertTrue(result.all_event_pose_indices_verified)
+        self.assertFalse(result.synthetic_test_mode)
+        self.assertTrue(result.cycle_receipts[0].causal_pose_index_verified)
+        self.assertEqual(result.cycle_receipts[0].event_causal_pose_index, 10)
+
+        with self.assertRaisesRegex(CycleModelError, "missing causal_pose_index"):
+            run_cycle_model(
+                window_id=WINDOW,
+                window_start_ns=START,
+                arm=Arm.ZOH_FRESHNESS,
+                events=[Event(1, 13)],
+                poses=[pose],
+            )
+        synthetic = simulate(Arm.ZOH_FRESHNESS, [Event(1, 13)], [pose])
+        self.assertFalse(synthetic.all_event_pose_indices_verified)
+        self.assertFalse(
+            synthetic.cycle_receipts[0].causal_pose_index_verified
+        )
+
+    def test_mutated_event_pose_index_fails_closed(self):
+        with self.assertRaisesRegex(CycleModelError, "latest occurrence pose"):
+            run_cycle_model(
+                window_id=WINDOW,
+                window_start_ns=START,
+                arm=Arm.ZOH_FRESHNESS,
+                events=[Event(1, 13, causal_pose_index=9)],
+                poses=[dataset_pose(10, 0)],
+            )
+
+    def test_pose_identity_range_duplicates_order_and_gaps_are_explicit(self):
+        self.assertEqual(CAUSAL_POSE_INDEX_LIMIT, 1 << 14)
+        self.assertTrue(POSE_ID_GAPS_ALLOWED)
+        self.assertEqual(pose_ring_slot(0), 0)
+        self.assertEqual(pose_ring_slot(16), 0)
+        with self.assertRaisesRegex(CycleModelError, "14 bits"):
+            run_cycle_model(
+                window_id=WINDOW,
+                window_start_ns=START,
+                arm=Arm.ZOH_FRESHNESS,
+                events=[
+                    Event(
+                        1,
+                        13,
+                        causal_pose_index=CAUSAL_POSE_INDEX_LIMIT,
+                    )
+                ],
+                poses=[dataset_pose(10, 0)],
+            )
+        large_packet = dataset_pose(CAUSAL_POSE_INDEX_LIMIT, 0)
+        self.assertEqual(
+            pose_ring_slot(large_packet.pose_id),
+            CAUSAL_POSE_INDEX_LIMIT % 16,
+        )
+        self.assertEqual(
+            simulate(Arm.ZOH_FRESHNESS, [], [large_packet]).pose_ring_accounting.writes,
+            1,
+        )
+
+        duplicate = [dataset_pose(2, 0), dataset_pose(2, 1)]
+        with self.assertRaisesRegex(CycleModelError, "duplicate pose IDs"):
+            simulate(Arm.ZOH_FRESHNESS, [], duplicate)
+        reordered = [dataset_pose(2, 0), dataset_pose(1, 1)]
+        with self.assertRaisesRegex(CycleModelError, "in increasing order"):
+            simulate(Arm.ZOH_FRESHNESS, [], reordered)
+
+        deleted_packet = [
+            dataset_pose(pose_id, pose_id)
+            for pose_id in range(17)
+            if pose_id != 8
+        ]
+        accounting = simulate(
+            Arm.ZOH_FRESHNESS, [], deleted_packet
+        ).pose_ring_accounting
+        self.assertEqual(accounting.writes, 16)
+        self.assertEqual(accounting.safe_overwrites, 1)
+        self.assertEqual(accounting.peak_occupied_entries, 15)
+
+    def test_negative_cycle_ring_phase_crosses_window_edge_fail_closed(self):
+        poses = [
+            PosePacket.dataset(0, 90, 100, SHA_A),
+            PosePacket.dataset(16, 100, 100, SHA_B),
+        ]
+        self.assertEqual(poses[0].commit_cycle, -1)
+        self.assertEqual(poses[1].commit_cycle, 0)
+        with self.assertRaises(PoseRingSafetyError) as raised:
+            run_cycle_model(
+                window_id=WINDOW,
+                window_start_ns=100,
+                arm=Arm.ZOH_FRESHNESS,
+                events=[Event(1, 100, causal_pose_index=0)],
+                poses=poses,
+            )
+        evidence = raised.exception.evidence
+        self.assertEqual(evidence.reason, "live_reference_overwrite")
+        self.assertEqual(evidence.cycle, 0)
+        self.assertEqual(evidence.ring_slot, 0)
+        self.assertEqual(evidence.incoming_pose_id, 16)
+        self.assertEqual(evidence.resident_pose_id, 0)
+
+    def test_oracle_pre_window_commit_applies_signed_plus_one(self):
+        window_start = 2_000_000
+        oracle = PosePacket.oracle_1khz(
+            1, 1_000_000, window_start, SHA_A
+        )
+        self.assertEqual(
+            oracle.commit_cycle,
+            pose_timestamp_to_cycle(1_000_000, window_start) + 1,
+        )
+        self.assertLess(oracle.commit_cycle, 0)
+        result = run_cycle_model(
+            window_id=WINDOW,
+            window_start_ns=window_start,
+            arm=Arm.ORACLE_1KHZ,
+            events=[Event(1, window_start)],
+            poses=[oracle],
+        )
+        self.assertTrue(result.all_event_pose_indices_verified)
+        self.assertFalse(result.cycle_receipts[0].causal_pose_index_applicable)
+        self.assertFalse(result.cycle_receipts[0].causal_pose_index_verified)
+        self.assertEqual(
+            result.records[0].occurrence_pose_commit_cycles,
+            (oracle.commit_cycle,),
+        )
+
+    def test_oracle_global_phase_id_may_exceed_dataset_index_width(self):
+        oracle_id = CAUSAL_POSE_INDEX_LIMIT + 17
+        pose_timestamp = oracle_id * 1_000_000
+        window_start = pose_timestamp + 1_000_000
+        oracle = PosePacket.oracle_1khz(
+            oracle_id, pose_timestamp, window_start, SHA_A
+        )
+        result = run_cycle_model(
+            window_id=WINDOW,
+            window_start_ns=window_start,
+            arm=Arm.ORACLE_1KHZ,
+            events=[Event(1, window_start)],
+            poses=[oracle],
+        )
+        self.assertEqual(result.records[0].used_pose_ids, (oracle_id,))
+        self.assertEqual(pose_ring_slot(oracle_id), oracle_id % 16)
+        self.assertTrue(result.all_event_pose_indices_verified)
+
+        with self.assertRaisesRegex(CycleModelError, "must be None"):
+            run_cycle_model(
+                window_id=WINDOW,
+                window_start_ns=window_start,
+                arm=Arm.ORACLE_1KHZ,
+                events=[Event(1, window_start, causal_pose_index=1)],
+                poses=[oracle],
+            )
+        with self.assertRaisesRegex(CycleModelError, "14 bits"):
+            Event(
+                1,
+                window_start,
+                causal_pose_index=CAUSAL_POSE_INDEX_LIMIT,
+            )
+        wrong_id = PosePacket.oracle_1khz(
+            oracle_id + 1, pose_timestamp, window_start, SHA_A
+        )
+        with self.assertRaisesRegex(CycleModelError, "global phase schedule"):
+            run_cycle_model(
+                window_id=WINDOW,
+                window_start_ns=window_start,
+                arm=Arm.ORACLE_1KHZ,
+                events=[],
+                poses=[wrong_id],
+            )
+
+    def test_cav_reference_to_evicted_gap_phase_pose_is_rejected(self):
+        with self.assertRaises(PoseRingSafetyError) as raised:
+            run_cycle_model(
+                window_id=WINDOW,
+                window_start_ns=START,
+                arm=Arm.CAUSAL_CAV,
+                events=[Event(1, 13, causal_pose_index=16)],
+                poses=[dataset_pose(0, 0), dataset_pose(16, 6)],
+            )
+        evidence = raised.exception.evidence
+        self.assertEqual(evidence.reason, "referenced_pose_not_resident")
+        self.assertEqual(evidence.ring_slot, 0)
+        self.assertEqual(evidence.referenced_pose_id, 0)
+        self.assertEqual(evidence.resident_pose_id, 16)
+
+    def test_invalid_right_is_cycle_evidence_but_not_receipt_used_pose(self):
+        result = run_cycle_model(
+            window_id=WINDOW,
+            window_start_ns=START,
+            arm=Arm.DELAYED_EXACT,
+            events=[Event(7, 13, causal_pose_index=0)],
+            poses=[
+                dataset_pose(0, 0),
+                dataset_pose(1, 14, value_valid=False),
+            ],
+        )
+        record = result.records[0]
+        cycle_receipt = result.cycle_receipts[0]
+        self.assertEqual(record.disposition_reason, "invalid_pose")
+        self.assertEqual(record.used_pose_ids, (0,))
+        ReceiptDecisionRecord.from_mapping(record.to_mapping())
+        self.assertEqual(cycle_receipt.inspection_cycle, 4)
+        self.assertEqual(cycle_receipt.inspected_pose_ids, (1,))
+        self.assertEqual(cycle_receipt.inspected_pose_commit_cycles, (3,))
+        self.assertEqual(
+            cycle_receipt.inspection_failure_causes,
+            ("right_value_invalid",),
+        )
+        self.assertEqual(
+            cycle_receipt.to_mapping()["inspection_failure_causes"],
+            ["right_value_invalid"],
+        )
+        self.assertEqual(result.pose_ring_accounting.live_reference_checks, 2)
+
+    def test_invalid_pose_evidence_names_each_failing_guard(self):
+        cases = (
+            (
+                "left_value_invalid",
+                dataset_pose(0, 0, value_valid=False),
+                dataset_pose(1, 14),
+                True,
+            ),
+            (
+                "right_value_invalid",
+                dataset_pose(0, 0),
+                dataset_pose(1, 14, value_valid=False),
+                True,
+            ),
+            (
+                "left_arithmetic_invalid",
+                dataset_pose(0, 0, arithmetic_valid=False),
+                dataset_pose(1, 14),
+                True,
+            ),
+            (
+                "right_arithmetic_invalid",
+                dataset_pose(0, 0),
+                dataset_pose(1, 14, arithmetic_valid=False),
+                True,
+            ),
+            (
+                "transform_guard_invalid",
+                dataset_pose(0, 0),
+                dataset_pose(1, 14),
+                False,
+            ),
+        )
+        for expected_cause, left, right, guard_valid in cases:
+            with self.subTest(expected_cause=expected_cause):
+                result = run_cycle_model(
+                    window_id=WINDOW,
+                    window_start_ns=START,
+                    arm=Arm.DELAYED_EXACT,
+                    events=[
+                        Event(
+                            7,
+                            13,
+                            transform_guard_valid=guard_valid,
+                            causal_pose_index=0,
+                        )
+                    ],
+                    poses=[left, right],
+                )
+                cycle_receipt = result.cycle_receipts[0]
+                self.assertEqual(
+                    cycle_receipt.inspection_failure_causes,
+                    (expected_cause,),
+                )
+                self.assertEqual(cycle_receipt.inspected_pose_ids, (1,))
+                self.assertEqual(result.records[0].used_pose_ids, (0,))
+
+        all_failed = run_cycle_model(
+            window_id=WINDOW,
+            window_start_ns=START,
+            arm=Arm.DELAYED_EXACT,
+            events=[
+                Event(
+                    7,
+                    13,
+                    transform_guard_valid=False,
+                    causal_pose_index=0,
+                )
+            ],
+            poses=[
+                dataset_pose(
+                    0,
+                    0,
+                    value_valid=False,
+                    arithmetic_valid=False,
+                ),
+                dataset_pose(
+                    1,
+                    14,
+                    value_valid=False,
+                    arithmetic_valid=False,
+                ),
+            ],
+        )
+        self.assertEqual(
+            all_failed.cycle_receipts[0].inspection_failure_causes,
+            (
+                "left_value_invalid",
+                "right_value_invalid",
+                "left_arithmetic_invalid",
+                "right_arithmetic_invalid",
+                "transform_guard_invalid",
+            ),
+        )
+
+    def test_invalid_right_same_cycle_overwrite_precedes_release(self):
+        with self.assertRaises(PoseRingSafetyError) as raised:
+            run_cycle_model(
+                window_id=WINDOW,
+                window_start_ns=START,
+                arm=Arm.DELAYED_EXACT,
+                events=[Event(7, 13, causal_pose_index=0)],
+                poses=[
+                    dataset_pose(0, 0),
+                    dataset_pose(1, 14, value_valid=False),
+                    dataset_pose(17, 20),
+                ],
+            )
+        evidence = raised.exception.evidence
+        self.assertEqual(evidence.reason, "live_reference_overwrite")
+        self.assertEqual(evidence.cycle, 4)
+        self.assertEqual(evidence.ring_slot, 1)
+        self.assertEqual(evidence.incoming_pose_id, 17)
+        self.assertEqual(evidence.resident_pose_id, 1)
+        self.assertEqual(evidence.live_event_ids, (7,))
+
     def test_every_arm_constructs_complete_ingress_accounting_result(self):
         required_fields = (
             "common_serializer_cycles",
@@ -357,6 +735,89 @@ class ContractAndRecordTests(unittest.TestCase):
                 self.assertEqual(result.peak_ingress_staging_occupancy, 0)
                 self.assertEqual(result.raw_ingress_lanes, 6)
                 self.assertEqual(result.ingress_staging_entries, 6)
+                self.assertEqual(result.pose_ring_entries, 16)
+                self.assertEqual(result.pose_ring_state_bits, 16 * 192)
+                self.assertEqual(result.pose_ring_accounting.entries, 16)
+                self.assertEqual(result.pose_ring_accounting.entry_bits, 192)
+                self.assertEqual(
+                    result.pose_ring_accounting.state_bits,
+                    POSE_RING_STATE_BITS,
+                )
+                self.assertEqual(result.pose_ring_accounting.failures, 0)
+                self.assertEqual(
+                    result.pose_ring_accounting_sha256,
+                    result.pose_ring_accounting.canonical_sha256(),
+                )
+
+    def test_arm_labels_and_delayed_reasons_match_receipt_v2_exactly(self):
+        self.assertEqual(ARM_LABELS, RECEIPT_ARM_LABELS)
+        cases = (
+            (
+                Arm.ZOH_FRESHNESS,
+                [Event(1, 13)],
+                [dataset_pose(10, 0)],
+            ),
+            (Arm.DELAYED_EXACT, [Event(1, 0)], []),
+            (
+                Arm.CAUSAL_CAV,
+                [Event(1, 13)],
+                [dataset_pose(10, 0)],
+            ),
+            (
+                Arm.ORACLE_1KHZ,
+                [Event(1, 13)],
+                [PosePacket.oracle_1khz(0, 0, START, SHA_A)],
+            ),
+        )
+        for arm, events, poses in cases:
+            with self.subTest(arm=arm.value):
+                result = simulate(arm, events, poses)
+                record = result.records[0]
+                self.assertEqual(record.arm_semantic_label, RECEIPT_ARM_LABELS[arm.value])
+                self.assertEqual(result.arm_disposition_label, RECEIPT_ARM_LABELS[arm.value])
+                parsed = ReceiptDecisionRecord.from_mapping(record.to_mapping())
+                self.assertEqual(parsed.arm_semantic_label, record.arm_semantic_label)
+        self.assertEqual(
+            {
+                "deadline_timeout",
+                "fifo_full_forced_bypass",
+                "invalid_pose",
+                "missing_bracket",
+            },
+            set(RECEIPT_DELAYED_RAW_REASONS),
+        )
+
+    def test_pose_ring_charges_safe_overwrite_without_live_events(self):
+        poses = [dataset_pose(index, index) for index in range(17)]
+        result = simulate(Arm.ZOH_FRESHNESS, [], poses)
+        accounting = result.pose_ring_accounting
+        self.assertEqual(accounting.entries, POSE_RING_ENTRIES)
+        self.assertEqual(accounting.state_bits, 16 * 192)
+        self.assertEqual(accounting.writes, 17)
+        self.assertEqual(accounting.safe_overwrites, 1)
+        self.assertEqual(accounting.peak_occupied_entries, 16)
+        self.assertEqual(accounting.live_reference_checks, 0)
+
+    def test_pose_ring_live_reference_overwrite_fails_closed_with_evidence(self):
+        poses = [dataset_pose(index, 6 + index) for index in range(17)]
+        events = [Event(index, 13) for index in range(6)]
+        with self.assertRaises(PoseRingSafetyError) as raised:
+            simulate(Arm.ZOH_FRESHNESS, events, poses)
+        evidence = raised.exception.evidence
+        self.assertEqual(evidence.reason, "live_reference_overwrite")
+        self.assertEqual(evidence.cycle, 4)
+        self.assertEqual(evidence.ring_slot, 0)
+        self.assertEqual(evidence.incoming_pose_id, 16)
+        self.assertEqual(evidence.resident_pose_id, 0)
+        self.assertEqual(evidence.live_event_ids, (2, 3, 4, 5))
+        self.assertEqual(evidence.writes_completed, 16)
+        self.assertEqual(evidence.occupied_entries, 16)
+        self.assertEqual(evidence.live_reference_count, 4)
+        self.assertEqual(len(evidence.canonical_sha256()), 64)
+        self.assertEqual(
+            evidence.to_mapping()["pose_ring_state_bits"],
+            POSE_RING_STATE_BITS,
+        )
 
     def test_decision_record_digest_is_deterministic_and_score_free(self):
         events = [Event(1, 13)]
