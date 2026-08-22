@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/redred/mc_wtb_predictor_stage3/development_refreeze_execution_authority.schema.json",
+  "title": "Candidate-specific compact-output execution authority",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "authority_domain",
+    "refreeze_id",
+    "candidate_id",
+    "development_refreeze_authority_sha256",
+    "execution_input_aggregate_sha256",
+    "ordered_query_ids_sha256",
+    "warmup_transcript_sha256",
+    "warmup_snapshot_sha256",
+    "output_verifier_sha256",
+    "labels_visible_to_candidate",
+    "evaluator_visible_to_candidate",
+    "compact_query_output_required",
+    "full_warmup_event_rows_allowed",
+    "authority_sha256"
+  ],
+  "properties": {
+    "schema": {"const": "redred.mc_wtb_predictor_stage3.development_refreeze_execution_authority/v1"},
+    "status": {"const": "DEVELOPMENT_REFREEZE_EXECUTION_AUTHORIZED"},
+    "authority_domain": {"const": "CONSUMED_NEW108_DEVELOPMENT"},
+    "refreeze_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}[A-Za-z0-9]$"},
+    "candidate_id": {"type": "string", "minLength": 1},
+    "development_refreeze_authority_sha256": {"$ref": "#/$defs/sha256"},
+    "execution_input_aggregate_sha256": {"$ref": "#/$defs/sha256"},
+    "ordered_query_ids_sha256": {"$ref": "#/$defs/sha256"},
+    "warmup_transcript_sha256": {"$ref": "#/$defs/sha256"},
+    "warmup_snapshot_sha256": {"$ref": "#/$defs/sha256"},
+    "output_verifier_sha256": {"$ref": "#/$defs/sha256"},
+    "labels_visible_to_candidate": {"const": false},
+    "evaluator_visible_to_candidate": {"const": false},
+    "compact_query_output_required": {"const": true},
+    "full_warmup_event_rows_allowed": {"const": false},
+    "authority_sha256": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

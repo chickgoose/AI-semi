@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/redred/mc_wtb_predictor_stage3/compact_query_output_verification.schema.json",
+  "title": "Label-free compact query-output verification proof",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "candidate_id",
+    "compact_output_schema",
+    "compact_output_aggregate_sha256",
+    "execution_input_aggregate_sha256",
+    "ordered_query_ids",
+    "ordered_query_ids_sha256",
+    "query_output_count",
+    "warmup_transcript_sha256",
+    "warmup_snapshot_sha256",
+    "output_verifier_sha256",
+    "labels_absent",
+    "evaluator_dependencies_absent",
+    "full_warmup_event_rows_absent",
+    "proof_sha256"
+  ],
+  "properties": {
+    "schema": {"const": "redred.mc_wtb_predictor_stage3.compact_query_output_verification/v1"},
+    "status": {"const": "LABEL_FREE_COMPACT_QUERY_OUTPUT_VERIFIED"},
+    "candidate_id": {"type": "string", "minLength": 1},
+    "compact_output_schema": {"type": "string", "minLength": 1},
+    "compact_output_aggregate_sha256": {"$ref": "#/$defs/sha256"},
+    "execution_input_aggregate_sha256": {"$ref": "#/$defs/sha256"},
+    "ordered_query_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "integer", "minimum": 0}
+    },
+    "ordered_query_ids_sha256": {"$ref": "#/$defs/sha256"},
+    "query_output_count": {"type": "integer", "minimum": 1},
+    "warmup_transcript_sha256": {"$ref": "#/$defs/sha256"},
+    "warmup_snapshot_sha256": {"$ref": "#/$defs/sha256"},
+    "output_verifier_sha256": {"$ref": "#/$defs/sha256"},
+    "labels_absent": {"const": true},
+    "evaluator_dependencies_absent": {"const": true},
+    "full_warmup_event_rows_absent": {"const": true},
+    "proof_sha256": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}
