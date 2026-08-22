@@ -4,6 +4,7 @@ from copy import deepcopy
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 
@@ -68,18 +69,43 @@ def _native_output(execution, candidate_id):
         if event["is_query"]
     ]
     body = {
-        "schema": "test.compact_query_output/v1",
+        "schema": runner.COMPACT_OUTPUT_SCHEMA,
         "candidate_id": candidate_id,
+        "candidate_output_schema": "test.native_query_result/v1",
         "execution_input_aggregate_sha256": execution["aggregate_sha256"],
         "ordered_query_ids_sha256": canonical_sha256(query_ids),
         "warmup_transcript_sha256": "8" * 64,
         "warmup_snapshot_sha256": "9" * 64,
         "query_outputs": [
-            {"event_id": event_id, "angular_error_input": 0.0}
+            {
+                "event_id": event_id,
+                "query_result": {"world_ray": [1.0, 0.0, 0.0]},
+                "query_result_sha256": canonical_sha256({
+                    "world_ray": [1.0, 0.0, 0.0]
+                }),
+            }
             for event_id in query_ids
         ],
     }
     return dict(body, aggregate_sha256=canonical_sha256(body))
+
+
+def _measurement_commitment(candidate_id, output, label_authority, proof):
+    body = {
+        "schema": runner.MEASUREMENT_COMMITMENT_SCHEMA,
+        "status": "DEVELOPMENT_MEASUREMENT_COMMITTED",
+        "candidate_id": candidate_id,
+        "candidate_output_aggregate_sha256": output["aggregate_sha256"],
+        "label_authority_aggregate_sha256": label_authority[
+            "aggregate_sha256"
+        ],
+        "output_verification_sha256": proof["proof_sha256"],
+        "measurement_artifact_sha256": "d" * 64,
+        "measurement_artifact_size_bytes": 123,
+        "metrics_embedded": False,
+        "scores_embedded": False,
+    }
+    return dict(body, commitment_sha256=canonical_sha256(body))
 
 
 class DevelopmentRefreezeRunnerTests(unittest.TestCase):
@@ -129,6 +155,7 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
             "ordered_query_ids_sha256": self.execution[
                 "ordered_query_event_ids_sha256"
             ],
+            "artifact_anchor_sha256": canonical_sha256(str(self.anchor)),
             "warmup_transcript_sha256": "8" * 64,
             "warmup_snapshot_sha256": "9" * 64,
             "output_verifier_sha256": self.verifier_sha256,
@@ -222,11 +249,9 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
             )
             if evaluator is not None:
                 return evaluator(execution, output, label_authority, output_proof)
-            return {
-                "metric_schema": "test.descriptive_metric/v1",
-                "window_count": execution["window_count"],
-                "mean_angular_error_rad": 0.125,
-            }
+            return _measurement_commitment(
+                candidate_id, output, label_authority, output_proof
+            )
 
         bindings = self.fixture.authority["bindings"]
         return runner.DevelopmentRefreezeCallbacks(
@@ -269,6 +294,7 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
             ["build", "candidate", "verifier", "labels", "evaluator"],
         )
         self.assertEqual(result["status"], "DEVELOPMENT_MEASUREMENT_RECORDED")
+        self.assertNotIn("measurement", result)
         self.assertEqual(result["policy"]["cohort_role"], "DEVELOPMENT_CONSUMED")
         self.assertEqual(result["policy"]["legacy_outcomes_unseen"], "UNKNOWN")
         for field in (
@@ -297,6 +323,7 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
             runner.verify_development_refreeze_result(
                 result,
                 self.output,
+                self.anchor,
                 expected_authority_sha256=self.fixture.authority[
                     "authority_sha256"
                 ],
@@ -410,7 +437,14 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
                         }),
                     },
                     load_label_authority=lambda: deepcopy(self.labels),
-                    evaluate=lambda *unused: {"mean_error_rad": 0.1},
+                    evaluate=lambda execution, candidate_output, label_authority, proof: (
+                        _measurement_commitment(
+                            candidate_id,
+                            candidate_output,
+                            label_authority,
+                            proof,
+                        )
+                    ),
                 )
                 result = runner.run_development_refreeze(
                     candidate_id=candidate_id,
@@ -438,6 +472,51 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
             self.invoke(callbacks=self.callbacks(candidate=invalid))
         self.assertEqual(self.order, ["build", "candidate"])
         self.assertTrue((self.output / "rg3.attempt.json").is_file())
+        self.assertFalse(
+            (self.output / "rg3.candidate-output.json").exists()
+        )
+
+    def test_full_warmup_windows_are_structurally_rejected(self):
+        def rich_output(execution):
+            output = _native_output(execution, dr.CANDIDATE_IDS[0])
+            output["windows"] = [{
+                "window_id": "w0",
+                "events": [{
+                    "event_id": 100,
+                    "timestamp_ns": 20_000_000,
+                    "is_query": False,
+                    "polarity": 0,
+                }],
+            }]
+            _reseal(output, "aggregate_sha256")
+            return output
+
+        with self.assertRaises(runner.DevelopmentRefreezeRunnerError):
+            self.invoke(callbacks=self.callbacks(candidate=rich_output))
+        self.assertEqual(self.order, ["build", "candidate"])
+        self.assertFalse(
+            (self.output / "rg3.candidate-output.json").exists()
+        )
+
+    def test_disguised_nested_warmup_event_rows_are_rejected(self):
+        def disguised(execution):
+            output = _native_output(execution, dr.CANDIDATE_IDS[0])
+            result = output["query_outputs"][0]["query_result"]
+            result["archive"] = [{
+                "event_id": 100,
+                "timestamp_ns": 20_000_000,
+                "is_query": False,
+                "sensor_ray": [1.0, 0.0, 0.0],
+            }]
+            output["query_outputs"][0]["query_result_sha256"] = (
+                canonical_sha256(result)
+            )
+            _reseal(output, "aggregate_sha256")
+            return output
+
+        with self.assertRaises(runner.DevelopmentRefreezeRunnerError):
+            self.invoke(callbacks=self.callbacks(candidate=disguised))
+        self.assertEqual(self.order, ["build", "candidate"])
         self.assertFalse(
             (self.output / "rg3.candidate-output.json").exists()
         )
@@ -510,6 +589,61 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
         self.assertEqual(self.order, [])
         self.assertFalse(self.output.exists())
 
+    def test_authority_consumption_blocks_new_directory_retry(self):
+        first = self.invoke()
+        marker = self.anchor / first["consumption"]["path"]
+        marker_bytes = marker.read_bytes()
+        self.output = self.anchor / "development-run-rg3-retry"
+        self.order = []
+        with self.assertRaises(runner.DevelopmentRefreezeRunnerError):
+            self.invoke()
+        self.assertEqual(self.order, [])
+        self.assertFalse(self.output.exists())
+        self.assertEqual(marker.read_bytes(), marker_bytes)
+
+    def test_failed_candidate_consumes_authority_fail_closed(self):
+        def crash(unused_execution):
+            raise RuntimeError("synthetic candidate crash")
+
+        with self.assertRaises(RuntimeError):
+            self.invoke(callbacks=self.callbacks(candidate=crash))
+        markers = list(
+            self.anchor.glob("development-refreeze-consumed.*.json")
+        )
+        self.assertEqual(len(markers), 1)
+        self.output = self.anchor / "development-run-after-crash"
+        self.order = []
+        with self.assertRaises(runner.DevelopmentRefreezeRunnerError):
+            self.invoke()
+        self.assertEqual(self.order, [])
+        self.assertFalse(self.output.exists())
+
+    def test_authority_cannot_be_replayed_from_cloned_legacy_anchor(self):
+        clone = self.anchor / "cloned-anchor"
+        clone.mkdir()
+        for root in self.fixture.legacy["preserved_roots"]:
+            shutil.copytree(
+                self.anchor / root["path"], clone / root["path"]
+            )
+        self.output = clone / "development-run-rg3"
+        self.order = []
+        with self.assertRaises(runner.DevelopmentRefreezeRunnerError):
+            runner.run_development_refreeze(
+                candidate_id=dr.CANDIDATE_IDS[0],
+                artifact_stem="rg3",
+                artifact_anchor=clone,
+                output_directory=self.output,
+                legacy_hold_receipt=self.fixture.legacy,
+                proposal=self.fixture.proposal,
+                direction=self.fixture.direction,
+                authority=self.fixture.authority,
+                execution_authority=self.execution_authority,
+                callbacks=self.callbacks(),
+                repo_root=ROOT,
+            )
+        self.assertEqual(self.order, ["build"])
+        self.assertFalse(self.output.exists())
+
     def test_existing_or_preserved_output_location_is_rejected(self):
         self.output.mkdir()
         with self.assertRaises(runner.DevelopmentRefreezeRunnerError):
@@ -552,9 +686,9 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
             self.order, ["build", "candidate", "verifier", "labels"]
         )
 
-    def test_measurement_cannot_smuggle_forbidden_claims(self):
+    def test_measurement_values_are_never_persisted_or_recorded(self):
         def unsafe(*unused):
-            return {"angular_error": 0.1, "promotion_pass": True}
+            return {"values": [100, 100]}
 
         with self.assertRaises(runner.DevelopmentRefreezeRunnerError):
             self.invoke(callbacks=self.callbacks(evaluator=unsafe))
@@ -565,6 +699,27 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
         self.assertFalse(
             (self.output / "development-measurement.json").exists()
         )
+        self.assertFalse(
+            (self.output / "rg3.measurement-commitment.json").exists()
+        )
+        persisted = list(self.output.glob("*.json")) + list(
+            self.anchor.glob("development-refreeze-consumed.*.json")
+        )
+
+        def contains_values(value):
+            if value == [100, 100]:
+                return True
+            if isinstance(value, dict):
+                return any(contains_values(child) for child in value.values())
+            if isinstance(value, list):
+                return any(contains_values(child) for child in value)
+            return False
+
+        for path in persisted:
+            self.assertFalse(
+                contains_values(json.loads(path.read_text(encoding="ascii"))),
+                path,
+            )
 
     def test_result_and_artifact_mutation_are_rejected(self):
         result = self.invoke()
@@ -572,12 +727,25 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
         mutated["policy"]["generalization_claim_allowed"] = True
         _reseal(mutated, "receipt_sha256")
         with self.assertRaises(runner.DevelopmentRefreezeRunnerError):
-            runner.verify_development_refreeze_result(mutated, self.output)
+            runner.verify_development_refreeze_result(
+                mutated, self.output, self.anchor
+            )
 
         candidate_path = self.output / "rg3.candidate-output.json"
         candidate_path.write_bytes(candidate_path.read_bytes() + b"\n")
         with self.assertRaises(runner.DevelopmentRefreezeRunnerError):
-            runner.verify_development_refreeze_result(result, self.output)
+            runner.verify_development_refreeze_result(
+                result, self.output, self.anchor
+            )
+
+    def test_consumption_marker_mutation_is_rejected(self):
+        result = self.invoke()
+        marker = self.anchor / result["consumption"]["path"]
+        marker.write_bytes(marker.read_bytes() + b"\n")
+        with self.assertRaises(runner.DevelopmentRefreezeRunnerError):
+            runner.verify_development_refreeze_result(
+                result, self.output, self.anchor
+            )
 
     def test_new_schemas_are_closed_and_accept_outputs(self):
         result = self.invoke()
@@ -595,6 +763,21 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
                 encoding="ascii"
             )
         )
+        compact_output = json.loads(
+            (self.output / "rg3.candidate-output.json").read_text(
+                encoding="ascii"
+            )
+        )
+        measurement_commitment = json.loads(
+            (self.output / "rg3.measurement-commitment.json").read_text(
+                encoding="ascii"
+            )
+        )
+        consumption = json.loads(
+            (self.anchor / result["consumption"]["path"]).read_text(
+                encoding="ascii"
+            )
+        )
         for name, instance in (
             ("development_refreeze_attempt.schema.json", attempt),
             (
@@ -605,6 +788,12 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
                 "compact_query_output_verification.schema.json",
                 output_verification,
             ),
+            ("compact_query_output.schema.json", compact_output),
+            (
+                "development_measurement_commitment.schema.json",
+                measurement_commitment,
+            ),
+            ("development_authority_consumption.schema.json", consumption),
             ("development_refreeze_result.schema.json", result),
         ):
             schema = json.loads((directory / name).read_text(encoding="utf-8"))

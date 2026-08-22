@@ -13,7 +13,7 @@
     "attempt_sha256",
     "bindings",
     "artifacts",
-    "measurement",
+    "consumption",
     "policy",
     "receipt_sha256"
   ],
@@ -44,7 +44,10 @@
         "label_authority_aggregate_sha256",
         "output_verification_sha256",
         "warmup_transcript_sha256",
-        "warmup_snapshot_sha256"
+        "warmup_snapshot_sha256",
+        "measurement_commitment_sha256",
+        "consumption_marker_sha256",
+        "artifact_anchor_sha256"
       ],
       "properties": {
         "development_refreeze_authority_sha256": {"$ref": "#/$defs/sha256"},
@@ -63,21 +66,25 @@
         "label_authority_aggregate_sha256": {"$ref": "#/$defs/sha256"},
         "output_verification_sha256": {"$ref": "#/$defs/sha256"},
         "warmup_transcript_sha256": {"$ref": "#/$defs/sha256"},
-        "warmup_snapshot_sha256": {"$ref": "#/$defs/sha256"}
+        "warmup_snapshot_sha256": {"$ref": "#/$defs/sha256"},
+        "measurement_commitment_sha256": {"$ref": "#/$defs/sha256"},
+        "consumption_marker_sha256": {"$ref": "#/$defs/sha256"},
+        "artifact_anchor_sha256": {"$ref": "#/$defs/sha256"}
       }
     },
     "artifacts": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["attempt", "execution_authority", "candidate_output", "output_verification"],
+      "required": ["attempt", "execution_authority", "candidate_output", "output_verification", "measurement_commitment"],
       "properties": {
         "attempt": {"$ref": "#/$defs/artifact"},
         "execution_authority": {"$ref": "#/$defs/artifact"},
         "candidate_output": {"$ref": "#/$defs/artifact"},
-        "output_verification": {"$ref": "#/$defs/artifact"}
+        "output_verification": {"$ref": "#/$defs/artifact"},
+        "measurement_commitment": {"$ref": "#/$defs/artifact"}
       }
     },
-    "measurement": {"type": "object"},
+    "consumption": {"$ref": "#/$defs/artifact"},
     "policy": {
       "type": "object",
       "additionalProperties": false,

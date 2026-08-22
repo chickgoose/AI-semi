@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/redred/mc_wtb_predictor_stage3/development_authority_consumption.schema.json",
+  "title": "Fail-closed single-consumption marker",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "authority_domain",
+    "refreeze_id",
+    "candidate_id",
+    "development_refreeze_authority_sha256",
+    "development_execution_authority_sha256",
+    "artifact_anchor_sha256",
+    "output_directory_sha256",
+    "single_consumption",
+    "retry_allowed",
+    "replay_allowed",
+    "consumption_sha256"
+  ],
+  "properties": {
+    "schema": {"const": "redred.mc_wtb_predictor_stage3.development_authority_consumption/v1"},
+    "status": {"const": "DEVELOPMENT_AUTHORITY_CONSUMED"},
+    "authority_domain": {"const": "CONSUMED_NEW108_DEVELOPMENT"},
+    "refreeze_id": {"type": "string", "minLength": 1},
+    "candidate_id": {"type": "string", "minLength": 1},
+    "development_refreeze_authority_sha256": {"$ref": "#/$defs/sha256"},
+    "development_execution_authority_sha256": {"$ref": "#/$defs/sha256"},
+    "artifact_anchor_sha256": {"$ref": "#/$defs/sha256"},
+    "output_directory_sha256": {"$ref": "#/$defs/sha256"},
+    "single_consumption": {"const": true},
+    "retry_allowed": {"const": false},
+    "replay_allowed": {"const": false},
+    "consumption_sha256": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

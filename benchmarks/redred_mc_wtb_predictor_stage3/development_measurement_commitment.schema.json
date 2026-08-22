@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/redred/mc_wtb_predictor_stage3/development_measurement_commitment.schema.json",
+  "title": "Metric-free development measurement commitment",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "candidate_id",
+    "candidate_output_aggregate_sha256",
+    "label_authority_aggregate_sha256",
+    "output_verification_sha256",
+    "measurement_artifact_sha256",
+    "measurement_artifact_size_bytes",
+    "metrics_embedded",
+    "scores_embedded",
+    "commitment_sha256"
+  ],
+  "properties": {
+    "schema": {"const": "redred.mc_wtb_predictor_stage3.development_measurement_commitment/v1"},
+    "status": {"const": "DEVELOPMENT_MEASUREMENT_COMMITTED"},
+    "candidate_id": {"type": "string", "minLength": 1},
+    "candidate_output_aggregate_sha256": {"$ref": "#/$defs/sha256"},
+    "label_authority_aggregate_sha256": {"$ref": "#/$defs/sha256"},
+    "output_verification_sha256": {"$ref": "#/$defs/sha256"},
+    "measurement_artifact_sha256": {"$ref": "#/$defs/sha256"},
+    "measurement_artifact_size_bytes": {"type": "integer", "minimum": 1},
+    "metrics_embedded": {"const": false},
+    "scores_embedded": {"const": false},
+    "commitment_sha256": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}
