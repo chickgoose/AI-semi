@@ -1,0 +1,281 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "redred.mc_wtb_predictor_stage3.generic_query_output_envelope_hold/v1",
+  "title": "Stage3 generic compact query-output envelope (production HOLD)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "native_output_schema", "native_candidate_id",
+    "source_adapter_aggregate_sha256", "source_events_authority_sha256",
+    "execution_input_aggregate_sha256", "execution_neutral_input_sha256",
+    "current_cav_trace_sha256", "candidate_authority_sha256",
+    "candidate_executable_sha256", "candidate_config_sha256",
+    "candidate_dependency_aggregate_sha256", "native_stream_authority_sha256",
+    "warmup_evidence_aggregate_sha256", "ordered_window_ids_sha256",
+    "ordered_query_event_ids_sha256", "window_count", "query_event_count",
+    "windows", "windows_sha256", "aggregate_sha256"
+  ],
+  "properties": {
+    "schema": {"const": "redred.mc_wtb_predictor_stage3.generic_query_output_envelope_hold/v1"},
+    "native_output_schema": {
+      "enum": [
+        "redred.mc_wtb_predictor_stage3.rg3_output/v2",
+        "redred.mc_wtb_predictor_stage3.dspb_output/v2",
+        "redred.mc_wtb_predictor_stage3.pll_output/v2"
+      ]
+    },
+    "native_candidate_id": {"type": "string", "minLength": 1},
+    "source_adapter_aggregate_sha256": {"$ref": "#/$defs/sha256"},
+    "source_events_authority_sha256": {"$ref": "#/$defs/sha256"},
+    "execution_input_aggregate_sha256": {"$ref": "#/$defs/sha256"},
+    "execution_neutral_input_sha256": {"$ref": "#/$defs/sha256"},
+    "current_cav_trace_sha256": {"$ref": "#/$defs/sha256"},
+    "candidate_authority_sha256": {"$ref": "#/$defs/sha256"},
+    "candidate_executable_sha256": {"$ref": "#/$defs/sha256"},
+    "candidate_config_sha256": {"$ref": "#/$defs/sha256"},
+    "candidate_dependency_aggregate_sha256": {"$ref": "#/$defs/sha256"},
+    "native_stream_authority_sha256": {"$ref": "#/$defs/sha256"},
+    "warmup_evidence_aggregate_sha256": {"$ref": "#/$defs/sha256"},
+    "ordered_window_ids_sha256": {"$ref": "#/$defs/sha256"},
+    "ordered_query_event_ids_sha256": {"$ref": "#/$defs/sha256"},
+    "window_count": {"$ref": "#/$defs/nonnegativeInteger"},
+    "query_event_count": {"$ref": "#/$defs/nonnegativeInteger"},
+    "windows": {
+      "type": "array", "minItems": 1,
+      "items": {"$ref": "#/$defs/window"}
+    },
+    "windows_sha256": {"$ref": "#/$defs/sha256"},
+    "aggregate_sha256": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "nonnegativeInteger": {"type": "integer", "minimum": 0},
+    "integer": {"type": "integer"},
+    "nullableString": {"type": ["string", "null"]},
+    "integerArray": {"type": "array", "items": {"$ref": "#/$defs/nonnegativeInteger"}},
+    "quaternion": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}}
+      ]
+    },
+    "ray": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}
+      ]
+    },
+    "window": {
+      "type": "object", "additionalProperties": false,
+      "required": [
+        "window_id", "execution_window_neutral_inputs_sha256",
+        "current_cav_window_trace_sha256", "warmup_evidence_sha256",
+        "warmup_transcript_sha256", "reference_snapshot_sha256",
+        "query_event_count", "ordered_query_event_ids_sha256", "query_records",
+        "query_records_sha256"
+      ],
+      "properties": {
+        "window_id": {"type": "string", "minLength": 1},
+        "execution_window_neutral_inputs_sha256": {"$ref": "#/$defs/sha256"},
+        "current_cav_window_trace_sha256": {"$ref": "#/$defs/sha256"},
+        "warmup_evidence_sha256": {"$ref": "#/$defs/sha256"},
+        "warmup_transcript_sha256": {"$ref": "#/$defs/sha256"},
+        "reference_snapshot_sha256": {"$ref": "#/$defs/sha256"},
+        "query_event_count": {"$ref": "#/$defs/nonnegativeInteger"},
+        "ordered_query_event_ids_sha256": {"$ref": "#/$defs/sha256"},
+        "query_records": {
+          "type": "array", "minItems": 1,
+          "items": {"$ref": "#/$defs/record"}
+        },
+        "query_records_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "record": {
+      "type": "object", "additionalProperties": false,
+      "required": [
+        "event_id", "event_timestamp_ns", "event_content_sha256",
+        "current_cav_decision", "current_cav_decision_sha256",
+        "candidate_decision", "candidate_decision_sha256", "record_sha256"
+      ],
+      "properties": {
+        "event_id": {"$ref": "#/$defs/nonnegativeInteger"},
+        "event_timestamp_ns": {"$ref": "#/$defs/nonnegativeInteger"},
+        "event_content_sha256": {"$ref": "#/$defs/sha256"},
+        "current_cav_decision": {"$ref": "#/$defs/currentCavDecision"},
+        "current_cav_decision_sha256": {"$ref": "#/$defs/sha256"},
+        "candidate_decision": {
+          "oneOf": [
+            {"$ref": "#/$defs/rg3Decision"},
+            {"$ref": "#/$defs/dspbDecision"},
+            {"$ref": "#/$defs/pllDecision"}
+          ]
+        },
+        "candidate_decision_sha256": {"$ref": "#/$defs/sha256"},
+        "record_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "currentCavDecision": {
+      "type": "object", "additionalProperties": false,
+      "required": [
+        "window_id", "event_id", "event_timestamp_ns", "occurrence_cycle",
+        "occurrence_pose_ids", "occurrence_pose_timestamps_ns",
+        "occurrence_pose_commit_cycles", "occurrence_pose_sha256", "used_pose_ids",
+        "used_pose_timestamps_ns", "used_pose_commit_cycles", "used_pose_sha256",
+        "disposition", "disposition_reason", "decision_sha256"
+      ],
+      "properties": {
+        "window_id": {"type": "string", "minLength": 1},
+        "event_id": {"$ref": "#/$defs/nonnegativeInteger"},
+        "event_timestamp_ns": {"$ref": "#/$defs/nonnegativeInteger"},
+        "occurrence_cycle": {"$ref": "#/$defs/integer"},
+        "occurrence_pose_ids": {"$ref": "#/$defs/integerArray"},
+        "occurrence_pose_timestamps_ns": {"$ref": "#/$defs/integerArray"},
+        "occurrence_pose_commit_cycles": {"type": "array", "items": {"$ref": "#/$defs/integer"}},
+        "occurrence_pose_sha256": {"type": "array", "items": {"$ref": "#/$defs/sha256"}},
+        "used_pose_ids": {"$ref": "#/$defs/integerArray"},
+        "used_pose_timestamps_ns": {"$ref": "#/$defs/integerArray"},
+        "used_pose_commit_cycles": {"type": "array", "items": {"$ref": "#/$defs/integer"}},
+        "used_pose_sha256": {"type": "array", "items": {"$ref": "#/$defs/sha256"}},
+        "disposition": {"type": "string"},
+        "disposition_reason": {"type": "string"},
+        "decision_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "rg3Decision": {
+      "type": "object", "additionalProperties": false,
+      "required": [
+        "event_id", "event_content_sha256", "occurrence_cycle", "decision_cycle",
+        "model_id", "predictor_state_version", "used_pose_ids", "route",
+        "candidate_attempted", "candidate_used", "fallback_reason", "world_ray",
+        "decision_sha256"
+      ],
+      "properties": {
+        "event_id": {"$ref": "#/$defs/nonnegativeInteger"},
+        "event_content_sha256": {"$ref": "#/$defs/sha256"},
+        "occurrence_cycle": {"$ref": "#/$defs/integer"},
+        "decision_cycle": {"$ref": "#/$defs/integer"},
+        "model_id": {"type": "string", "minLength": 1},
+        "predictor_state_version": {"$ref": "#/$defs/nonnegativeInteger"},
+        "used_pose_ids": {"$ref": "#/$defs/integerArray"},
+        "route": {"enum": ["CANDIDATE", "CURRENT_CAV", "FRESH_ZOH", "SENSOR_FIXED"]},
+        "candidate_attempted": {"type": "boolean"},
+        "candidate_used": {"type": "boolean"},
+        "fallback_reason": {"$ref": "#/$defs/nullableString"},
+        "world_ray": {"$ref": "#/$defs/ray"},
+        "decision_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "dspbDecision": {
+      "type": "object", "additionalProperties": false,
+      "required": [
+        "event_id", "event_content_sha256", "event_timestamp_ns", "is_query",
+        "occurrence_cycle", "decision_cycle", "model_id", "geometry_expert_id",
+        "predictor_state_version", "predictor_state_sha256",
+        "state_dependency_pose_ids", "pose_receipt_chain_sha256", "used_pose_ids",
+        "used_pose_evidence", "route", "route_reason", "candidate_attempted",
+        "candidate_used", "candidate_failure_reason", "fallback_reason",
+        "output_quaternion_xyzw", "world_ray", "ray_derivation_receipt",
+        "native_decision_sha256", "prior_decision_sha256", "decision_sha256"
+      ],
+      "properties": {
+        "event_id": {"$ref": "#/$defs/nonnegativeInteger"},
+        "event_content_sha256": {"$ref": "#/$defs/sha256"},
+        "event_timestamp_ns": {"$ref": "#/$defs/nonnegativeInteger"},
+        "is_query": {"type": "boolean"},
+        "occurrence_cycle": {"$ref": "#/$defs/integer"},
+        "decision_cycle": {"$ref": "#/$defs/integer"},
+        "model_id": {"type": "string", "minLength": 1},
+        "geometry_expert_id": {"$ref": "#/$defs/nullableString"},
+        "predictor_state_version": {"$ref": "#/$defs/nonnegativeInteger"},
+        "predictor_state_sha256": {"$ref": "#/$defs/sha256"},
+        "state_dependency_pose_ids": {"$ref": "#/$defs/integerArray"},
+        "pose_receipt_chain_sha256": {"$ref": "#/$defs/sha256"},
+        "used_pose_ids": {"$ref": "#/$defs/integerArray"},
+        "used_pose_evidence": {"type": "array", "items": {"$ref": "#/$defs/dspbUsedPoseEvidence"}},
+        "route": {"enum": ["CANDIDATE", "CURRENT_CAV", "FRESH_ZOH", "SENSOR_FIXED"]},
+        "route_reason": {"type": "string"},
+        "candidate_attempted": {"type": "boolean"},
+        "candidate_used": {"type": "boolean"},
+        "candidate_failure_reason": {"$ref": "#/$defs/nullableString"},
+        "fallback_reason": {"$ref": "#/$defs/nullableString"},
+        "output_quaternion_xyzw": {"$ref": "#/$defs/quaternion"},
+        "world_ray": {"$ref": "#/$defs/ray"},
+        "ray_derivation_receipt": {"$ref": "#/$defs/dspbRayReceipt"},
+        "native_decision_sha256": {"$ref": "#/$defs/sha256"},
+        "prior_decision_sha256": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/sha256"}]},
+        "decision_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "pllDecision": {
+      "type": "object", "additionalProperties": false,
+      "required": [
+        "event_id", "event_content_sha256", "occurrence_cycle", "decision_cycle",
+        "model_id", "configuration_sha256", "reset_generation",
+        "predictor_state_version", "predictor_state_is_reset", "state_sha256",
+        "state_parent_sha256", "state_effective_cycle", "state_publication_cycle",
+        "state_transition_reason", "state_dependency_pose_ids", "used_pose_ids",
+        "candidate_attempted", "candidate_used", "candidate_failure_reason", "route",
+        "fallback_reason", "candidate_quaternion_xyzw", "world_ray", "decision_sha256"
+      ],
+      "properties": {
+        "event_id": {"$ref": "#/$defs/nonnegativeInteger"},
+        "event_content_sha256": {"$ref": "#/$defs/sha256"},
+        "occurrence_cycle": {"$ref": "#/$defs/integer"},
+        "decision_cycle": {"$ref": "#/$defs/integer"},
+        "model_id": {"type": "string", "minLength": 1},
+        "configuration_sha256": {"$ref": "#/$defs/sha256"},
+        "reset_generation": {"$ref": "#/$defs/nonnegativeInteger"},
+        "predictor_state_version": {"$ref": "#/$defs/nonnegativeInteger"},
+        "predictor_state_is_reset": {"type": "boolean"},
+        "state_sha256": {"$ref": "#/$defs/sha256"},
+        "state_parent_sha256": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/sha256"}]},
+        "state_effective_cycle": {"$ref": "#/$defs/integer"},
+        "state_publication_cycle": {"$ref": "#/$defs/integer"},
+        "state_transition_reason": {"type": "string"},
+        "state_dependency_pose_ids": {"$ref": "#/$defs/integerArray"},
+        "used_pose_ids": {"$ref": "#/$defs/integerArray"},
+        "candidate_attempted": {"type": "boolean"},
+        "candidate_used": {"type": "boolean"},
+        "candidate_failure_reason": {"$ref": "#/$defs/nullableString"},
+        "route": {"enum": ["CANDIDATE", "CURRENT_CAV", "FRESH_ZOH", "SENSOR_FIXED"]},
+        "fallback_reason": {"$ref": "#/$defs/nullableString"},
+        "candidate_quaternion_xyzw": {"$ref": "#/$defs/quaternion"},
+        "world_ray": {"$ref": "#/$defs/ray"},
+        "decision_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "dspbUsedPoseEvidence": {
+      "type": "object", "additionalProperties": false,
+      "required": [
+        "pose_id", "measurement_timestamp_ns", "commit_cycle",
+        "pose_content_sha256", "value_valid", "arithmetic_valid"
+      ],
+      "properties": {
+        "pose_id": {"$ref": "#/$defs/nonnegativeInteger"},
+        "measurement_timestamp_ns": {"$ref": "#/$defs/nonnegativeInteger"},
+        "commit_cycle": {"$ref": "#/$defs/integer"},
+        "pose_content_sha256": {"$ref": "#/$defs/sha256"},
+        "value_valid": {"type": "boolean"},
+        "arithmetic_valid": {"type": "boolean"}
+      }
+    },
+    "dspbRayReceipt": {
+      "type": "object", "additionalProperties": false,
+      "required": [
+        "event_content_sha256", "route", "sensor_ray",
+        "output_quaternion_xyzw", "world_ray", "ray_derivation_sha256"
+      ],
+      "properties": {
+        "event_content_sha256": {"$ref": "#/$defs/sha256"},
+        "route": {"enum": ["CANDIDATE", "CURRENT_CAV", "FRESH_ZOH", "SENSOR_FIXED"]},
+        "sensor_ray": {
+          "type": "array", "minItems": 3, "maxItems": 3,
+          "items": {"type": "number"}
+        },
+        "output_quaternion_xyzw": {"$ref": "#/$defs/quaternion"},
+        "world_ray": {"$ref": "#/$defs/ray"},
+        "ray_derivation_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    }
+  }
+}
