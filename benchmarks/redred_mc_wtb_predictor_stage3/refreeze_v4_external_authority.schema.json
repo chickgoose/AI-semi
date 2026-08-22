@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "redred.mc_wtb_predictor_stage3.refreeze_v4_external_authority/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "candidate_manifest", "candidate_manifest_sha256",
+    "candidate_config_manifest", "candidate_config_manifest_sha256",
+    "candidate_safe_core_manifest", "candidate_safe_core_manifest_sha256",
+    "coordinator_manifest", "coordinator_manifest_sha256", "authority_sha256"
+  ],
+  "properties": {
+    "schema": {
+      "const": "redred.mc_wtb_predictor_stage3.refreeze_v4_external_authority/v1"
+    },
+    "candidate_manifest": {"$ref": "#/$defs/candidateManifest"},
+    "candidate_manifest_sha256": {"$ref": "#/$defs/sha256"},
+    "candidate_config_manifest": {"$ref": "#/$defs/configManifest"},
+    "candidate_config_manifest_sha256": {"$ref": "#/$defs/sha256"},
+    "candidate_safe_core_manifest": {"$ref": "#/$defs/coreManifest"},
+    "candidate_safe_core_manifest_sha256": {"$ref": "#/$defs/sha256"},
+    "coordinator_manifest": {"$ref": "#/$defs/coordinatorManifest"},
+    "coordinator_manifest_sha256": {"$ref": "#/$defs/sha256"},
+    "authority_sha256": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "file": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "coreManifest": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "candidate_id", "entrypoint", "files", "manifest_sha256"],
+      "properties": {
+        "schema": {"type": "string", "minLength": 1},
+        "candidate_id": {"type": "string", "minLength": 1},
+        "entrypoint": {"type": "string", "minLength": 1},
+        "files": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/file"}},
+        "manifest_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "coordinatorManifest": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "candidate_id", "entrypoint", "files", "candidate_safe_core_manifest_sha256", "manifest_sha256"],
+      "properties": {
+        "schema": {"type": "string", "minLength": 1},
+        "candidate_id": {"type": "string", "minLength": 1},
+        "entrypoint": {"type": "string", "minLength": 1},
+        "files": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/file"}},
+        "candidate_safe_core_manifest_sha256": {"$ref": "#/$defs/sha256"},
+        "manifest_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "candidateManifest": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "candidate_id", "query_stream_schema", "candidate_config_sha256", "candidate_safe_core_manifest_sha256", "coordinator_manifest_sha256", "manifest_sha256"],
+      "properties": {
+        "schema": {"const": "redred.mc_wtb_predictor_stage3.refreeze_v4_candidate_manifest/v1"},
+        "candidate_id": {"type": "string", "minLength": 1},
+        "query_stream_schema": {"type": "string", "minLength": 1},
+        "candidate_config_sha256": {"$ref": "#/$defs/sha256"},
+        "candidate_safe_core_manifest_sha256": {"$ref": "#/$defs/sha256"},
+        "coordinator_manifest_sha256": {"$ref": "#/$defs/sha256"},
+        "manifest_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "candidateConfig": {
+      "oneOf": [
+        {"$ref": "#/$defs/rg3Config"},
+        {"$ref": "#/$defs/dspbConfig"},
+        {"$ref": "#/$defs/pllConfig"}
+      ]
+    },
+    "configManifest": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "candidate_id", "configuration", "configuration_sha256", "manifest_sha256"],
+      "properties": {
+        "schema": {"const": "redred.mc_wtb_predictor_stage3.refreeze_v4_config_manifest/v1"},
+        "candidate_id": {"type": "string", "minLength": 1},
+        "configuration": {"$ref": "#/$defs/candidateConfig"},
+        "configuration_sha256": {"$ref": "#/$defs/sha256"},
+        "manifest_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "rg3Config": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "policy"],
+      "properties": {
+        "schema": {"const": "redred.mc_wtb_predictor_stage3.rg3_query_stream_config/v1"},
+        "policy": {
+          "type": "object", "additionalProperties": false,
+          "required": ["candidate_id", "maximum_pose_interval_ns", "near_pi_margin_rad", "maximum_rate_change_ratio", "minimum_direction_cosine", "maximum_acceleration_contribution_ratio"],
+          "properties": {
+            "candidate_id": {"type": "string", "minLength": 1},
+            "maximum_pose_interval_ns": {"type": "integer", "minimum": 1},
+            "near_pi_margin_rad": {"type": "number"},
+            "maximum_rate_change_ratio": {"type": "number"},
+            "minimum_direction_cosine": {"type": "number"},
+            "maximum_acceleration_contribution_ratio": {"type": "number"}
+          }
+        }
+      }
+    },
+    "dspbConfig": {
+      "type": "object", "additionalProperties": false,
+      "required": ["candidate_id", "max_horizon_ns", "zoh_max_age_ns", "ewma_rate_alpha", "credit_ewma_alpha", "minimum_credit_samples", "credit_tie_tolerance_rad", "winner_switch_margin_rad", "disagreement_probe_ns", "maximum_expert_disagreement_rad", "maximum_rate_rad_s", "maximum_rg3_acceleration_rad_s2", "maximum_cadence_ratio", "rg3_minimum_direction_cosine", "rg3_maximum_prior_residual_rad", "axis_minimum_coherence", "minimum_signed_speed_rad_s", "near_pi_margin_rad"],
+      "properties": {
+        "candidate_id": {"type": "string", "minLength": 1},
+        "max_horizon_ns": {"type": "integer"}, "zoh_max_age_ns": {"type": "integer"},
+        "ewma_rate_alpha": {"type": "number"}, "credit_ewma_alpha": {"type": "number"},
+        "minimum_credit_samples": {"type": "integer"}, "credit_tie_tolerance_rad": {"type": "number"},
+        "winner_switch_margin_rad": {"type": "number"}, "disagreement_probe_ns": {"type": "integer"},
+        "maximum_expert_disagreement_rad": {"type": "number"}, "maximum_rate_rad_s": {"type": "number"},
+        "maximum_rg3_acceleration_rad_s2": {"type": "number"}, "maximum_cadence_ratio": {"type": "number"},
+        "rg3_minimum_direction_cosine": {"type": "number"}, "rg3_maximum_prior_residual_rad": {"type": "number"},
+        "axis_minimum_coherence": {"type": "number"}, "minimum_signed_speed_rad_s": {"type": "number"},
+        "near_pi_margin_rad": {"type": "number"}
+      }
+    },
+    "pllConfig": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "candidate_id", "pll", "pre_roll_ns", "reset", "event_edge", "same_edge_priority", "candidate_gate", "fallback_routes"],
+      "properties": {
+        "schema": {"const": "redred.mc_wtb_predictor_stage3.so3_pll_config/v2"},
+        "candidate_id": {"type": "string", "minLength": 1},
+        "pll": {
+          "type": "object", "additionalProperties": false,
+          "required": ["proportional_gain", "integral_gain", "lock_residual_max_rad", "phase_jump_max_rad", "near_pi_margin_rad", "max_proportional_correction_rad_s", "max_integral_correction_rad_s", "max_angular_rate_rad_s", "limit_cycle_min_residual_rad", "limit_cycle_cosine_max", "max_gap_ns", "max_prediction_horizon_ns", "cav_max_horizon_ns", "zoh_max_age_ns", "lock_count"],
+          "properties": {
+            "proportional_gain": {"type": "number"}, "integral_gain": {"type": "number"},
+            "lock_residual_max_rad": {"type": "number"}, "phase_jump_max_rad": {"type": "number"},
+            "near_pi_margin_rad": {"type": "number"}, "max_proportional_correction_rad_s": {"type": "number"},
+            "max_integral_correction_rad_s": {"type": "number"}, "max_angular_rate_rad_s": {"type": "number"},
+            "limit_cycle_min_residual_rad": {"type": "number"}, "limit_cycle_cosine_max": {"type": "number"},
+            "max_gap_ns": {"type": "integer"}, "max_prediction_horizon_ns": {"type": "integer"},
+            "cav_max_horizon_ns": {"type": "integer"}, "zoh_max_age_ns": {"type": "integer"},
+            "lock_count": {"type": "integer"}
+          }
+        },
+        "pre_roll_ns": {"const": 50000000},
+        "reset": {"type": "string", "minLength": 1},
+        "event_edge": {"type": "string", "minLength": 1},
+        "same_edge_priority": {"type": "string", "minLength": 1},
+        "candidate_gate": {"type": "string", "minLength": 1},
+        "fallback_routes": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "string"}}
+      }
+    }
+  }
+}
