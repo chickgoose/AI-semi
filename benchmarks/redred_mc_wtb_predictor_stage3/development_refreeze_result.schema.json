@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/redred/mc_wtb_predictor_stage3/development_refreeze_result.schema.json",
+  "title": "Consumed-NEW108 descriptive development measurement",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "authority_domain",
+    "refreeze_id",
+    "candidate_id",
+    "attempt_sha256",
+    "bindings",
+    "artifacts",
+    "measurement",
+    "policy",
+    "receipt_sha256"
+  ],
+  "properties": {
+    "schema": {"const": "redred.mc_wtb_predictor_stage3.development_refreeze_result/v1"},
+    "status": {"const": "DEVELOPMENT_MEASUREMENT_RECORDED"},
+    "authority_domain": {"const": "CONSUMED_NEW108_DEVELOPMENT"},
+    "refreeze_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,126}[A-Za-z0-9]$"},
+    "candidate_id": {"type": "string", "minLength": 1},
+    "attempt_sha256": {"$ref": "#/$defs/sha256"},
+    "bindings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "development_refreeze_authority_sha256",
+        "development_execution_authority_sha256",
+        "output_verifier_sha256",
+        "legacy_migration_receipt_sha256",
+        "proposal_sha256",
+        "direction_sha256",
+        "execution_input_aggregate_sha256",
+        "neutral_input_sha256",
+        "ordered_window_ids_sha256",
+        "ordered_query_event_ids_sha256",
+        "candidate_output_schema",
+        "candidate_output_aggregate_sha256",
+        "candidate_output_raw_sha256",
+        "label_authority_aggregate_sha256",
+        "output_verification_sha256",
+        "warmup_transcript_sha256",
+        "warmup_snapshot_sha256"
+      ],
+      "properties": {
+        "development_refreeze_authority_sha256": {"$ref": "#/$defs/sha256"},
+        "development_execution_authority_sha256": {"$ref": "#/$defs/sha256"},
+        "output_verifier_sha256": {"$ref": "#/$defs/sha256"},
+        "legacy_migration_receipt_sha256": {"$ref": "#/$defs/sha256"},
+        "proposal_sha256": {"$ref": "#/$defs/sha256"},
+        "direction_sha256": {"$ref": "#/$defs/sha256"},
+        "execution_input_aggregate_sha256": {"$ref": "#/$defs/sha256"},
+        "neutral_input_sha256": {"$ref": "#/$defs/sha256"},
+        "ordered_window_ids_sha256": {"$ref": "#/$defs/sha256"},
+        "ordered_query_event_ids_sha256": {"$ref": "#/$defs/sha256"},
+        "candidate_output_schema": {"type": "string", "minLength": 1},
+        "candidate_output_aggregate_sha256": {"$ref": "#/$defs/sha256"},
+        "candidate_output_raw_sha256": {"$ref": "#/$defs/sha256"},
+        "label_authority_aggregate_sha256": {"$ref": "#/$defs/sha256"},
+        "output_verification_sha256": {"$ref": "#/$defs/sha256"},
+        "warmup_transcript_sha256": {"$ref": "#/$defs/sha256"},
+        "warmup_snapshot_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempt", "execution_authority", "candidate_output", "output_verification"],
+      "properties": {
+        "attempt": {"$ref": "#/$defs/artifact"},
+        "execution_authority": {"$ref": "#/$defs/artifact"},
+        "candidate_output": {"$ref": "#/$defs/artifact"},
+        "output_verification": {"$ref": "#/$defs/artifact"}
+      }
+    },
+    "measurement": {"type": "object"},
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cohort_role",
+        "legacy_outcomes_unseen",
+        "descriptive_only",
+        "development_model_measurement_allowed",
+        "development_comparison_allowed",
+        "unbiased_claim_allowed",
+        "generalization_claim_allowed",
+        "promotion_allowed",
+        "rtl_ppa_allowed",
+        "epoch2_authorized",
+        "holdout_reconstituted",
+        "single_attempt_per_candidate_config",
+        "retry_performed",
+        "tuning_performed",
+        "labels_accessed_before_candidate_output_seal",
+        "evaluator_started_before_candidate_output_seal"
+      ],
+      "properties": {
+        "cohort_role": {"const": "DEVELOPMENT_CONSUMED"},
+        "legacy_outcomes_unseen": {"const": "UNKNOWN"},
+        "descriptive_only": {"const": true},
+        "development_model_measurement_allowed": {"const": true},
+        "development_comparison_allowed": {"const": false},
+        "unbiased_claim_allowed": {"const": false},
+        "generalization_claim_allowed": {"const": false},
+        "promotion_allowed": {"const": false},
+        "rtl_ppa_allowed": {"const": false},
+        "epoch2_authorized": {"const": false},
+        "holdout_reconstituted": {"const": false},
+        "single_attempt_per_candidate_config": {"const": true},
+        "retry_performed": {"const": false},
+        "tuning_performed": {"const": false},
+        "labels_accessed_before_candidate_output_seal": {"const": false},
+        "evaluator_started_before_candidate_output_seal": {"const": false}
+      }
+    },
+    "receipt_sha256": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "size_bytes", "sha256", "semantic_sha256"],
+      "properties": {
+        "path": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,190}$"},
+        "size_bytes": {"type": "integer", "minimum": 1},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "semantic_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    }
+  }
+}
