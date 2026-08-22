@@ -77,6 +77,7 @@ _ATTEMPT_FIELDS = frozenset((
     "execution_input_schema", "execution_input_aggregate_sha256",
     "neutral_input_sha256", "ordered_window_ids_sha256",
     "ordered_query_event_ids_sha256", "measurement_policy_sha256",
+    "ordered_query_paths_sha256",
     "warmup_transcript_sha256", "warmup_snapshot_sha256",
     "campaign_epoch_accepted", "predecessor_lineage_accepted",
     "retry_allowed", "tuning_allowed", "attempt_sha256",
@@ -90,6 +91,7 @@ _BINDING_FIELDS = frozenset((
     "legacy_migration_receipt_sha256", "proposal_sha256", "direction_sha256",
     "execution_input_aggregate_sha256", "neutral_input_sha256",
     "ordered_window_ids_sha256", "ordered_query_event_ids_sha256",
+    "ordered_query_paths_sha256",
     "candidate_output_schema", "candidate_output_aggregate_sha256",
     "candidate_output_raw_sha256", "label_authority_aggregate_sha256",
     "output_verification_sha256", "warmup_transcript_sha256",
@@ -115,7 +117,7 @@ _EXECUTION_AUTHORITY_FIELDS = frozenset((
     "schema", "status", "authority_domain", "refreeze_id", "candidate_id",
     "development_refreeze_authority_sha256",
     "execution_input_aggregate_sha256", "ordered_query_ids_sha256",
-    "artifact_anchor_sha256",
+    "ordered_query_paths_sha256", "artifact_anchor_sha256",
     "warmup_transcript_sha256", "warmup_snapshot_sha256",
     "output_verifier_sha256", "labels_visible_to_candidate",
     "evaluator_visible_to_candidate", "compact_query_output_required",
@@ -125,6 +127,7 @@ _OUTPUT_VERIFICATION_FIELDS = frozenset((
     "schema", "status", "candidate_id", "compact_output_schema",
     "compact_output_aggregate_sha256", "execution_input_aggregate_sha256",
     "ordered_query_ids", "ordered_query_ids_sha256", "query_output_count",
+    "ordered_query_paths", "ordered_query_paths_sha256",
     "warmup_transcript_sha256", "warmup_snapshot_sha256",
     "output_verifier_sha256", "labels_absent",
     "evaluator_dependencies_absent", "full_warmup_event_rows_absent",
@@ -133,11 +136,12 @@ _OUTPUT_VERIFICATION_FIELDS = frozenset((
 _COMPACT_OUTPUT_FIELDS = frozenset((
     "schema", "candidate_id", "candidate_output_schema",
     "execution_input_aggregate_sha256", "ordered_query_ids_sha256",
+    "ordered_query_paths_sha256",
     "warmup_transcript_sha256", "warmup_snapshot_sha256", "query_outputs",
     "aggregate_sha256",
 ))
 _QUERY_OUTPUT_FIELDS = frozenset((
-    "event_id", "query_result", "query_result_sha256",
+    "window_id", "event_id", "query_result", "query_result_sha256",
 ))
 _MEASUREMENT_COMMITMENT_FIELDS = frozenset((
     "schema", "status", "candidate_id", "candidate_output_aggregate_sha256",
@@ -153,7 +157,7 @@ _CONSUMPTION_FIELDS = frozenset((
     "single_consumption", "retry_allowed", "replay_allowed",
     "consumption_sha256",
 ))
-_FORBIDDEN_RICH_KEYS = frozenset((
+_FORBIDDEN_QUERY_RESULT_KEYS = frozenset((
     "events", "poses", "windows", "warmup_events", "warmup_poses",
     "input_events", "input_poses", "event_streams", "pose_streams",
     "neutral_registry", "registry", "records", "simulation",
@@ -415,7 +419,7 @@ def _reject_rich_query_result(value: object, where: str) -> None:
             )
         normalized = key.lower().replace("-", "_")
         if (
-            normalized in _FORBIDDEN_RICH_KEYS
+            normalized in _FORBIDDEN_QUERY_RESULT_KEYS
             or "warmup" in normalized
             or normalized.endswith("_event_rows")
             or normalized.endswith("_pose_rows")
@@ -445,7 +449,7 @@ def _reject_rich_query_result(value: object, where: str) -> None:
 
 def _compact_output(
     value: object, candidate_id: str
-) -> Tuple[Mapping[str, object], str, Sequence[int]]:
+) -> Tuple[Mapping[str, object], str, Sequence[Mapping[str, object]]]:
     """Verify the exact compact envelope without materializing warmup rows."""
 
     output = _exact(
@@ -462,32 +466,44 @@ def _compact_output(
         raise DevelopmentRefreezeRunnerError("compact output envelope differs")
     for field in (
         "execution_input_aggregate_sha256", "ordered_query_ids_sha256",
+        "ordered_query_paths_sha256",
         "warmup_transcript_sha256", "warmup_snapshot_sha256",
     ):
         _sha(output[field], "compact output %s" % field)
     rows = output["query_outputs"]
     if type(rows) is not list or not rows:
         raise DevelopmentRefreezeRunnerError("compact query outputs differ")
-    query_ids = []
+    query_paths = []
     for index, value_row in enumerate(rows):
         row = _exact(value_row, _QUERY_OUTPUT_FIELDS, "compact query output")
+        window_id = row["window_id"]
         event_id = row["event_id"]
-        if isinstance(event_id, bool) or not isinstance(event_id, int) or event_id < 0:
+        if (
+            type(window_id) is not str
+            or not window_id
+            or len(window_id) > 256
+            or isinstance(event_id, bool)
+            or not isinstance(event_id, int)
+            or event_id < 0
+        ):
             raise DevelopmentRefreezeRunnerError("compact query ID differs")
         result = _mapping(row["query_result"], "compact query result")
         _reject_rich_query_result(result, "query_outputs[%d].query_result" % index)
         if row["query_result_sha256"] != canonical_sha256(result):
             raise DevelopmentRefreezeRunnerError("compact query result seal differs")
-        query_ids.append(event_id)
+        query_paths.append({"window_id": window_id, "event_id": event_id})
+    query_ids = [row["event_id"] for row in query_paths]
     if (
         len(query_ids) != len(set(query_ids))
         or output["ordered_query_ids_sha256"] != canonical_sha256(query_ids)
+        or output["ordered_query_paths_sha256"]
+        != canonical_sha256(query_paths)
     ):
         raise DevelopmentRefreezeRunnerError("compact query order differs")
     return (
         output,
         _direct_seal(output, "aggregate_sha256", "compact candidate output"),
-        tuple(query_ids),
+        tuple(query_paths),
     )
 
 
@@ -530,7 +546,8 @@ def verify_development_refreeze_execution_authority(
             "development execution authority boundary differs"
         )
     for field in (
-        "warmup_transcript_sha256", "warmup_snapshot_sha256",
+        "ordered_query_paths_sha256", "warmup_transcript_sha256",
+        "warmup_snapshot_sha256",
         "output_verifier_sha256",
     ):
         _sha(authority[field], "development execution authority %s" % field)
@@ -545,7 +562,7 @@ def _output_verification(
     candidate_id: str,
     compact_output: Mapping[str, object],
     compact_output_sha256: str,
-    compact_query_ids: Sequence[int],
+    compact_query_paths: Sequence[Mapping[str, object]],
     execution_authority: Mapping[str, object],
 ) -> Tuple[Mapping[str, object], str]:
     proof = _exact(
@@ -559,7 +576,26 @@ def _output_verification(
         for item in query_ids
     ):
         raise DevelopmentRefreezeRunnerError("verified query IDs differ")
+    raw_paths = proof["ordered_query_paths"]
+    if type(raw_paths) is not list or not raw_paths:
+        raise DevelopmentRefreezeRunnerError("verified query paths differ")
+    query_paths = []
+    for raw_path in raw_paths:
+        path = _exact(
+            raw_path, frozenset(("window_id", "event_id")),
+            "verified query path",
+        )
+        if (
+            type(path["window_id"]) is not str
+            or not path["window_id"]
+            or isinstance(path["event_id"], bool)
+            or not isinstance(path["event_id"], int)
+            or path["event_id"] < 0
+        ):
+            raise DevelopmentRefreezeRunnerError("verified query path differs")
+        query_paths.append(dict(path))
     query_digest = canonical_sha256(query_ids)
+    query_paths_digest = canonical_sha256(query_paths)
     if (
         proof["schema"] != OUTPUT_VERIFICATION_SCHEMA
         or proof["status"] != "LABEL_FREE_COMPACT_QUERY_OUTPUT_VERIFIED"
@@ -569,7 +605,9 @@ def _output_verification(
         or compact_output["execution_input_aggregate_sha256"]
         != execution_authority["execution_input_aggregate_sha256"]
         or compact_output["ordered_query_ids_sha256"] != query_digest
-        or tuple(query_ids) != tuple(compact_query_ids)
+        or compact_output["ordered_query_paths_sha256"] != query_paths_digest
+        or tuple(query_paths) != tuple(compact_query_paths)
+        or query_ids != [row["event_id"] for row in query_paths]
         or compact_output["warmup_transcript_sha256"]
         != execution_authority["warmup_transcript_sha256"]
         or compact_output["warmup_snapshot_sha256"]
@@ -578,6 +616,9 @@ def _output_verification(
         != execution_authority["execution_input_aggregate_sha256"]
         or proof["ordered_query_ids_sha256"] != query_digest
         or query_digest != execution_authority["ordered_query_ids_sha256"]
+        or proof["ordered_query_paths_sha256"] != query_paths_digest
+        or query_paths_digest
+        != execution_authority["ordered_query_paths_sha256"]
         or type(proof["query_output_count"]) is not int
         or proof["query_output_count"] != len(query_ids)
         or proof["warmup_transcript_sha256"]
@@ -763,6 +804,7 @@ def _verify_attempt(value: object) -> str:
         "legacy_migration_receipt_sha256", "proposal_sha256", "direction_sha256",
         "execution_input_aggregate_sha256", "neutral_input_sha256",
         "ordered_window_ids_sha256", "ordered_query_event_ids_sha256",
+        "ordered_query_paths_sha256",
         "measurement_policy_sha256", "warmup_transcript_sha256",
         "warmup_snapshot_sha256",
     ):
@@ -907,7 +949,7 @@ def verify_development_refreeze_result(
         artifact_anchor_sha256=artifact_anchor_sha256,
     )
     candidate = parsed["candidate_output"]
-    candidate, candidate_digest, compact_query_ids = _compact_output(
+    candidate, candidate_digest, compact_query_paths = _compact_output(
         candidate, attempt["candidate_id"]
     )
     proof, proof_digest = _output_verification(
@@ -915,7 +957,7 @@ def verify_development_refreeze_result(
         candidate_id=attempt["candidate_id"],
         compact_output=candidate,
         compact_output_sha256=candidate_digest,
-        compact_query_ids=compact_query_ids,
+        compact_query_paths=compact_query_paths,
         execution_authority=execution_authority,
     )
     commitment, commitment_digest = _measurement_commitment(
@@ -979,6 +1021,8 @@ def verify_development_refreeze_result(
         != attempt["ordered_window_ids_sha256"]
         or bindings["ordered_query_event_ids_sha256"]
         != attempt["ordered_query_event_ids_sha256"]
+        or bindings["ordered_query_paths_sha256"]
+        != attempt["ordered_query_paths_sha256"]
         or bindings["candidate_output_schema"] != candidate.get("schema")
         or candidate.get("candidate_id") != result["candidate_id"]
         or bindings["candidate_output_aggregate_sha256"] != candidate_digest
@@ -996,6 +1040,8 @@ def verify_development_refreeze_result(
         != bindings["execution_input_aggregate_sha256"]
         or proof.get("ordered_query_ids_sha256")
         != bindings["ordered_query_event_ids_sha256"]
+        or proof.get("ordered_query_paths_sha256")
+        != bindings["ordered_query_paths_sha256"]
         or proof.get("warmup_transcript_sha256")
         != bindings["warmup_transcript_sha256"]
         or proof.get("warmup_snapshot_sha256")
@@ -1010,6 +1056,8 @@ def verify_development_refreeze_result(
         != bindings["execution_input_aggregate_sha256"]
         or execution_authority.get("ordered_query_ids_sha256")
         != bindings["ordered_query_event_ids_sha256"]
+        or execution_authority.get("ordered_query_paths_sha256")
+        != bindings["ordered_query_paths_sha256"]
         or execution_authority.get("warmup_transcript_sha256")
         != bindings["warmup_transcript_sha256"]
         or execution_authority.get("warmup_snapshot_sha256")
@@ -1266,6 +1314,9 @@ def run_development_refreeze(
         "ordered_query_event_ids_sha256": execution_input[
             "ordered_query_event_ids_sha256"
         ],
+        "ordered_query_paths_sha256": execution_authority[
+            "ordered_query_paths_sha256"
+        ],
         "measurement_policy_sha256": canonical_sha256(
             authority["measurement_policy"]
         ),
@@ -1308,7 +1359,7 @@ def run_development_refreeze(
         _mapping(_canonical_copy(execution_input, "candidate execution input"),
                  "candidate execution input")
     )
-    candidate_output, candidate_digest, compact_query_ids = _compact_output(
+    candidate_output, candidate_digest, compact_query_paths = _compact_output(
         produced, candidate_id
     )
     verified_output = callbacks.verify_label_free_output(
@@ -1322,7 +1373,7 @@ def run_development_refreeze(
         candidate_id=candidate_id,
         compact_output=candidate_output,
         compact_output_sha256=candidate_digest,
-        compact_query_ids=compact_query_ids,
+        compact_query_paths=compact_query_paths,
         execution_authority=execution_authority,
     )
     candidate_bytes = canonical_json_bytes(candidate_output)
@@ -1452,6 +1503,9 @@ def run_development_refreeze(
         "ordered_window_ids_sha256": execution_input["ordered_window_ids_sha256"],
         "ordered_query_event_ids_sha256": execution_input[
             "ordered_query_event_ids_sha256"
+        ],
+        "ordered_query_paths_sha256": execution_authority[
+            "ordered_query_paths_sha256"
         ],
         "candidate_output_schema": candidate_output["schema"],
         "candidate_output_aggregate_sha256": candidate_digest,

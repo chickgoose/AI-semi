@@ -13,6 +13,8 @@
     "execution_input_aggregate_sha256",
     "ordered_query_ids",
     "ordered_query_ids_sha256",
+    "ordered_query_paths",
+    "ordered_query_paths_sha256",
     "query_output_count",
     "warmup_transcript_sha256",
     "warmup_snapshot_sha256",
@@ -36,6 +38,20 @@
       "items": {"type": "integer", "minimum": 0}
     },
     "ordered_query_ids_sha256": {"$ref": "#/$defs/sha256"},
+    "ordered_query_paths": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["window_id", "event_id"],
+        "properties": {
+          "window_id": {"type": "string", "minLength": 1, "maxLength": 256},
+          "event_id": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "ordered_query_paths_sha256": {"$ref": "#/$defs/sha256"},
     "query_output_count": {"type": "integer", "minimum": 1},
     "warmup_transcript_sha256": {"$ref": "#/$defs/sha256"},
     "warmup_snapshot_sha256": {"$ref": "#/$defs/sha256"},

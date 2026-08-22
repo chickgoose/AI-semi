@@ -62,29 +62,34 @@ def _bound_fixture(anchor, execution, label_authority):
 
 
 def _native_output(execution, candidate_id):
-    query_ids = [
-        event["event_id"]
+    query_paths = [
+        {"window_id": window["window_id"], "event_id": event["event_id"]}
         for window in execution["windows"]
         for event in window["events"]
         if event["is_query"]
     ]
+    query_ids = [row["event_id"] for row in query_paths]
     body = {
         "schema": runner.COMPACT_OUTPUT_SCHEMA,
         "candidate_id": candidate_id,
         "candidate_output_schema": "test.native_query_result/v1",
         "execution_input_aggregate_sha256": execution["aggregate_sha256"],
         "ordered_query_ids_sha256": canonical_sha256(query_ids),
+        "ordered_query_paths_sha256": canonical_sha256(query_paths),
         "warmup_transcript_sha256": "8" * 64,
         "warmup_snapshot_sha256": "9" * 64,
         "query_outputs": [
             {
+                "window_id": window_id,
                 "event_id": event_id,
                 "query_result": {"world_ray": [1.0, 0.0, 0.0]},
                 "query_result_sha256": canonical_sha256({
                     "world_ray": [1.0, 0.0, 0.0]
                 }),
             }
-            for event_id in query_ids
+            for event_id, window_id in (
+                (row["event_id"], row["window_id"]) for row in query_paths
+            )
         ],
     }
     return dict(body, aggregate_sha256=canonical_sha256(body))
@@ -106,6 +111,34 @@ def _measurement_commitment(candidate_id, output, label_authority, proof):
         "scores_embedded": False,
     }
     return dict(body, commitment_sha256=canonical_sha256(body))
+
+
+def _verification_proof(execution, output, verifier_sha256):
+    query_paths = [
+        {"window_id": row["window_id"], "event_id": row["event_id"]}
+        for row in output["query_outputs"]
+    ]
+    query_ids = [row["event_id"] for row in query_paths]
+    body = {
+        "schema": runner.OUTPUT_VERIFICATION_SCHEMA,
+        "status": "LABEL_FREE_COMPACT_QUERY_OUTPUT_VERIFIED",
+        "candidate_id": output["candidate_id"],
+        "compact_output_schema": output["schema"],
+        "compact_output_aggregate_sha256": output["aggregate_sha256"],
+        "execution_input_aggregate_sha256": execution["aggregate_sha256"],
+        "ordered_query_ids": query_ids,
+        "ordered_query_ids_sha256": canonical_sha256(query_ids),
+        "ordered_query_paths": query_paths,
+        "ordered_query_paths_sha256": canonical_sha256(query_paths),
+        "query_output_count": len(query_paths),
+        "warmup_transcript_sha256": output["warmup_transcript_sha256"],
+        "warmup_snapshot_sha256": output["warmup_snapshot_sha256"],
+        "output_verifier_sha256": verifier_sha256,
+        "labels_absent": True,
+        "evaluator_dependencies_absent": True,
+        "full_warmup_event_rows_absent": True,
+    }
+    return dict(body, proof_sha256=canonical_sha256(body))
 
 
 class DevelopmentRefreezeRunnerTests(unittest.TestCase):
@@ -140,6 +173,12 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
         self.verifier_sha256 = hashlib.sha256(
             self.verifier_source_path.read_bytes()
         ).hexdigest()
+        self.query_paths = [
+            {"window_id": window["window_id"], "event_id": event["event_id"]}
+            for window in self.execution["windows"]
+            for event in window["events"]
+            if event["is_query"]
+        ]
         execution_authority_body = {
             "schema": runner.EXECUTION_AUTHORITY_SCHEMA,
             "status": "DEVELOPMENT_REFREEZE_EXECUTION_AUTHORIZED",
@@ -155,6 +194,7 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
             "ordered_query_ids_sha256": self.execution[
                 "ordered_query_event_ids_sha256"
             ],
+            "ordered_query_paths_sha256": canonical_sha256(self.query_paths),
             "artifact_anchor_sha256": canonical_sha256(str(self.anchor)),
             "warmup_transcript_sha256": "8" * 64,
             "warmup_snapshot_sha256": "9" * 64,
@@ -211,31 +251,11 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
             )
             if verifier is not None:
                 return verifier(execution, output)
-            query_ids = [row["event_id"] for row in output["query_outputs"]]
-            body = {
-                "schema": runner.OUTPUT_VERIFICATION_SCHEMA,
-                "status": "LABEL_FREE_COMPACT_QUERY_OUTPUT_VERIFIED",
-                "candidate_id": output["candidate_id"],
-                "compact_output_schema": output["schema"],
-                "compact_output_aggregate_sha256": output["aggregate_sha256"],
-                "execution_input_aggregate_sha256": execution[
-                    "aggregate_sha256"
-                ],
-                "ordered_query_ids": query_ids,
-                "ordered_query_ids_sha256": canonical_sha256(query_ids),
-                "query_output_count": len(query_ids),
-                "warmup_transcript_sha256": output[
-                    "warmup_transcript_sha256"
-                ],
-                "warmup_snapshot_sha256": output["warmup_snapshot_sha256"],
-                "output_verifier_sha256": self.execution_authority[
-                    "output_verifier_sha256"
-                ],
-                "labels_absent": True,
-                "evaluator_dependencies_absent": True,
-                "full_warmup_event_rows_absent": True,
-            }
-            return dict(body, proof_sha256=canonical_sha256(body))
+            return _verification_proof(
+                execution,
+                output,
+                self.execution_authority["output_verifier_sha256"],
+            )
 
         def evaluate(execution, output, label_authority, output_proof):
             self.order.append("evaluator")
@@ -331,6 +351,22 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
             result["receipt_sha256"],
         )
 
+    def test_valid_compact_query_window_and_event_ids_are_accepted(self):
+        self.invoke()
+        output = json.loads(
+            (self.output / "rg3.candidate-output.json").read_text(
+                encoding="ascii"
+            )
+        )
+        paths = [
+            {"window_id": row["window_id"], "event_id": row["event_id"]}
+            for row in output["query_outputs"]
+        ]
+        self.assertEqual(paths, self.query_paths)
+        self.assertEqual(
+            output["ordered_query_paths_sha256"], canonical_sha256(paths)
+        )
+
     def test_epoch_and_predecessor_arguments_are_rejected_before_callbacks(self):
         for arguments in (
             {"campaign_epoch": None},
@@ -385,57 +421,11 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
                     evaluator_sha256=bindings["evaluator_sha256"],
                     build_execution_input=lambda: deepcopy(self.execution),
                     execute_candidate=execute,
-                    verify_label_free_output=lambda execution, output: {
-                        "schema": runner.OUTPUT_VERIFICATION_SCHEMA,
-                        "status": "LABEL_FREE_COMPACT_QUERY_OUTPUT_VERIFIED",
-                        "candidate_id": candidate_id,
-                        "compact_output_schema": output["schema"],
-                        "compact_output_aggregate_sha256": output[
-                            "aggregate_sha256"
-                        ],
-                        "execution_input_aggregate_sha256": execution[
-                            "aggregate_sha256"
-                        ],
-                        "ordered_query_ids": [
-                            row["event_id"] for row in output["query_outputs"]
-                        ],
-                        "ordered_query_ids_sha256": output[
-                            "ordered_query_ids_sha256"
-                        ],
-                        "query_output_count": len(output["query_outputs"]),
-                        "warmup_transcript_sha256": "8" * 64,
-                        "warmup_snapshot_sha256": "9" * 64,
-                        "output_verifier_sha256": self.verifier_sha256,
-                        "labels_absent": True,
-                        "evaluator_dependencies_absent": True,
-                        "full_warmup_event_rows_absent": True,
-                        "proof_sha256": canonical_sha256({
-                            "schema": runner.OUTPUT_VERIFICATION_SCHEMA,
-                            "status": "LABEL_FREE_COMPACT_QUERY_OUTPUT_VERIFIED",
-                            "candidate_id": candidate_id,
-                            "compact_output_schema": output["schema"],
-                            "compact_output_aggregate_sha256": output[
-                                "aggregate_sha256"
-                            ],
-                            "execution_input_aggregate_sha256": execution[
-                                "aggregate_sha256"
-                            ],
-                            "ordered_query_ids": [
-                                row["event_id"]
-                                for row in output["query_outputs"]
-                            ],
-                            "ordered_query_ids_sha256": output[
-                                "ordered_query_ids_sha256"
-                            ],
-                            "query_output_count": len(output["query_outputs"]),
-                            "warmup_transcript_sha256": "8" * 64,
-                            "warmup_snapshot_sha256": "9" * 64,
-                            "output_verifier_sha256": self.verifier_sha256,
-                            "labels_absent": True,
-                            "evaluator_dependencies_absent": True,
-                            "full_warmup_event_rows_absent": True,
-                        }),
-                    },
+                    verify_label_free_output=lambda execution, output: (
+                        _verification_proof(
+                            execution, output, self.verifier_sha256
+                        )
+                    ),
                     load_label_authority=lambda: deepcopy(self.labels),
                     evaluate=lambda execution, candidate_output, label_authority, proof: (
                         _measurement_commitment(
@@ -529,30 +519,10 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
         ):
             with self.subTest(field=field):
                 def invalid_proof(execution, output, changed=field, value=replacement):
-                    query_ids = [
-                        row["event_id"] for row in output["query_outputs"]
-                    ]
-                    body = {
-                        "schema": runner.OUTPUT_VERIFICATION_SCHEMA,
-                        "status": "LABEL_FREE_COMPACT_QUERY_OUTPUT_VERIFIED",
-                        "candidate_id": output["candidate_id"],
-                        "compact_output_schema": output["schema"],
-                        "compact_output_aggregate_sha256": output[
-                            "aggregate_sha256"
-                        ],
-                        "execution_input_aggregate_sha256": execution[
-                            "aggregate_sha256"
-                        ],
-                        "ordered_query_ids": query_ids,
-                        "ordered_query_ids_sha256": canonical_sha256(query_ids),
-                        "query_output_count": len(query_ids),
-                        "warmup_transcript_sha256": "8" * 64,
-                        "warmup_snapshot_sha256": "9" * 64,
-                        "output_verifier_sha256": self.verifier_sha256,
-                        "labels_absent": True,
-                        "evaluator_dependencies_absent": True,
-                        "full_warmup_event_rows_absent": True,
-                    }
+                    body = _verification_proof(
+                        execution, output, self.verifier_sha256
+                    )
+                    body.pop("proof_sha256")
                     body[changed] = value
                     if changed == "ordered_query_ids":
                         body["ordered_query_ids_sha256"] = canonical_sha256(value)
