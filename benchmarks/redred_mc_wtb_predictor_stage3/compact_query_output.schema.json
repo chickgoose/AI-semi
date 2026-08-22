@@ -10,6 +10,7 @@
     "candidate_output_schema",
     "execution_input_aggregate_sha256",
     "ordered_query_ids_sha256",
+    "ordered_query_paths_sha256",
     "warmup_transcript_sha256",
     "warmup_snapshot_sha256",
     "query_outputs",
@@ -21,6 +22,7 @@
     "candidate_output_schema": {"type": "string", "minLength": 1},
     "execution_input_aggregate_sha256": {"$ref": "#/$defs/sha256"},
     "ordered_query_ids_sha256": {"$ref": "#/$defs/sha256"},
+    "ordered_query_paths_sha256": {"$ref": "#/$defs/sha256"},
     "warmup_transcript_sha256": {"$ref": "#/$defs/sha256"},
     "warmup_snapshot_sha256": {"$ref": "#/$defs/sha256"},
     "query_outputs": {
@@ -29,8 +31,9 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["event_id", "query_result", "query_result_sha256"],
+        "required": ["window_id", "event_id", "query_result", "query_result_sha256"],
         "properties": {
+          "window_id": {"type": "string", "minLength": 1, "maxLength": 256},
           "event_id": {"type": "integer", "minimum": 0},
           "query_result": {
             "type": "object",
