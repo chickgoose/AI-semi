@@ -53,7 +53,7 @@
     "legacy_migration_receipt_sha256": {"$ref": "#/$defs/sha256"},
     "proposal_sha256": {"$ref": "#/$defs/sha256"},
     "direction_sha256": {"$ref": "#/$defs/sha256"},
-    "execution_input_schema": {"const": "redred.mc_wtb_predictor_stage3.execution_input/v1"},
+    "execution_input_schema": {"const": "redred.mc_wtb_predictor_stage3.execution_input/v3"},
     "execution_input_aggregate_sha256": {"$ref": "#/$defs/sha256"},
     "neutral_input_sha256": {"$ref": "#/$defs/sha256"},
     "ordered_window_ids_sha256": {"$ref": "#/$defs/sha256"},

@@ -21,9 +21,7 @@ from tests.redred_mc_wtb_predictor_stage3_development_refreeze.test_development_
     ReceiptFixture,
 )
 from tests.redred_mc_wtb_predictor_stage3_execution_authority.test_execution_authority import (
-    LogicalIngressProfile,
     labels,
-    logical_cycle_runner,
     neutral_fixture,
     selector_authority,
     source_authority,
@@ -150,8 +148,6 @@ class DevelopmentRefreezeRunnerTests(unittest.TestCase):
             events,
             poses,
             source_events_authority=source_authority(),
-            cycle_profile=LogicalIngressProfile(),
-            cycle_runner=logical_cycle_runner,
             repo_root=ROOT,
         )
         cls.labels = build_stage3_label_authority(
