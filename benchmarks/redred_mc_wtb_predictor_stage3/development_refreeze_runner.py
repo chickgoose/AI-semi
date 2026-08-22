@@ -2,9 +2,15 @@
 
 This runner is deliberately independent of :mod:`campaign108`.  Callers
 inject the query-only input builder, candidate, label loader, and evaluator.
-The candidate is invoked with only a verified Stage3ExecutionInput.  Labels
-and the evaluator are not invoked until the candidate output bytes have been
-created exclusively and re-read unchanged.
+The candidate is invoked with only a verified Stage3ExecutionInput.  Its
+output must be an exact, bounded, flat query-only envelope: full warmup event,
+pose, and window rows are structurally unrepresentable.  Labels and the
+evaluator are not invoked until the compact output bytes have been created
+exclusively and re-read unchanged.  Numeric measurements remain evaluator-
+owned; runner artifacts retain only a metric-free measurement commitment.
+An authority/candidate consumption marker is created with ``O_EXCL`` before
+candidate execution, so crashes, retries, and alternate output directories
+fail closed.
 """
 
 from __future__ import annotations
@@ -13,6 +19,7 @@ from dataclasses import dataclass
 import hashlib
 import inspect
 import json
+import math
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -40,15 +47,21 @@ EXECUTION_AUTHORITY_SCHEMA = (
 OUTPUT_VERIFICATION_SCHEMA = (
     "redred.mc_wtb_predictor_stage3.compact_query_output_verification/v1"
 )
+COMPACT_OUTPUT_SCHEMA = (
+    "redred.mc_wtb_predictor_stage3.compact_query_output/v1"
+)
+MEASUREMENT_COMMITMENT_SCHEMA = (
+    "redred.mc_wtb_predictor_stage3.development_measurement_commitment/v1"
+)
+CONSUMPTION_SCHEMA = (
+    "redred.mc_wtb_predictor_stage3.development_authority_consumption/v1"
+)
 ATTEMPT_STATUS = "DEVELOPMENT_REFREEZE_SINGLE_ATTEMPT_SEALED"
 RESULT_STATUS = "DEVELOPMENT_MEASUREMENT_RECORDED"
 
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _REFREEZE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,126}[A-Za-z0-9]\Z")
 _ARTIFACT_STEM = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,126}\Z")
-_FORBIDDEN_MEASUREMENT_KEY_PARTS = (
-    "generalization", "promotion", "rtl", "ppa",
-)
 _FORBIDDEN_ARGUMENTS = frozenset((
     "campaign_epoch", "epoch", "predecessor_failure_receipts",
     "predecessor_failures", "predecessor_receipts",
@@ -58,6 +71,8 @@ _ATTEMPT_FIELDS = frozenset((
     "schema", "status", "authority_domain", "refreeze_id", "candidate_id",
     "artifact_stem", "attempt_index", "development_refreeze_authority_sha256",
     "development_execution_authority_sha256", "output_verifier_sha256",
+    "consumption_marker_name", "consumption_marker_sha256",
+    "artifact_anchor_sha256",
     "legacy_migration_receipt_sha256", "proposal_sha256", "direction_sha256",
     "execution_input_schema", "execution_input_aggregate_sha256",
     "neutral_input_sha256", "ordered_window_ids_sha256",
@@ -78,7 +93,8 @@ _BINDING_FIELDS = frozenset((
     "candidate_output_schema", "candidate_output_aggregate_sha256",
     "candidate_output_raw_sha256", "label_authority_aggregate_sha256",
     "output_verification_sha256", "warmup_transcript_sha256",
-    "warmup_snapshot_sha256",
+    "warmup_snapshot_sha256", "measurement_commitment_sha256",
+    "consumption_marker_sha256", "artifact_anchor_sha256",
 ))
 _POLICY_FIELDS = frozenset((
     "cohort_role", "legacy_outcomes_unseen", "descriptive_only",
@@ -92,13 +108,14 @@ _POLICY_FIELDS = frozenset((
 ))
 _RESULT_FIELDS = frozenset((
     "schema", "status", "authority_domain", "refreeze_id", "candidate_id",
-    "attempt_sha256", "bindings", "artifacts", "measurement", "policy",
+    "attempt_sha256", "bindings", "artifacts", "consumption", "policy",
     "receipt_sha256",
 ))
 _EXECUTION_AUTHORITY_FIELDS = frozenset((
     "schema", "status", "authority_domain", "refreeze_id", "candidate_id",
     "development_refreeze_authority_sha256",
     "execution_input_aggregate_sha256", "ordered_query_ids_sha256",
+    "artifact_anchor_sha256",
     "warmup_transcript_sha256", "warmup_snapshot_sha256",
     "output_verifier_sha256", "labels_visible_to_candidate",
     "evaluator_visible_to_candidate", "compact_query_output_required",
@@ -112,6 +129,40 @@ _OUTPUT_VERIFICATION_FIELDS = frozenset((
     "output_verifier_sha256", "labels_absent",
     "evaluator_dependencies_absent", "full_warmup_event_rows_absent",
     "proof_sha256",
+))
+_COMPACT_OUTPUT_FIELDS = frozenset((
+    "schema", "candidate_id", "candidate_output_schema",
+    "execution_input_aggregate_sha256", "ordered_query_ids_sha256",
+    "warmup_transcript_sha256", "warmup_snapshot_sha256", "query_outputs",
+    "aggregate_sha256",
+))
+_QUERY_OUTPUT_FIELDS = frozenset((
+    "event_id", "query_result", "query_result_sha256",
+))
+_MEASUREMENT_COMMITMENT_FIELDS = frozenset((
+    "schema", "status", "candidate_id", "candidate_output_aggregate_sha256",
+    "label_authority_aggregate_sha256", "output_verification_sha256",
+    "measurement_artifact_sha256", "measurement_artifact_size_bytes",
+    "metrics_embedded", "scores_embedded", "commitment_sha256",
+))
+_CONSUMPTION_FIELDS = frozenset((
+    "schema", "status", "authority_domain", "refreeze_id", "candidate_id",
+    "development_refreeze_authority_sha256",
+    "development_execution_authority_sha256", "artifact_anchor_sha256",
+    "output_directory_sha256",
+    "single_consumption", "retry_allowed", "replay_allowed",
+    "consumption_sha256",
+))
+_FORBIDDEN_RICH_KEYS = frozenset((
+    "events", "poses", "windows", "warmup_events", "warmup_poses",
+    "input_events", "input_poses", "event_streams", "pose_streams",
+    "neutral_registry", "registry", "records", "simulation",
+    "score_free_current_cav_trace", "source_events", "source_event_rows",
+    "event_id", "pose_id", "window_id",
+    "timestamp_ns", "polarity", "is_query", "sensor_ray",
+    "causal_pose_source_index", "transform_guard_valid", "quaternion_xyzw",
+    "commit_cycle", "source_event_count", "warmup_event_count",
+    "pose_input_count",
 ))
 
 
@@ -349,29 +400,94 @@ def _artifact(path: Path, payload: bytes, semantic: str) -> Mapping[str, object]
     }
 
 
+def _reject_rich_query_result(value: object, where: str) -> None:
+    """Require a bounded flat payload in which rich rows cannot be encoded."""
+
+    result = _mapping(value, where)
+    if not result or len(result) > 64:
+        raise DevelopmentRefreezeRunnerError(
+            "%s is not a bounded flat query result" % where
+        )
+    for key, child in result.items():
+        if type(key) is not str or not key or len(key) > 128:
+            raise DevelopmentRefreezeRunnerError(
+                "%s contains a non-canonical key" % where
+            )
+        normalized = key.lower().replace("-", "_")
+        if (
+            normalized in _FORBIDDEN_RICH_KEYS
+            or "warmup" in normalized
+            or normalized.endswith("_event_rows")
+            or normalized.endswith("_pose_rows")
+        ):
+            raise DevelopmentRefreezeRunnerError(
+                "%s contains full warmup/rich row structure" % where
+            )
+        values = child if isinstance(child, list) else [child]
+        if isinstance(child, list) and (not child or len(child) > 64):
+            raise DevelopmentRefreezeRunnerError(
+                "%s contains an unbounded query-result array" % where
+            )
+        for item in values:
+            if isinstance(item, (Mapping, list, tuple)):
+                raise DevelopmentRefreezeRunnerError(
+                    "%s contains nested rich-row-capable structure" % where
+                )
+            if isinstance(item, float) and not math.isfinite(item):
+                raise DevelopmentRefreezeRunnerError(
+                    "%s contains a non-finite result" % where
+                )
+            if isinstance(item, str) and len(item) > 4096:
+                raise DevelopmentRefreezeRunnerError(
+                    "%s contains an oversized result string" % where
+                )
+
+
 def _compact_output(
     value: object, candidate_id: str
-) -> Tuple[Mapping[str, object], str]:
-    """Check only the generic canonical seal and exact native identity.
+) -> Tuple[Mapping[str, object], str, Sequence[int]]:
+    """Verify the exact compact envelope without materializing warmup rows."""
 
-    Query and warmup commitments are intentionally delegated to the bound
-    label-free verifier.  This function never assumes or traverses a warmup
-    output layout.
-    """
-
-    output = _mapping(
+    output = _exact(
         _canonical_copy(value, "compact candidate output"),
+        _COMPACT_OUTPUT_FIELDS,
         "compact candidate output",
     )
     if (
-        type(output.get("schema")) is not str
-        or not output.get("schema")
-        or output.get("candidate_id") != candidate_id
-        or "aggregate_sha256" not in output
+        output["schema"] != COMPACT_OUTPUT_SCHEMA
+        or output["candidate_id"] != candidate_id
+        or type(output["candidate_output_schema"]) is not str
+        or not output["candidate_output_schema"]
     ):
         raise DevelopmentRefreezeRunnerError("compact output envelope differs")
-    return output, _direct_seal(
-        output, "aggregate_sha256", "compact candidate output"
+    for field in (
+        "execution_input_aggregate_sha256", "ordered_query_ids_sha256",
+        "warmup_transcript_sha256", "warmup_snapshot_sha256",
+    ):
+        _sha(output[field], "compact output %s" % field)
+    rows = output["query_outputs"]
+    if type(rows) is not list or not rows:
+        raise DevelopmentRefreezeRunnerError("compact query outputs differ")
+    query_ids = []
+    for index, value_row in enumerate(rows):
+        row = _exact(value_row, _QUERY_OUTPUT_FIELDS, "compact query output")
+        event_id = row["event_id"]
+        if isinstance(event_id, bool) or not isinstance(event_id, int) or event_id < 0:
+            raise DevelopmentRefreezeRunnerError("compact query ID differs")
+        result = _mapping(row["query_result"], "compact query result")
+        _reject_rich_query_result(result, "query_outputs[%d].query_result" % index)
+        if row["query_result_sha256"] != canonical_sha256(result):
+            raise DevelopmentRefreezeRunnerError("compact query result seal differs")
+        query_ids.append(event_id)
+    if (
+        len(query_ids) != len(set(query_ids))
+        or output["ordered_query_ids_sha256"] != canonical_sha256(query_ids)
+    ):
+        raise DevelopmentRefreezeRunnerError("compact query order differs")
+    return (
+        output,
+        _direct_seal(output, "aggregate_sha256", "compact candidate output"),
+        tuple(query_ids),
     )
 
 
@@ -382,6 +498,7 @@ def verify_development_refreeze_execution_authority(
     candidate_id: str,
     execution_input_aggregate_sha256: str,
     ordered_query_ids_sha256: str,
+    artifact_anchor_sha256: str,
 ) -> str:
     """Verify the candidate-specific compact-output authority before execution."""
 
@@ -402,6 +519,8 @@ def verify_development_refreeze_execution_authority(
         != _sha(execution_input_aggregate_sha256, "execution input pin")
         or authority["ordered_query_ids_sha256"]
         != _sha(ordered_query_ids_sha256, "ordered query ID pin")
+        or authority["artifact_anchor_sha256"]
+        != _sha(artifact_anchor_sha256, "artifact anchor pin")
         or authority["labels_visible_to_candidate"] is not False
         or authority["evaluator_visible_to_candidate"] is not False
         or authority["compact_query_output_required"] is not True
@@ -426,6 +545,7 @@ def _output_verification(
     candidate_id: str,
     compact_output: Mapping[str, object],
     compact_output_sha256: str,
+    compact_query_ids: Sequence[int],
     execution_authority: Mapping[str, object],
 ) -> Tuple[Mapping[str, object], str]:
     proof = _exact(
@@ -446,6 +566,14 @@ def _output_verification(
         or proof["candidate_id"] != candidate_id
         or proof["compact_output_schema"] != compact_output["schema"]
         or proof["compact_output_aggregate_sha256"] != compact_output_sha256
+        or compact_output["execution_input_aggregate_sha256"]
+        != execution_authority["execution_input_aggregate_sha256"]
+        or compact_output["ordered_query_ids_sha256"] != query_digest
+        or tuple(query_ids) != tuple(compact_query_ids)
+        or compact_output["warmup_transcript_sha256"]
+        != execution_authority["warmup_transcript_sha256"]
+        or compact_output["warmup_snapshot_sha256"]
+        != execution_authority["warmup_snapshot_sha256"]
         or proof["execution_input_aggregate_sha256"]
         != execution_authority["execution_input_aggregate_sha256"]
         or proof["ordered_query_ids_sha256"] != query_digest
@@ -470,26 +598,118 @@ def _output_verification(
     )
 
 
-def _reject_claim_payload(value: object, where: str = "measurement") -> None:
-    if isinstance(value, Mapping):
-        for key, child in value.items():
-            if type(key) is not str:
-                raise DevelopmentRefreezeRunnerError("%s key is not text" % where)
-            normalized = key.lower().replace("-", "_")
-            if any(part in normalized for part in _FORBIDDEN_MEASUREMENT_KEY_PARTS):
-                raise DevelopmentRefreezeRunnerError(
-                    "%s contains a forbidden claim field" % where
-                )
-            _reject_claim_payload(child, "%s.%s" % (where, key))
-    elif isinstance(value, (list, tuple)):
-        for index, child in enumerate(value):
-            _reject_claim_payload(child, "%s[%d]" % (where, index))
-    elif isinstance(value, str):
-        tokens = re.findall(r"[A-Za-z0-9]+", value.lower())
-        if any(part in tokens for part in _FORBIDDEN_MEASUREMENT_KEY_PARTS):
-            raise DevelopmentRefreezeRunnerError(
-                "%s contains forbidden claim language" % where
-            )
+def _measurement_commitment(
+    value: object,
+    *,
+    candidate_id: str,
+    candidate_output_sha256: str,
+    label_authority_sha256: str,
+    output_verification_sha256: str,
+) -> Tuple[Mapping[str, object], str]:
+    commitment = _exact(
+        _canonical_copy(value, "development measurement commitment"),
+        _MEASUREMENT_COMMITMENT_FIELDS,
+        "development measurement commitment",
+    )
+    if (
+        commitment["schema"] != MEASUREMENT_COMMITMENT_SCHEMA
+        or commitment["status"] != "DEVELOPMENT_MEASUREMENT_COMMITTED"
+        or commitment["candidate_id"] != candidate_id
+        or commitment["candidate_output_aggregate_sha256"]
+        != candidate_output_sha256
+        or commitment["label_authority_aggregate_sha256"]
+        != label_authority_sha256
+        or commitment["output_verification_sha256"]
+        != output_verification_sha256
+        or commitment["metrics_embedded"] is not False
+        or commitment["scores_embedded"] is not False
+        or isinstance(commitment["measurement_artifact_size_bytes"], bool)
+        or not isinstance(commitment["measurement_artifact_size_bytes"], int)
+        or commitment["measurement_artifact_size_bytes"] < 1
+    ):
+        raise DevelopmentRefreezeRunnerError(
+            "development measurement commitment boundary differs"
+        )
+    _sha(
+        commitment["measurement_artifact_sha256"],
+        "development measurement artifact digest",
+    )
+    return commitment, _direct_seal(
+        commitment, "commitment_sha256", "development measurement commitment"
+    )
+
+
+def _consumption_marker_name(
+    development_refreeze_authority_sha256: str, candidate_id: str
+) -> str:
+    candidate_digest = hashlib.sha256(candidate_id.encode("utf-8")).hexdigest()
+    return "development-refreeze-consumed.%s.%s.json" % (
+        development_refreeze_authority_sha256,
+        candidate_digest,
+    )
+
+
+def _consumption_marker(
+    *,
+    refreeze_id: str,
+    candidate_id: str,
+    development_refreeze_authority_sha256: str,
+    development_execution_authority_sha256: str,
+    artifact_anchor_sha256: str,
+    output_directory: Path,
+) -> Tuple[Mapping[str, object], str]:
+    body = {
+        "schema": CONSUMPTION_SCHEMA,
+        "status": "DEVELOPMENT_AUTHORITY_CONSUMED",
+        "authority_domain": "CONSUMED_NEW108_DEVELOPMENT",
+        "refreeze_id": refreeze_id,
+        "candidate_id": candidate_id,
+        "development_refreeze_authority_sha256": (
+            development_refreeze_authority_sha256
+        ),
+        "development_execution_authority_sha256": (
+            development_execution_authority_sha256
+        ),
+        "artifact_anchor_sha256": artifact_anchor_sha256,
+        "output_directory_sha256": canonical_sha256(str(output_directory)),
+        "single_consumption": True,
+        "retry_allowed": False,
+        "replay_allowed": False,
+    }
+    marker = dict(body, consumption_sha256=canonical_sha256(body))
+    return marker, marker["consumption_sha256"]
+
+
+def _verify_consumption_marker(
+    value: object,
+    *,
+    expected_refreeze_authority_sha256: str,
+    expected_execution_authority_sha256: str,
+    expected_artifact_anchor_sha256: str,
+    expected_refreeze_id: str,
+    expected_candidate_id: str,
+    expected_output_directory: Path,
+) -> str:
+    marker = _exact(value, _CONSUMPTION_FIELDS, "authority consumption marker")
+    if (
+        marker["schema"] != CONSUMPTION_SCHEMA
+        or marker["status"] != "DEVELOPMENT_AUTHORITY_CONSUMED"
+        or marker["authority_domain"] != "CONSUMED_NEW108_DEVELOPMENT"
+        or marker["refreeze_id"] != expected_refreeze_id
+        or marker["candidate_id"] != expected_candidate_id
+        or marker["development_refreeze_authority_sha256"]
+        != expected_refreeze_authority_sha256
+        or marker["development_execution_authority_sha256"]
+        != expected_execution_authority_sha256
+        or marker["artifact_anchor_sha256"] != expected_artifact_anchor_sha256
+        or marker["output_directory_sha256"]
+        != canonical_sha256(str(expected_output_directory))
+        or marker["single_consumption"] is not True
+        or marker["retry_allowed"] is not False
+        or marker["replay_allowed"] is not False
+    ):
+        raise DevelopmentRefreezeRunnerError("authority consumption boundary differs")
+    return _direct_seal(marker, "consumption_sha256", "authority consumption marker")
 
 
 def _policy() -> Mapping[str, object]:
@@ -530,12 +750,16 @@ def _verify_attempt(value: object) -> str:
         or _REFREEZE_ID.fullmatch(attempt["refreeze_id"]) is None
         or type(attempt["artifact_stem"]) is not str
         or _ARTIFACT_STEM.fullmatch(attempt["artifact_stem"]) is None
+        or type(attempt["consumption_marker_name"]) is not str
+        or PurePosixPath(attempt["consumption_marker_name"]).name
+        != attempt["consumption_marker_name"]
         or attempt["execution_input_schema"] != _execution.EXECUTION_INPUT_SCHEMA
     ):
         raise DevelopmentRefreezeRunnerError("development attempt boundary differs")
     for field in (
         "development_refreeze_authority_sha256",
         "development_execution_authority_sha256", "output_verifier_sha256",
+        "consumption_marker_sha256", "artifact_anchor_sha256",
         "legacy_migration_receipt_sha256", "proposal_sha256", "direction_sha256",
         "execution_input_aggregate_sha256", "neutral_input_sha256",
         "ordered_window_ids_sha256", "ordered_query_event_ids_sha256",
@@ -565,7 +789,7 @@ def _verify_result_structure(value: object) -> str:
     artifacts = _mapping(result["artifacts"], "result artifacts")
     if frozenset(artifacts) != frozenset((
         "attempt", "execution_authority", "candidate_output",
-        "output_verification",
+        "output_verification", "measurement_commitment",
     )):
         raise DevelopmentRefreezeRunnerError("result artifact set differs")
     for name, artifact in artifacts.items():
@@ -580,12 +804,22 @@ def _verify_result_structure(value: object) -> str:
             raise DevelopmentRefreezeRunnerError("%s artifact metadata differs" % name)
         _sha(row["sha256"], "%s raw digest" % name)
         _sha(row["semantic_sha256"], "%s semantic digest" % name)
+    consumption = _exact(
+        result["consumption"], _ARTIFACT_FIELDS, "consumption artifact"
+    )
+    if (
+        type(consumption["path"]) is not str
+        or PurePosixPath(consumption["path"]).name != consumption["path"]
+        or isinstance(consumption["size_bytes"], bool)
+        or not isinstance(consumption["size_bytes"], int)
+        or consumption["size_bytes"] < 1
+    ):
+        raise DevelopmentRefreezeRunnerError("consumption artifact differs")
+    _sha(consumption["sha256"], "consumption raw digest")
+    _sha(consumption["semantic_sha256"], "consumption semantic digest")
     policy = _exact(result["policy"], _POLICY_FIELDS, "result policy")
     if policy != _policy():
         raise DevelopmentRefreezeRunnerError("development claim boundary differs")
-    measurement = _mapping(result["measurement"], "development measurement")
-    _reject_claim_payload(measurement)
-    _canonical_copy(measurement, "development measurement")
     _sha(result["attempt_sha256"], "result attempt digest")
     return _direct_seal(result, "receipt_sha256", "development measurement result")
 
@@ -593,6 +827,7 @@ def _verify_result_structure(value: object) -> str:
 def verify_development_refreeze_result(
     value: object,
     output_directory: Path,
+    artifact_anchor: Path,
     *,
     expected_authority_sha256: Optional[str] = None,
 ) -> str:
@@ -607,6 +842,16 @@ def verify_development_refreeze_result(
     root = Path(output_directory)
     if not root.is_absolute() or root.is_symlink() or not root.is_dir():
         raise DevelopmentRefreezeRunnerError("result directory differs")
+    anchor = Path(artifact_anchor)
+    if not anchor.is_absolute() or anchor.is_symlink() or not anchor.is_dir():
+        raise DevelopmentRefreezeRunnerError("artifact anchor differs")
+    try:
+        resolved_anchor = anchor.resolve(strict=True)
+    except OSError as exc:
+        raise DevelopmentRefreezeRunnerError("artifact anchor cannot resolve") from exc
+    if resolved_anchor != anchor:
+        raise DevelopmentRefreezeRunnerError("artifact anchor is not canonical")
+    artifact_anchor_sha256 = canonical_sha256(str(anchor))
     expected_names = {
         artifact["path"] for artifact in result["artifacts"].values()
     }
@@ -659,17 +904,28 @@ def verify_development_refreeze_result(
             "execution_input_aggregate_sha256"
         ],
         ordered_query_ids_sha256=attempt["ordered_query_event_ids_sha256"],
+        artifact_anchor_sha256=artifact_anchor_sha256,
     )
     candidate = parsed["candidate_output"]
-    candidate_digest = _direct_seal(
-        candidate, "aggregate_sha256", "candidate output artifact"
+    candidate, candidate_digest, compact_query_ids = _compact_output(
+        candidate, attempt["candidate_id"]
     )
     proof, proof_digest = _output_verification(
         parsed["output_verification"],
         candidate_id=attempt["candidate_id"],
         compact_output=candidate,
         compact_output_sha256=candidate_digest,
+        compact_query_ids=compact_query_ids,
         execution_authority=execution_authority,
+    )
+    commitment, commitment_digest = _measurement_commitment(
+        parsed["measurement_commitment"],
+        candidate_id=attempt["candidate_id"],
+        candidate_output_sha256=candidate_digest,
+        label_authority_sha256=result["bindings"][
+            "label_authority_aggregate_sha256"
+        ],
+        output_verification_sha256=proof_digest,
     )
     expected_paths = {
         "attempt": attempt["artifact_stem"] + ".attempt.json",
@@ -680,12 +936,16 @@ def verify_development_refreeze_result(
         "output_verification": (
             attempt["artifact_stem"] + ".output-verification.json"
         ),
+        "measurement_commitment": (
+            attempt["artifact_stem"] + ".measurement-commitment.json"
+        ),
     }
     for name, semantic in (
         ("attempt", attempt_digest),
         ("execution_authority", execution_authority_digest),
         ("candidate_output", candidate_digest),
         ("output_verification", proof_digest),
+        ("measurement_commitment", commitment_digest),
     ):
         artifact = result["artifacts"][name]
         if (
@@ -725,6 +985,11 @@ def verify_development_refreeze_result(
         or bindings["candidate_output_raw_sha256"]
         != hashlib.sha256(raw_payloads["candidate_output"]).hexdigest()
         or bindings["output_verification_sha256"] != proof_digest
+        or bindings["measurement_commitment_sha256"] != commitment_digest
+        or bindings["consumption_marker_sha256"]
+        != attempt["consumption_marker_sha256"]
+        or bindings["artifact_anchor_sha256"]
+        != attempt["artifact_anchor_sha256"]
         or proof.get("candidate_id") != result["candidate_id"]
         or proof.get("compact_output_aggregate_sha256") != candidate_digest
         or proof.get("execution_input_aggregate_sha256")
@@ -740,6 +1005,7 @@ def verify_development_refreeze_result(
         or execution_authority.get("development_refreeze_authority_sha256")
         != bindings["development_refreeze_authority_sha256"]
         or execution_authority.get("candidate_id") != result["candidate_id"]
+        or execution_authority.get("refreeze_id") != result["refreeze_id"]
         or execution_authority.get("execution_input_aggregate_sha256")
         != bindings["execution_input_aggregate_sha256"]
         or execution_authority.get("ordered_query_ids_sha256")
@@ -750,8 +1016,62 @@ def verify_development_refreeze_result(
         != bindings["warmup_snapshot_sha256"]
         or execution_authority.get("output_verifier_sha256")
         != bindings["output_verifier_sha256"]
+        or execution_authority.get("artifact_anchor_sha256")
+        != bindings["artifact_anchor_sha256"]
+        or bindings["artifact_anchor_sha256"] != artifact_anchor_sha256
     ):
         raise DevelopmentRefreezeRunnerError("result cross-binding differs")
+    marker_name = _consumption_marker_name(
+        bindings["development_refreeze_authority_sha256"],
+        result["candidate_id"],
+    )
+    if (
+        attempt["consumption_marker_name"] != marker_name
+        or result["consumption"]["path"] != marker_name
+    ):
+        raise DevelopmentRefreezeRunnerError("consumption marker path differs")
+    marker_path = anchor / marker_name
+    if marker_path.is_symlink() or not marker_path.is_file():
+        raise DevelopmentRefreezeRunnerError("consumption marker identity differs")
+    marker_bytes = marker_path.read_bytes()
+    consumption = result["consumption"]
+    if (
+        len(marker_bytes) != consumption["size_bytes"]
+        or hashlib.sha256(marker_bytes).hexdigest() != consumption["sha256"]
+    ):
+        raise DevelopmentRefreezeRunnerError("consumption marker bytes differ")
+    try:
+        marker = json.loads(
+            marker_bytes.decode("ascii"),
+            object_pairs_hook=lambda pairs: _json_pairs(pairs, "consumption"),
+            parse_constant=lambda token: (_ for _ in ()).throw(
+                ValueError("non-finite %s" % token)
+            ),
+        )
+    except (UnicodeError, ValueError, json.JSONDecodeError) as exc:
+        raise DevelopmentRefreezeRunnerError(
+            "consumption marker is not strict JSON"
+        ) from exc
+    if canonical_json_bytes(marker) != marker_bytes:
+        raise DevelopmentRefreezeRunnerError("consumption marker is not canonical")
+    consumption_digest = _verify_consumption_marker(
+        marker,
+        expected_refreeze_authority_sha256=bindings[
+            "development_refreeze_authority_sha256"
+        ],
+        expected_execution_authority_sha256=bindings[
+            "development_execution_authority_sha256"
+        ],
+        expected_artifact_anchor_sha256=artifact_anchor_sha256,
+        expected_refreeze_id=result["refreeze_id"],
+        expected_candidate_id=result["candidate_id"],
+        expected_output_directory=root,
+    )
+    if (
+        consumption_digest != consumption["semantic_sha256"]
+        or consumption_digest != bindings["consumption_marker_sha256"]
+    ):
+        raise DevelopmentRefreezeRunnerError("consumption marker seal differs")
     result_path = root / "development-measurement.json"
     result_bytes = canonical_json_bytes(result)
     _check_bytes(result_path, result_bytes, "development measurement result")
@@ -856,6 +1176,14 @@ def run_development_refreeze(
     output = _canonical_output_path(Path(output_directory))
     preserved = _preserved_roots(Path(artifact_anchor), legacy_hold_receipt)
     _reject_output_overlap(output, preserved)
+    anchor = Path(artifact_anchor).resolve(strict=True)
+    artifact_anchor_sha256 = canonical_sha256(str(anchor))
+    consumption_name = _consumption_marker_name(authority_digest, candidate_id)
+    consumption_path = anchor / consumption_name
+    if consumption_path.exists() or consumption_path.is_symlink():
+        raise DevelopmentRefreezeRunnerError(
+            "development authority was already consumed"
+        )
 
     built = callbacks.build_execution_input()
     execution_input = _mapping(
@@ -879,6 +1207,7 @@ def run_development_refreeze(
         candidate_id=candidate_id,
         execution_input_aggregate_sha256=execution_digest,
         ordered_query_ids_sha256=execution_input["ordered_query_event_ids_sha256"],
+        artifact_anchor_sha256=artifact_anchor_sha256,
     )
     if (
         execution_authority["refreeze_id"] != authority["refreeze_id"]
@@ -887,6 +1216,27 @@ def run_development_refreeze(
         raise DevelopmentRefreezeRunnerError(
             "output verifier differs from execution authority"
         )
+    consumption, consumption_digest = _consumption_marker(
+        refreeze_id=authority["refreeze_id"],
+        candidate_id=candidate_id,
+        development_refreeze_authority_sha256=authority_digest,
+        development_execution_authority_sha256=execution_authority_digest,
+        artifact_anchor_sha256=artifact_anchor_sha256,
+        output_directory=output,
+    )
+    _verify_consumption_marker(
+        consumption,
+        expected_refreeze_authority_sha256=authority_digest,
+        expected_execution_authority_sha256=execution_authority_digest,
+        expected_artifact_anchor_sha256=artifact_anchor_sha256,
+        expected_refreeze_id=authority["refreeze_id"],
+        expected_candidate_id=candidate_id,
+        expected_output_directory=output,
+    )
+    consumption_bytes = canonical_json_bytes(consumption)
+    _exclusive_write(
+        consumption_path, consumption_bytes, "authority consumption marker"
+    )
     execution_bytes = canonical_json_bytes(execution_input)
     execution_authority_bytes = canonical_json_bytes(execution_authority)
 
@@ -901,6 +1251,9 @@ def run_development_refreeze(
         "development_refreeze_authority_sha256": authority_digest,
         "development_execution_authority_sha256": execution_authority_digest,
         "output_verifier_sha256": execution_authority["output_verifier_sha256"],
+        "consumption_marker_name": consumption_name,
+        "consumption_marker_sha256": consumption_digest,
+        "artifact_anchor_sha256": artifact_anchor_sha256,
         "legacy_migration_receipt_sha256": authority[
             "legacy_migration_receipt_sha256"
         ],
@@ -940,6 +1293,9 @@ def run_development_refreeze(
     verification_path = output / (
         artifact_stem + ".output-verification.json"
     )
+    commitment_path = output / (
+        artifact_stem + ".measurement-commitment.json"
+    )
     result_path = output / "development-measurement.json"
     _exclusive_write(attempt_path, attempt_bytes, "development attempt")
     _exclusive_write(
@@ -952,7 +1308,7 @@ def run_development_refreeze(
         _mapping(_canonical_copy(execution_input, "candidate execution input"),
                  "candidate execution input")
     )
-    candidate_output, candidate_digest = _compact_output(
+    candidate_output, candidate_digest, compact_query_ids = _compact_output(
         produced, candidate_id
     )
     verified_output = callbacks.verify_label_free_output(
@@ -966,6 +1322,7 @@ def run_development_refreeze(
         candidate_id=candidate_id,
         compact_output=candidate_output,
         compact_output_sha256=candidate_digest,
+        compact_query_ids=compact_query_ids,
         execution_authority=execution_authority,
     )
     candidate_bytes = canonical_json_bytes(candidate_output)
@@ -980,6 +1337,9 @@ def run_development_refreeze(
     )
     _check_bytes(
         verifier_source_path, verifier_source_bytes, "output verifier source"
+    )
+    _check_bytes(
+        consumption_path, consumption_bytes, "authority consumption marker"
     )
     if canonical_json_bytes(execution_input) != execution_bytes:
         raise DevelopmentRefreezeRunnerError("execution authority changed")
@@ -1024,11 +1384,17 @@ def run_development_refreeze(
         _mapping(_canonical_copy(output_verification, "evaluator output proof"),
                  "evaluator output proof"),
     )
-    measurement = _mapping(
-        _canonical_copy(measured, "development measurement"),
-        "development measurement",
+    measurement_commitment, commitment_digest = _measurement_commitment(
+        measured,
+        candidate_id=candidate_id,
+        candidate_output_sha256=candidate_digest,
+        label_authority_sha256=label_digest,
+        output_verification_sha256=output_verification_digest,
     )
-    _reject_claim_payload(measurement)
+    commitment_bytes = canonical_json_bytes(measurement_commitment)
+    _exclusive_write(
+        commitment_path, commitment_bytes, "development measurement commitment"
+    )
 
     label_bytes = canonical_json_bytes(label_authority)
     try:
@@ -1051,7 +1417,9 @@ def run_development_refreeze(
          "development execution authority"),
         (candidate_path, candidate_bytes, "candidate output"),
         (verification_path, verification_bytes, "compact output verification"),
+        (commitment_path, commitment_bytes, "development measurement commitment"),
         (verifier_source_path, verifier_source_bytes, "output verifier source"),
+        (consumption_path, consumption_bytes, "authority consumption marker"),
     ):
         _check_bytes(path, payload, where)
 
@@ -1065,6 +1433,9 @@ def run_development_refreeze(
         "candidate_output": _artifact(candidate_path, candidate_bytes, candidate_digest),
         "output_verification": _artifact(
             verification_path, verification_bytes, output_verification_digest
+        ),
+        "measurement_commitment": _artifact(
+            commitment_path, commitment_bytes, commitment_digest
         ),
     }
     bindings = {
@@ -1093,6 +1464,9 @@ def run_development_refreeze(
         "warmup_snapshot_sha256": execution_authority[
             "warmup_snapshot_sha256"
         ],
+        "measurement_commitment_sha256": commitment_digest,
+        "consumption_marker_sha256": consumption_digest,
+        "artifact_anchor_sha256": artifact_anchor_sha256,
     }
     result_body = {
         "schema": RESULT_SCHEMA,
@@ -1103,7 +1477,9 @@ def run_development_refreeze(
         "attempt_sha256": attempt["attempt_sha256"],
         "bindings": bindings,
         "artifacts": artifacts,
-        "measurement": measurement,
+        "consumption": _artifact(
+            consumption_path, consumption_bytes, consumption_digest
+        ),
         "policy": _policy(),
     }
     result = dict(result_body, receipt_sha256=canonical_sha256(result_body))
@@ -1119,14 +1495,19 @@ def run_development_refreeze(
             "preserved v4 artifacts changed before completion"
         ) from exc
     verify_development_refreeze_result(
-        result, output, expected_authority_sha256=authority_digest
+        result,
+        output,
+        anchor,
+        expected_authority_sha256=authority_digest,
     )
     return result
 
 
 __all__ = (
-    "ATTEMPT_SCHEMA", "ATTEMPT_STATUS", "EXECUTION_AUTHORITY_SCHEMA",
-    "OUTPUT_VERIFICATION_SCHEMA", "RESULT_SCHEMA", "RESULT_STATUS",
+    "ATTEMPT_SCHEMA", "ATTEMPT_STATUS", "COMPACT_OUTPUT_SCHEMA",
+    "CONSUMPTION_SCHEMA", "EXECUTION_AUTHORITY_SCHEMA",
+    "MEASUREMENT_COMMITMENT_SCHEMA", "OUTPUT_VERIFICATION_SCHEMA",
+    "RESULT_SCHEMA", "RESULT_STATUS",
     "DevelopmentRefreezeCallbacks", "DevelopmentRefreezeRunnerError",
     "run_development_refreeze",
     "verify_development_refreeze_execution_authority",
