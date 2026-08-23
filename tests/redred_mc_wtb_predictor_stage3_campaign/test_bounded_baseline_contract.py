@@ -185,6 +185,25 @@ class BoundedBaselineContractTests(unittest.TestCase):
             cncp.write_bytes(_json_bytes(_cncp()))
             campaign_dir = root / "campaign"
             with ExitStack() as stack:
+                def invoke(
+                    mode, phase_candidate_id, dataset, native_path, context,
+                    expected_runtime=None, expected_native_output=None,
+                ):
+                    result = campaign108._execute_candidate_phase(
+                        mode, phase_candidate_id, dataset, native_path,
+                        context, expected_native_output,
+                    )
+                    runtime = (
+                        campaign108._phase_runtime_manifest()
+                        if expected_runtime is None else expected_runtime
+                    )
+                    return campaign108._phase_response(
+                        mode, phase_candidate_id, context,
+                        result["native_output_size_bytes"],
+                        result["native_output_bytes_sha256"],
+                        result["native_output_semantic_sha256"], runtime,
+                    )
+
                 stack.enter_context(mock.patch.object(
                     campaign108, "_CANDIDATES", {candidate_id: spec}
                 ))
@@ -214,13 +233,7 @@ class BoundedBaselineContractTests(unittest.TestCase):
                 stack.enter_context(mock.patch.object(
                     campaign108,
                     "_invoke_candidate_phase",
-                    side_effect=lambda mode, phase_candidate_id, dataset,
-                    native_path, adapter_sha, neutral_sha,
-                    expected_runtime=None:
-                    campaign108._execute_candidate_phase(
-                        mode, phase_candidate_id, dataset, native_path,
-                        adapter_sha, neutral_sha,
-                    ),
+                    side_effect=invoke,
                 ))
                 stack.enter_context(mock.patch.object(
                     logical_cav_evaluator,

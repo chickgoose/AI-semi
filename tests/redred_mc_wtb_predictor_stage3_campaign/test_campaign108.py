@@ -312,6 +312,25 @@ class Campaign108Tests(unittest.TestCase):
         return run
 
     def _run_patches(self, stack, spec, bundle, baseline, projector, screen=None):
+        def invoke(
+            mode, candidate_id, dataset, native_path, context,
+            expected_runtime=None, expected_native_output=None,
+        ):
+            result = campaign108._execute_candidate_phase(
+                mode, candidate_id, dataset, native_path,
+                context, expected_native_output,
+            )
+            runtime = (
+                campaign108._phase_runtime_manifest()
+                if expected_runtime is None else expected_runtime
+            )
+            return campaign108._phase_response(
+                mode, candidate_id, context,
+                result["native_output_size_bytes"],
+                result["native_output_bytes_sha256"],
+                result["native_output_semantic_sha256"], runtime,
+            )
+
         stack.enter_context(mock.patch.object(
             campaign108, "_CANDIDATES", {spec.candidate_id: spec}
         ))
@@ -337,12 +356,7 @@ class Campaign108Tests(unittest.TestCase):
         stack.enter_context(mock.patch.object(
             campaign108,
             "_invoke_candidate_phase",
-            side_effect=lambda mode, candidate_id, dataset, native_path,
-            adapter_sha, neutral_sha, expected_runtime=None:
-            campaign108._execute_candidate_phase(
-                mode, candidate_id, dataset, native_path,
-                adapter_sha, neutral_sha,
-            ),
+            side_effect=invoke,
         ))
         stack.enter_context(mock.patch.object(
             campaign108, "_project_native_output", side_effect=projector
@@ -388,7 +402,12 @@ class Campaign108Tests(unittest.TestCase):
                 def adapter(neutral, neutral_baseline, original=original):
                     self.assertIs(type(neutral), campaign108.NeutralAdapterView)
                     self.assertFalse(hasattr(neutral, "selector_labels"))
-                    self.assertFalse(hasattr(neutral_baseline.windows[0], "query_events"))
+                    if original.authority_name == "PLL":
+                        self.assertFalse(hasattr(
+                            neutral_baseline.windows[0], "query_events"
+                        ))
+                    else:
+                        self.assertIsNone(neutral_baseline)
                     calls.append("adapter")
                     return original.adapter(neutral, neutral_baseline)
 
@@ -444,6 +463,31 @@ class Campaign108Tests(unittest.TestCase):
             self.assertRegex(
                 verify_campaign108_receipt(receipt, campaign_dir), r"^[0-9a-f]{64}$"
             )
+
+            tampered = deepcopy(receipt)
+            tampered["bindings"]["production_phase_response_sha256"] = "0" * 64
+            unsigned = dict(tampered)
+            unsigned.pop("receipt_sha256")
+            tampered["receipt_sha256"] = canonical_sha256(unsigned)
+            with self.assertRaisesRegex(
+                Campaign108Error, "phase response binding"
+            ):
+                verify_campaign108_receipt(tampered, campaign_dir)
+
+            paths = campaign108._artifact_paths(campaign_dir, candidate_id)
+            phase_authority = json.loads(
+                paths["phase_authority"].read_text(encoding="utf-8")
+            )
+            phase_authority["worker_sha256"] = "0" * 64
+            phase_unsigned = dict(phase_authority)
+            phase_unsigned.pop("aggregate_sha256")
+            phase_authority["aggregate_sha256"] = canonical_sha256(
+                phase_unsigned
+            )
+            with self.assertRaisesRegex(
+                Campaign108Error, "phase authority seal"
+            ):
+                campaign108._verify_phase_authority(phase_authority)
 
     def test_nonexact_and_projection_substituted_configs_fail_closed(self):
         candidate_id = campaign108.RG3_ID
@@ -853,6 +897,25 @@ class Campaign108Tests(unittest.TestCase):
                 )
             self.assertEqual(paths["native_output"].read_bytes(), b"existing-native\n")
             self.assertTrue(paths["attempt"].exists())
+
+    def test_phase_authority_is_append_only(self):
+        candidate_id = campaign108.RG3_ID
+        spec = campaign108._candidate(candidate_id)
+        bundle, baseline = _fixture()
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            root = Path(tmp)
+            config, cncp = self._files(root, candidate_id)
+            campaign_dir = root / "campaign"
+            campaign_dir.mkdir()
+            paths = campaign108._artifact_paths(campaign_dir, candidate_id)
+            preserved = b"existing-phase-authority\n"
+            paths["phase_authority"].write_bytes(preserved)
+            self._run_patches(stack, spec, bundle, baseline, _fake_projection)
+            with self.assertRaisesRegex(Campaign108Error, "phase authority"):
+                run_campaign108(
+                    candidate_id, root / "dataset", config, cncp, campaign_dir
+                )
+            self.assertEqual(paths["phase_authority"].read_bytes(), preserved)
 
     def test_failed_attempt_cannot_retry(self):
         candidate_id = campaign108.RG3_ID

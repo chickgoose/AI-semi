@@ -28,10 +28,10 @@ from benchmarks.redred_mc_wtb_stage4_contract import (  # noqa: E402
 
 
 PHASE_REQUEST_SCHEMA = (
-    "redred.mc_wtb_predictor_stage3.campaign_phase_request/v1"
+    "redred.mc_wtb_predictor_stage3.campaign_phase_request/v2"
 )
 PHASE_RESPONSE_SCHEMA = (
-    "redred.mc_wtb_predictor_stage3.campaign_phase_response/v1"
+    "redred.mc_wtb_predictor_stage3.campaign_phase_response/v2"
 )
 PHASE_RUNTIME_SCHEMA = (
     "redred.mc_wtb_predictor_stage3.campaign_phase_runtime/v1"
@@ -40,18 +40,11 @@ PHASE_MODES = ("production", "verification")
 
 _REQUEST_FIELDS = frozenset((
     "schema", "mode", "candidate_id", "dataset_directory",
-    "native_output_path", "expected_adapter_aggregate_sha256",
-    "expected_neutral_input_sha256", "expected_runtime_manifest",
+    "native_output_path", "expected_execution_context",
+    "expected_execution_context_sha256", "expected_native_output",
+    "expected_runtime_manifest",
     "expected_runtime_manifest_sha256", "request_sha256",
 ))
-_RESPONSE_FIELDS = frozenset((
-    "schema", "mode", "candidate_id", "adapter_aggregate_sha256",
-    "neutral_input_sha256", "native_output_size_bytes",
-    "native_output_bytes_sha256", "native_output_semantic_sha256",
-    "runtime_manifest", "runtime_manifest_sha256", "aggregate_sha256",
-))
-
-
 class CampaignPhaseChildError(ValueError):
     """The isolated phase rejected its request, runtime, or candidate output."""
 
@@ -107,11 +100,29 @@ def _parse_request(raw: bytes, argv_mode: str) -> Mapping[str, object]:
     if value["candidate_id"] not in campaign108.FROZEN_CANDIDATE_IDS:
         raise CampaignPhaseChildError("phase candidate is not fixed dispatch")
     for field in (
-        "expected_adapter_aggregate_sha256",
-        "expected_neutral_input_sha256",
+        "expected_execution_context_sha256",
         "expected_runtime_manifest_sha256",
     ):
         _sha(value[field], field)
+    context = campaign108._verify_execution_context(
+        value["expected_execution_context"]
+    )
+    if context["aggregate_sha256"] != value["expected_execution_context_sha256"]:
+        raise CampaignPhaseChildError("phase execution context seal differs")
+    native = value["expected_native_output"]
+    if argv_mode == "production":
+        if native is not None:
+            raise CampaignPhaseChildError("production native identity differs")
+    elif (
+        not isinstance(native, dict)
+        or set(native) != {"size_bytes", "bytes_sha256", "semantic_sha256"}
+        or type(native.get("size_bytes")) is not int
+        or native["size_bytes"] <= 0
+    ):
+        raise CampaignPhaseChildError("verification native identity differs")
+    else:
+        _sha(native["bytes_sha256"], "verification native bytes")
+        _sha(native["semantic_sha256"], "verification native semantic")
     for field in ("dataset_directory", "native_output_path"):
         if not isinstance(value[field], str) or not value[field]:
             raise CampaignPhaseChildError("phase %s differs" % field)
@@ -138,26 +149,19 @@ def run_request(raw: bytes, argv_mode: str) -> bytes:
         str(request["candidate_id"]),
         Path(str(request["dataset_directory"])),
         Path(str(request["native_output_path"])),
-        str(request["expected_adapter_aggregate_sha256"]),
-        str(request["expected_neutral_input_sha256"]),
+        request["expected_execution_context"],
+        request["expected_native_output"],
     )
-    body = {
-        "schema": PHASE_RESPONSE_SCHEMA,
-        "mode": argv_mode,
-        "candidate_id": request["candidate_id"],
-        "adapter_aggregate_sha256": result["adapter_aggregate_sha256"],
-        "neutral_input_sha256": result["neutral_input_sha256"],
-        "native_output_size_bytes": result["native_output_size_bytes"],
-        "native_output_bytes_sha256": result["native_output_bytes_sha256"],
-        "native_output_semantic_sha256": result[
-            "native_output_semantic_sha256"
-        ],
-        "runtime_manifest": runtime,
-        "runtime_manifest_sha256": canonical_sha256(runtime),
-    }
-    return canonical_json_bytes(dict(
-        body, aggregate_sha256=canonical_sha256(body)
-    ))
+    response = campaign108._phase_response(
+        argv_mode,
+        str(request["candidate_id"]),
+        request["expected_execution_context"],
+        int(result["native_output_size_bytes"]),
+        str(result["native_output_bytes_sha256"]),
+        str(result["native_output_semantic_sha256"]),
+        runtime,
+    )
+    return canonical_json_bytes(response)
 
 
 def main() -> int:
