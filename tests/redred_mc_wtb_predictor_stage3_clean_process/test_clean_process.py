@@ -35,6 +35,9 @@ from benchmarks.redred_mc_wtb_predictor_stage3.refreeze_v4 import (
     RG3_CANDIDATE_ID,
     build_refreeze_v4_contract,
 )
+from benchmarks.redred_mc_wtb_predictor_stage3.pll_query_stream import (
+    generate_pll_query_stream,
+)
 from benchmarks.redred_mc_wtb_stage4_contract import (
     canonical_json_bytes,
     canonical_sha256,
@@ -43,12 +46,23 @@ from tests.redred_mc_wtb_predictor_stage3_execution_authority.test_execution_aut
     neutral_fixture,
     source_authority,
 )
+from tests.redred_mc_wtb_predictor_stage3_pll_query_stream.test_pll_query_stream import (
+    _clustered_execution,
+)
+from tests.redred_mc_wtb_predictor_stage3_rg3_output.test_rg3_output import (
+    _fixture as _rg3_fixture,
+)
+from tests.redred_mc_wtb_predictor_stage3_rg3_query_stream.test_rg3_query_stream import (
+    _decreasing_event_ids,
+    _execution as _rg3_execution,
+)
 
 
 ROOT = Path(__file__).resolve().parents[2]
 MODULE_ROOT = ROOT / "benchmarks" / "redred_mc_wtb_predictor_stage3"
 RUNNER_PATH = MODULE_ROOT / "clean_process_runner.py"
 CHILD_PATH = MODULE_ROOT / "clean_process_child.py"
+ORACLE_PATH = MODULE_ROOT / "post_output_oracle_child.py"
 SCHEMA_PATH = MODULE_ROOT / "clean_process_receipt.schema.json"
 
 
@@ -75,6 +89,47 @@ def _reseal_manifest(mapping):
         key: value for key, value in mapping.items()
         if key != "manifest_sha256"
     })
+
+
+def _reseal_rg3_stream(output, reseal_decision=True):
+    row = output["windows"][0]["query_rows"][0]
+    if reseal_decision:
+        row["decision_sha256"] = canonical_sha256({
+            key: value for key, value in row.items()
+            if key != "decision_sha256"
+        })
+    window = output["windows"][0]
+    window["query_rows_sha256"] = canonical_sha256(window["query_rows"])
+    output["windows_sha256"] = canonical_sha256(output["windows"])
+    core_keys = (
+        "windows", "windows_sha256", "query_event_count",
+        "warmup_rows_emitted", "retained_candidate_event_rows",
+        "maximum_retained_candidate_pose_count",
+    )
+    output["replay_sha256"] = canonical_sha256({
+        key: output[key] for key in core_keys
+    })
+    _reseal(output)
+
+
+def _reseal_pll_stream(output):
+    window = output["windows"][0]
+    window["query_rows_sha256"] = canonical_sha256(window["query_rows"])
+    window["query_transitions_sha256"] = canonical_sha256(
+        window["query_transitions"]
+    )
+    output["windows_sha256"] = canonical_sha256(output["windows"])
+    core_keys = (
+        "windows", "windows_sha256", "query_event_count",
+        "query_transition_count", "warmup_rows_emitted",
+        "retained_candidate_event_rows",
+        "maximum_retained_fallback_pose_count",
+        "maximum_retained_effective_pending_state_count",
+    )
+    output["replay_sha256"] = canonical_sha256({
+        key: output[key] for key in core_keys
+    })
+    _reseal(output)
 
 
 class CleanProcessTests(unittest.TestCase):
@@ -123,6 +178,35 @@ class CleanProcessTests(unittest.TestCase):
                 self.assertNotIn("candidate_output", receipt)
                 self.assertNotIn("windows", receipt)
                 self.assertNotIn("execution_input", receipt)
+                self.assertNotIn(
+                    "candidate_output", receipt["post_output_verification"]
+                )
+                self.assertIs(
+                    receipt["post_output_verification"]["authority_go"], False
+                )
+                oracle = receipt["post_output_verification"]
+                self.assertEqual(
+                    oracle["external_oracle_release_hold"]["status"], "HOLD"
+                )
+                self.assertIs(
+                    oracle["external_oracle_release_hold"]["authority_go"],
+                    False,
+                )
+                self.assertEqual(oracle["resource_ppa_hold"]["status"], "HOLD")
+                self.assertIs(oracle["resource_ppa_hold"]["resource_go"], False)
+                self.assertIs(oracle["resource_ppa_hold"]["ppa_go"], False)
+                self.assertIs(
+                    oracle["filesystem_publication_hold"]["publication_allowed"],
+                    False,
+                )
+                if candidate == PLL_CANDIDATE_ID:
+                    self.assertEqual(
+                        oracle["provenance_verification"]["status"], "HOLD"
+                    )
+                self.assertEqual(
+                    receipt["post_output_verification_sha256"],
+                    receipt["post_output_verification"]["aggregate_sha256"],
+                )
                 body = dict(receipt)
                 supplied = body.pop("aggregate_sha256")
                 self.assertEqual(supplied, canonical_sha256(body))
@@ -135,8 +219,8 @@ class CleanProcessTests(unittest.TestCase):
             receipt = run_clean_process_replay(
                 self.execution, RG3_CANDIDATE_ID
             )
-        self.assertEqual(run.call_count, 2)
-        for call in run.call_args_list:
+        self.assertEqual(run.call_count, 3)
+        for call in run.call_args_list[:2]:
             command = call.args[0]
             self.assertEqual(command[0], str(Path(sys.executable).resolve()))
             self.assertEqual(command[1:4], ("-I", "-S", "-B"))
@@ -148,6 +232,22 @@ class CleanProcessTests(unittest.TestCase):
             )
             self.assertEqual(call.kwargs["timeout"], 120)
             self.assertIs(call.kwargs["close_fds"], True)
+        oracle_call = run.call_args_list[2]
+        oracle_command = oracle_call.args[0]
+        self.assertEqual(oracle_command[0], str(Path(sys.executable).resolve()))
+        self.assertEqual(oracle_command[1:4], ("-I", "-S", "-B"))
+        self.assertEqual(
+            oracle_command[4],
+            str(MODULE_ROOT / "post_output_oracle_child.py"),
+        )
+        self.assertEqual(oracle_command[5], RG3_CANDIDATE_ID)
+        self.assertEqual(oracle_call.kwargs["cwd"], str(ROOT))
+        self.assertEqual(
+            oracle_call.kwargs["env"],
+            {"LANG": "C", "LC_ALL": "C", "TZ": "UTC"},
+        )
+        self.assertEqual(oracle_call.kwargs["timeout"], 120)
+        self.assertIs(oracle_call.kwargs["close_fds"], True)
         evidence = receipt["runtime_isolation_evidence"]
         self.assertEqual(evidence["separate_child_execution_count"], 2)
         self.assertIs(evidence["canonical_child_responses_byte_identical"], True)
@@ -397,7 +497,12 @@ class CleanProcessTests(unittest.TestCase):
             )
 
     def test_sources_are_python38_and_do_not_expose_forbidden_apis(self):
-        sources = (RUNNER_PATH, CHILD_PATH, Path(__file__))
+        sources = (
+            RUNNER_PATH,
+            CHILD_PATH,
+            ORACLE_PATH,
+            Path(__file__),
+        )
         for path in sources:
             tree = ast.parse(
                 path.read_text(), filename=str(path), feature_version=(3, 8)
@@ -413,13 +518,142 @@ class CleanProcessTests(unittest.TestCase):
                     elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                         if not node.name.startswith("_"):
                             public.append(node.name)
-                self.assertFalse(any("evaluator" in name for name in imported))
+                if path != ORACLE_PATH:
+                    self.assertFalse(any("evaluator" in name for name in imported))
                 self.assertFalse(any("label" in name for name in imported))
                 self.assertFalse(any("scoring" in name for name in imported))
                 self.assertFalse(any(
                     name.startswith(("publish", "write", "score"))
                     for name in public
                 ))
+
+    def test_post_output_oracle_rejects_fully_resealed_row_attacks(self):
+        base_response = json.loads(self.valid_child_bytes.decode("utf-8"))
+        attacks = []
+        for field, value in (
+            ("world_ray", [0.0, 0.0, 0.0]),
+            ("route", "SENSOR_FIXED"),
+            ("decision_cycle", 999999999),
+            ("used_pose_ids", [999]),
+        ):
+            output = copy.deepcopy(base_response["candidate_output"])
+            output["windows"][0]["query_rows"][0][field] = value
+            _reseal_rg3_stream(output)
+            attacks.append(output)
+        output = copy.deepcopy(base_response["candidate_output"])
+        output["windows"][0]["query_rows"][0]["nested_extra"] = True
+        _reseal_rg3_stream(output)
+        attacks.append(output)
+        output = copy.deepcopy(base_response["candidate_output"])
+        output["windows"][0]["query_rows"][0]["world_ray"] = [0.0, 0.0, 0.0]
+        _reseal_rg3_stream(output, reseal_decision=False)
+        attacks.append(output)
+
+        runtime = clean_process_runner._expected_oracle_runtime_manifest()
+        child_sha = canonical_sha256(base_response)
+        for index, output in enumerate(attacks):
+            request = clean_process_runner._oracle_request(
+                self.execution, self.rg3_contract, output, child_sha,
+                RG3_CANDIDATE_ID, runtime,
+            )
+            with self.subTest(index=index), self.assertRaises(
+                CleanProcessRunnerError
+            ):
+                clean_process_runner._invoke_oracle(
+                    canonical_json_bytes(request), RG3_CANDIDATE_ID
+                )
+
+    def test_post_output_oracle_rejects_cross_candidate_and_bad_framing(self):
+        response = json.loads(self.valid_child_bytes.decode("utf-8"))
+        output = response["candidate_output"]
+        runtime = clean_process_runner._expected_oracle_runtime_manifest()
+        dspb_contract = build_refreeze_v4_contract(
+            self.execution, DSPB_CANDIDATE_ID
+        )
+        crossed = clean_process_runner._oracle_request(
+            self.execution, dspb_contract, output,
+            canonical_sha256(response), DSPB_CANDIDATE_ID, runtime,
+        )
+        with self.assertRaises(CleanProcessRunnerError):
+            clean_process_runner._invoke_oracle(
+                canonical_json_bytes(crossed), DSPB_CANDIDATE_ID
+            )
+
+        completed = (
+            subprocess.CompletedProcess((), 1, b"", b""),
+            subprocess.CompletedProcess((), 0, b"{}\n", b"error"),
+            subprocess.CompletedProcess((), 0, b"", b""),
+            subprocess.CompletedProcess((), 0, b"{}\n\n", b""),
+            subprocess.CompletedProcess((), 0, b'{"x": 1}', b""),
+        )
+        for index, result in enumerate(completed):
+            with self.subTest(index=index), mock.patch.object(
+                clean_process_runner.subprocess, "run", return_value=result
+            ):
+                with self.assertRaises(CleanProcessRunnerError):
+                    clean_process_runner._invoke_oracle(
+                        b"{}", RG3_CANDIDATE_ID
+                    )
+        with mock.patch.object(
+            clean_process_runner.subprocess, "run",
+            side_effect=subprocess.TimeoutExpired(("python",), 120),
+        ):
+            with self.assertRaises(CleanProcessRunnerError):
+                clean_process_runner._invoke_oracle(b"{}", RG3_CANDIDATE_ID)
+
+    def test_pll_oracle_rejects_boundary_extra_and_resealed_transition_cycle(self):
+        execution = _clustered_execution()
+        nominal = run_clean_process_replay(execution, PLL_CANDIDATE_ID)
+        self.assertTrue(
+            nominal["post_output_verification"]["query_projection_verified"]
+        )
+        contract = build_refreeze_v4_contract(execution, PLL_CANDIDATE_ID)
+        base = generate_pll_query_stream(execution)
+        attacks = []
+
+        output = copy.deepcopy(base)
+        boundary = output["windows"][0]["first_query_state_boundary"]
+        boundary["nested_extra"] = True
+        boundary["boundary_sha256"] = canonical_sha256({
+            key: value for key, value in boundary.items()
+            if key != "boundary_sha256"
+        })
+        _reseal_pll_stream(output)
+        attacks.append(output)
+
+        output = copy.deepcopy(base)
+        transition = output["windows"][0]["query_transitions"][0]
+        transition["commit_cycle"] += 1
+        transition["transition_sha256"] = canonical_sha256({
+            key: value for key, value in transition.items()
+            if key != "transition_sha256"
+        })
+        _reseal_pll_stream(output)
+        attacks.append(output)
+
+        runtime = clean_process_runner._expected_oracle_runtime_manifest()
+        for index, output in enumerate(attacks):
+            request = clean_process_runner._oracle_request(
+                execution, contract, output, "a" * 64,
+                PLL_CANDIDATE_ID, runtime,
+            )
+            with self.subTest(index=index), self.assertRaises(
+                CleanProcessRunnerError
+            ):
+                clean_process_runner._invoke_oracle(
+                    canonical_json_bytes(request), PLL_CANDIDATE_ID
+                )
+
+    def test_post_output_oracle_preserves_decreasing_unique_rg3_ids(self):
+        registry, events, poses, _ = _rg3_fixture()
+        decreasing = _decreasing_event_ids(events)
+        execution = _rg3_execution(registry, decreasing, poses)
+        receipt = run_clean_process_replay(execution, RG3_CANDIDATE_ID)
+        self.assertEqual(
+            receipt["post_output_verification"]["verification_mode"],
+            "exact_ordered_query_row_projection",
+        )
+        self.assertIs(receipt["authority_go"], False)
 
 
 if __name__ == "__main__":
