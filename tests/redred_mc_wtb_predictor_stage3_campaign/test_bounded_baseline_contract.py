@@ -204,6 +204,26 @@ class BoundedBaselineContractTests(unittest.TestCase):
                         result["native_output_semantic_sha256"], runtime,
                     )
 
+                def postprocess(
+                    mode, phase_candidate_id, dataset, config_path, cncp_path,
+                    paths, context, native_identity, runtime,
+                    expected_projection_response=None,
+                ):
+                    if mode == "projection":
+                        return campaign108._execute_projection_phase(
+                            phase_candidate_id, paths["native_output"],
+                            paths["projection_receipt"],
+                            paths["screen_output"],
+                            paths["executable_artifact"], config_path,
+                            context, native_identity, runtime,
+                        )
+                    return campaign108._execute_screen_phase(
+                        phase_candidate_id, dataset, paths["screen_output"],
+                        paths["executable_artifact"], config_path, cncp_path,
+                        paths["screen_result"], context, native_identity,
+                        expected_projection_response, runtime,
+                    )
+
                 stack.enter_context(mock.patch.object(
                     campaign108, "_CANDIDATES", {candidate_id: spec}
                 ))
@@ -234,6 +254,11 @@ class BoundedBaselineContractTests(unittest.TestCase):
                     campaign108,
                     "_invoke_candidate_phase",
                     side_effect=invoke,
+                ))
+                stack.enter_context(mock.patch.object(
+                    campaign108,
+                    "_invoke_postprocess_phase",
+                    side_effect=postprocess,
                 ))
                 stack.enter_context(mock.patch.object(
                     logical_cav_evaluator,

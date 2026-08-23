@@ -331,6 +331,25 @@ class Campaign108Tests(unittest.TestCase):
                 result["native_output_semantic_sha256"], runtime,
             )
 
+        def postprocess(
+            mode, candidate_id, dataset, config_path, cncp_path, paths,
+            context, native_identity, runtime,
+            expected_projection_response=None,
+        ):
+            if mode == "projection":
+                return campaign108._execute_projection_phase(
+                    candidate_id, paths["native_output"],
+                    paths["projection_receipt"], paths["screen_output"],
+                    paths["executable_artifact"], config_path, context,
+                    native_identity, runtime,
+                )
+            return campaign108._execute_screen_phase(
+                candidate_id, dataset, paths["screen_output"],
+                paths["executable_artifact"], config_path, cncp_path,
+                paths["screen_result"], context, native_identity,
+                expected_projection_response, runtime,
+            )
+
         stack.enter_context(mock.patch.object(
             campaign108, "_CANDIDATES", {spec.candidate_id: spec}
         ))
@@ -357,6 +376,11 @@ class Campaign108Tests(unittest.TestCase):
             campaign108,
             "_invoke_candidate_phase",
             side_effect=invoke,
+        ))
+        stack.enter_context(mock.patch.object(
+            campaign108,
+            "_invoke_postprocess_phase",
+            side_effect=postprocess,
         ))
         stack.enter_context(mock.patch.object(
             campaign108, "_project_native_output", side_effect=projector
@@ -471,6 +495,18 @@ class Campaign108Tests(unittest.TestCase):
             tampered["receipt_sha256"] = canonical_sha256(unsigned)
             with self.assertRaisesRegex(
                 Campaign108Error, "phase response binding"
+            ):
+                verify_campaign108_receipt(tampered, campaign_dir)
+
+            tampered = deepcopy(receipt)
+            tampered["bindings"]["projection_phase_response_sha256"] = (
+                "0" * 64
+            )
+            unsigned = dict(tampered)
+            unsigned.pop("receipt_sha256")
+            tampered["receipt_sha256"] = canonical_sha256(unsigned)
+            with self.assertRaisesRegex(
+                Campaign108Error, "projection phase response binding"
             ):
                 verify_campaign108_receipt(tampered, campaign_dir)
 
@@ -916,6 +952,29 @@ class Campaign108Tests(unittest.TestCase):
                     candidate_id, root / "dataset", config, cncp, campaign_dir
                 )
             self.assertEqual(paths["phase_authority"].read_bytes(), preserved)
+
+    def test_postprocess_authority_is_append_only(self):
+        candidate_id = campaign108.RG3_ID
+        spec = campaign108._candidate(candidate_id)
+        bundle, baseline = _fixture()
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            root = Path(tmp)
+            config, cncp = self._files(root, candidate_id)
+            campaign_dir = root / "campaign"
+            campaign_dir.mkdir()
+            paths = campaign108._artifact_paths(campaign_dir, candidate_id)
+            preserved = b"existing-postprocess-authority\n"
+            paths["postprocess_authority"].write_bytes(preserved)
+            self._run_patches(stack, spec, bundle, baseline, _fake_projection)
+            with self.assertRaisesRegex(
+                Campaign108Error, "postprocess authority"
+            ):
+                run_campaign108(
+                    candidate_id, root / "dataset", config, cncp, campaign_dir
+                )
+            self.assertEqual(
+                paths["postprocess_authority"].read_bytes(), preserved
+            )
 
     def test_failed_attempt_cannot_retry(self):
         candidate_id = campaign108.RG3_ID

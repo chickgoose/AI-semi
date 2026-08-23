@@ -8,6 +8,7 @@ from dataclasses import replace
 import gc
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -37,7 +38,14 @@ WORKER = (
     ROOT / "benchmarks" / "redred_mc_wtb_predictor_stage3"
     / "campaign_phase_child.py"
 )
+POSTPROCESS_WORKER = (
+    ROOT / "benchmarks" / "redred_mc_wtb_predictor_stage3"
+    / "campaign_postprocess_child.py"
+)
 FIXTURE_HARNESS = Path(__file__).with_name("phase_child_fixture_harness.py")
+POSTPROCESS_FIXTURE_HARNESS = Path(__file__).with_name(
+    "postprocess_child_fixture_harness.py"
+)
 
 
 def _response(request, runtime):
@@ -81,9 +89,40 @@ class RichOutput(dict):
 
 
 class CampaignPhaseIsolationTests(unittest.TestCase):
+    def _postprocess_fixture(self, root):
+        candidate_id = campaign108.RG3_ID
+        bundle, baseline = campaign_test_support._fixture()
+        neutral = campaign108._neutral_view(bundle)
+        compact = campaign108._neutral_baseline_view(baseline, neutral)
+        context = campaign108._execution_context(neutral, compact)
+        config, cncp = campaign_test_support.Campaign108Tests()._files(
+            root, candidate_id
+        )
+        campaign_dir = root / "campaign"
+        campaign_dir.mkdir()
+        paths = campaign108._artifact_paths(campaign_dir, candidate_id)
+        output = campaign108._candidate(candidate_id).adapter(neutral, compact)
+        output = campaign108._validate_native_output_context(
+            output, campaign108._candidate(candidate_id), context
+        )
+        size, digest = campaign108._stream_native_output(
+            paths["native_output"], output, "production"
+        )
+        native_identity = {
+            "size_bytes": size,
+            "bytes_sha256": digest,
+            "semantic_sha256": output["aggregate_sha256"],
+        }
+        runtime = campaign108._postprocess_runtime_manifest()
+        return (
+            candidate_id, config, cncp, paths, context, native_identity,
+            runtime,
+        )
+
     def test_sources_parse_as_python38(self):
         for path in (
-            Path(campaign108.__file__), WORKER, FIXTURE_HARNESS, Path(__file__)
+            Path(campaign108.__file__), WORKER, POSTPROCESS_WORKER,
+            FIXTURE_HARNESS, POSTPROCESS_FIXTURE_HARNESS, Path(__file__)
         ):
             ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 8))
 
@@ -128,6 +167,217 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
         self.assertNotIn("candidate_output", response)
         self.assertNotIn("windows", response)
         self.assertEqual(response["native_output_size_bytes"], 123)
+
+    def test_actual_projection_then_fresh_screen_children_preserve_bytes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (
+                candidate_id, config, cncp, paths, context,
+                native_identity, runtime,
+            ) = self._postprocess_fixture(root)
+            native = campaign108._read_json_bytes(
+                paths["native_output"].read_bytes(), "fixture native output"
+            )
+            legacy = campaign108._validate_projection(
+                native, campaign108._project_native_output(native),
+                campaign108._candidate(candidate_id),
+            )
+            expected_projection = campaign108._json_bytes(legacy[1])
+            expected_screen = campaign108._json_bytes(legacy[0])
+            expected_executable = legacy[2]
+            del native, legacy
+            gc.collect()
+
+            projection_request = campaign108._postprocess_request(
+                "projection", candidate_id, root / "dataset", config, cncp,
+                paths, context, native_identity, runtime,
+            )
+            projection_command = (
+                str(Path(sys.executable).resolve()), "-I", "-S", "-B",
+                str(POSTPROCESS_WORKER), "projection",
+            )
+            processes = []
+            real_popen = subprocess.Popen
+
+            def spawn(*args, **kwargs):
+                process = real_popen(*args, **kwargs)
+                processes.append(process)
+                return process
+
+            with mock.patch.object(
+                campaign108.subprocess, "Popen", side_effect=spawn
+            ):
+                projection_completed = campaign108._run_capped_subprocess(
+                    projection_command, canonical_json_bytes(projection_request)
+                )
+            self.assertEqual(projection_completed.returncode, 0)
+            self.assertEqual(projection_completed.stderr, b"")
+            projection = campaign108._verify_postprocess_response(
+                json.loads(projection_completed.stdout), "projection",
+                candidate_id, context, runtime, native_identity,
+            )
+            self.assertFalse(projection["labels_accessed"])
+            self.assertEqual(
+                paths["projection_receipt"].read_bytes(), expected_projection
+            )
+            self.assertEqual(paths["screen_output"].read_bytes(), expected_screen)
+            self.assertEqual(
+                paths["executable_artifact"].read_bytes(), expected_executable
+            )
+
+            screen_request = campaign108._postprocess_request(
+                "screen", candidate_id, root / "dataset", config, cncp,
+                paths, context, native_identity, runtime, projection,
+            )
+            screen_command = (
+                str(Path(sys.executable).resolve()), "-I", "-S", "-B",
+                str(POSTPROCESS_FIXTURE_HARNESS), "screen",
+            )
+            with mock.patch.object(
+                campaign108.subprocess, "Popen", side_effect=spawn
+            ):
+                screen_completed = campaign108._run_capped_subprocess(
+                    screen_command, canonical_json_bytes(screen_request)
+                )
+            self.assertEqual(screen_completed.returncode, 0)
+            self.assertEqual(screen_completed.stderr, b"")
+            screen = campaign108._verify_postprocess_response(
+                json.loads(screen_completed.stdout), "screen", candidate_id,
+                context, runtime, native_identity,
+            )
+            self.assertTrue(screen["labels_accessed"])
+            self.assertEqual(
+                screen["projection_phase_response_sha256"],
+                projection["aggregate_sha256"],
+            )
+            result = json.loads(paths["screen_result"].read_text(encoding="utf-8"))
+            self.assertTrue(result["labels_accessed"])
+            self.assertNotEqual(result["screen_process_id"], os.getpid())
+            self.assertEqual(len(processes), 2)
+            self.assertNotEqual(processes[0].pid, processes[1].pid)
+            self.assertIsNotNone(processes[0].returncode)
+            self.assertIsNotNone(processes[1].returncode)
+
+    def test_screen_child_rejects_projection_artifact_mutation(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (
+                candidate_id, config, cncp, paths, context,
+                native_identity, runtime,
+            ) = self._postprocess_fixture(root)
+            projection = campaign108._execute_projection_phase(
+                candidate_id, paths["native_output"],
+                paths["projection_receipt"], paths["screen_output"],
+                paths["executable_artifact"], config, context,
+                native_identity, runtime,
+            )
+            paths["screen_output"].write_bytes(
+                paths["screen_output"].read_bytes() + b"mutation"
+            )
+            request = campaign108._postprocess_request(
+                "screen", candidate_id, root / "dataset", config, cncp,
+                paths, context, native_identity, runtime, projection,
+            )
+            command = (
+                str(Path(sys.executable).resolve()), "-I", "-S", "-B",
+                str(POSTPROCESS_FIXTURE_HARNESS), "screen",
+            )
+            completed = campaign108._run_capped_subprocess(
+                command, canonical_json_bytes(request)
+            )
+            self.assertNotEqual(completed.returncode, 0)
+            self.assertEqual(completed.stdout, b"")
+            self.assertEqual(completed.stderr, b"")
+            self.assertFalse(paths["screen_result"].exists())
+
+    def test_postprocess_authority_and_response_mutations_fail_closed(self):
+        context = _context()
+        native = {
+            "size_bytes": 10,
+            "bytes_sha256": "3" * 64,
+            "semantic_sha256": "4" * 64,
+        }
+        runtime = campaign108._postprocess_runtime_manifest()
+        authority = dict(campaign108._postprocess_authority(
+            context, runtime, native
+        ))
+        authority["worker_sha256"] = "0" * 64
+        unsigned = dict(authority)
+        unsigned.pop("aggregate_sha256")
+        authority["aggregate_sha256"] = canonical_sha256(unsigned)
+        with self.assertRaisesRegex(
+            campaign108.Campaign108Error, "postprocess authority seal"
+        ):
+            campaign108._verify_postprocess_authority(authority)
+
+        artifact = {
+            "size_bytes": 7,
+            "bytes_sha256": "5" * 64,
+            "semantic_sha256": "6" * 64,
+        }
+        executable = dict(artifact, semantic_sha256="5" * 64)
+        response = dict(campaign108._postprocess_response(
+            "projection", campaign108.RG3_ID, context, native,
+            artifact, artifact, executable, "7" * 64, runtime,
+        ))
+        response["labels_accessed"] = True
+        unsigned = dict(response)
+        unsigned.pop("aggregate_sha256")
+        response["aggregate_sha256"] = canonical_sha256(unsigned)
+        with self.assertRaisesRegex(
+            campaign108.Campaign108Error, "label boundary"
+        ):
+            campaign108._verify_postprocess_response(
+                response, "projection", campaign108.RG3_ID,
+                context, runtime, native,
+            )
+
+    def test_postprocess_invocation_uses_shared_stdout_cap(self):
+        context = _context()
+        native = {
+            "size_bytes": 10,
+            "bytes_sha256": "3" * 64,
+            "semantic_sha256": "4" * 64,
+        }
+        paths = {
+            name: Path("campaign") / (name + ".artifact")
+            for name in (
+                "native_output", "projection_receipt", "screen_output",
+                "executable_artifact", "screen_result",
+            )
+        }
+        with mock.patch.object(
+            campaign108, "_run_capped_subprocess",
+            side_effect=campaign108.Campaign108Error(
+                "candidate phase output exceeds byte cap"
+            ),
+        ) as capped, self.assertRaisesRegex(
+            campaign108.Campaign108Error, "exceeds byte cap"
+        ):
+            campaign108._invoke_postprocess_phase(
+                "projection", campaign108.RG3_ID, Path("dataset"),
+                Path("config"), Path("cncp"), paths, context, native,
+                campaign108._postprocess_runtime_manifest(),
+            )
+        command = capped.call_args.args[0]
+        self.assertEqual(command[-2:], (str(POSTPROCESS_WORKER), "projection"))
+
+    def test_parent_attempt_has_no_rich_postprocess_graph_calls(self):
+        source = ast.parse(Path(campaign108.__file__).read_text(encoding="utf-8"))
+        attempt = next(
+            node for node in source.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name == "_run_campaign108_attempt"
+        )
+        called = {
+            node.func.id
+            for node in ast.walk(attempt)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        }
+        self.assertNotIn("_read_regular_bytes", called)
+        self.assertNotIn("_project_native_output", called)
+        self.assertNotIn("_validate_projection", called)
+        self.assertNotIn("run_locked_screen108", called)
 
     def test_phase_process_failures_and_framing_fail_closed(self):
         context = _context()
@@ -374,6 +624,16 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
                 candidate_id, root / "dataset", config, cncp, campaign_dir
             )
             self.assertEqual(phase_order, ["production", "verification"])
+            self.assertEqual(
+                [
+                    call.args[0]
+                    for call in campaign108._invoke_postprocess_phase.call_args_list
+                ],
+                ["projection", "screen"],
+            )
+            gc.collect()
+            self.assertTrue(all(ref() is None for ref in native_references))
+            self.assertTrue(all(ref() is None for ref in projection_references))
             self.assertEqual(
                 campaign108.verify_campaign108_receipt(receipt, campaign_dir),
                 receipt["receipt_sha256"],
