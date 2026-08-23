@@ -378,7 +378,23 @@ class Campaign108Tests(unittest.TestCase):
                 def adapter(neutral, neutral_baseline, original=original):
                     self.assertIs(type(neutral), campaign108.NeutralAdapterView)
                     self.assertFalse(hasattr(neutral, "selector_labels"))
-                    self.assertFalse(hasattr(neutral_baseline.windows[0], "query_events"))
+                    if original.rich_baseline_required:
+                        self.assertIs(
+                            type(neutral_baseline),
+                            campaign108.NeutralBaselineView,
+                        )
+                        self.assertFalse(hasattr(
+                            neutral_baseline.windows[0], "query_events"
+                        ))
+                    else:
+                        self.assertIs(
+                            type(neutral_baseline),
+                            campaign108.NeutralExecutionContext,
+                        )
+                        self.assertEqual(
+                            neutral_baseline.neutral_input_sha256,
+                            baseline.neutral_input_sha256,
+                        )
                     calls.append("adapter")
                     return original.adapter(neutral, neutral_baseline)
 
@@ -823,6 +839,34 @@ class Campaign108Tests(unittest.TestCase):
                 )
             self.assertEqual(spec.adapter.call_count, 1)
             screen.assert_not_called()
+
+    def test_final_reopen_rejects_sealed_artifact_mutation_during_screen(self):
+        candidate_id = campaign108.RG3_ID
+        spec = campaign108._candidate(candidate_id)
+        bundle, baseline = _fixture()
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            root = Path(tmp)
+            config, cncp = self._files(root, candidate_id)
+            campaign_dir = root / "campaign"
+            real_screen = self._screen(candidate_id)
+
+            def mutate_after_reopen(*args):
+                result = real_screen(*args)
+                campaign108._artifact_paths(campaign_dir, candidate_id)[
+                    "native_output"
+                ].write_bytes(b"mutated-after-pre-screen-reopen\n")
+                return result
+
+            self._run_patches(
+                stack, spec, bundle, baseline, _fake_projection,
+                mutate_after_reopen,
+            )
+            with self.assertRaisesRegex(
+                Campaign108Error, "native_output artifact changed"
+            ):
+                run_campaign108(
+                    candidate_id, root / "dataset", config, cncp, campaign_dir
+                )
 
     def test_append_only_attempt_native_output_and_safe_artifact_names(self):
         candidate_id = campaign108.RG3_ID

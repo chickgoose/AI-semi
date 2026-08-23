@@ -17,6 +17,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 from types import MappingProxyType
 from typing import Callable, Dict, Mapping, Optional, Sequence, Tuple
@@ -132,7 +133,14 @@ class NeutralBaselineView:
     neutral_input_sha256: str
 
 
-Adapter = Callable[[NeutralAdapterView, NeutralBaselineView], Mapping[str, object]]
+@dataclass(frozen=True)
+class NeutralExecutionContext:
+    """Verified baseline authority retained by baseline-independent adapters."""
+
+    neutral_input_sha256: str
+
+
+Adapter = Callable[[NeutralAdapterView, object], Mapping[str, object]]
 
 
 @dataclass(frozen=True)
@@ -142,6 +150,7 @@ class FrozenCandidate:
     candidate_id: str
     native_schema: str
     adapter: Adapter
+    rich_baseline_required: bool
     config_bytes: bytes
     executable_sha256: Callable[[], str]
 
@@ -344,10 +353,29 @@ def _compact_neutral_baseline_view(
         gc.collect()
 
 
+def _neutral_execution_context(
+    baseline: NeutralBaselineView,
+) -> NeutralExecutionContext:
+    if type(baseline) is not NeutralBaselineView:
+        raise Campaign108Error("verified compact baseline type differs")
+    return NeutralExecutionContext(_sha256(
+        baseline.neutral_input_sha256, "neutral input digest"
+    ))
+
+
+def _require_neutral_execution_context(
+    value: object,
+) -> NeutralExecutionContext:
+    if type(value) is not NeutralExecutionContext:
+        raise Campaign108Error("digest-only adapter execution context differs")
+    _sha256(value.neutral_input_sha256, "neutral input digest")
+    return value
+
+
 def _dispatch_rg3(
-    bundle: NeutralAdapterView, baseline: NeutralBaselineView
+    bundle: NeutralAdapterView, context: object
 ) -> Mapping[str, object]:
-    del baseline
+    _require_neutral_execution_context(context)
     return rg3_output.generate_locked_rg3_output(
         bundle.neutral_registry,
         bundle.event_streams,
@@ -357,9 +385,9 @@ def _dispatch_rg3(
 
 
 def _dispatch_dspb(
-    bundle: NeutralAdapterView, baseline: NeutralBaselineView
+    bundle: NeutralAdapterView, context: object
 ) -> Mapping[str, object]:
-    del baseline
+    _require_neutral_execution_context(context)
     return dspb_output.generate_dspb_candidate_output(
         bundle.neutral_registry,
         bundle.event_streams,
@@ -378,17 +406,17 @@ def _candidate_registry() -> Mapping[str, FrozenCandidate]:
     rows = (
         FrozenCandidate(
             "RG3", "rg3", RG3_ID, rg3_output.CANDIDATE_OUTPUT_SCHEMA,
-            _dispatch_rg3, bytes(rg3_output.RG3_CONFIG_BYTES),
+            _dispatch_rg3, False, bytes(rg3_output.RG3_CONFIG_BYTES),
             lambda: rg3_output.RG3_EXECUTABLE_SHA256,
         ),
         FrozenCandidate(
             "DSPB", "dspb", DSPB_ID, dspb_output.CANDIDATE_OUTPUT_SCHEMA,
-            _dispatch_dspb, bytes(dspb_output.locked_dspb_config_bytes()),
+            _dispatch_dspb, False, bytes(dspb_output.locked_dspb_config_bytes()),
             dspb_output.locked_dspb_executable_sha256,
         ),
         FrozenCandidate(
             "PLL", "pll", SO3_PLL_ID, pll_output.CANDIDATE_OUTPUT_SCHEMA,
-            _dispatch_pll, bytes(pll_output.locked_config_bytes()),
+            _dispatch_pll, True, bytes(pll_output.locked_config_bytes()),
             pll_output.generator_executable_sha256,
         ),
     )
@@ -478,8 +506,11 @@ def _validate_native_output(
     value: object,
     spec: FrozenCandidate,
     neutral: NeutralAdapterView,
-    baseline: NeutralBaselineView,
+    context: NeutralExecutionContext,
 ) -> Mapping[str, object]:
+    expected_neutral_input_sha256 = _require_neutral_execution_context(
+        context
+    ).neutral_input_sha256
     if not isinstance(value, Mapping):
         raise Campaign108Error("native adapter output must be an object")
     output = dict(value)
@@ -497,7 +528,7 @@ def _validate_native_output(
         or output.get("candidate_id") != spec.candidate_id
         or output.get("adapter_aggregate_sha256")
         != neutral.provenance_seal.get("aggregate_sha256")
-        or output.get("neutral_input_sha256") != baseline.neutral_input_sha256
+        or output.get("neutral_input_sha256") != expected_neutral_input_sha256
         or output.get("candidate_executable_sha256") != spec.executable_sha256()
         or output.get("candidate_config_sha256")
         != _sha256_bytes(spec.config_bytes)
@@ -692,12 +723,59 @@ def _validate_projection(
     return screen_output, receipt, executable, config
 
 
-def _artifact(path: Path, payload: bytes, semantic_sha256: str) -> Mapping[str, object]:
+def _artifact_expectation(
+    payload: bytes, semantic_sha256: str
+) -> Tuple[str, int, str]:
+    return (
+        _sha256_bytes(payload),
+        len(payload),
+        _sha256(semantic_sha256, "artifact semantic digest"),
+    )
+
+
+def _reopen_artifact(
+    path: Path,
+    expected: Tuple[str, int, str],
+    where: str,
+) -> Mapping[str, object]:
+    expected_sha256, expected_size, semantic_sha256 = expected
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_CLOEXEC", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+    )
+    digest = hashlib.sha256()
+    size = 0
+    try:
+        descriptor = os.open(str(path), flags)
+        with os.fdopen(descriptor, "rb") as stream:
+            before = os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode):
+                raise Campaign108Error("%s is not a regular file" % where)
+            while True:
+                chunk = stream.read(1024 * 1024)
+                if not chunk:
+                    break
+                digest.update(chunk)
+                size += len(chunk)
+            after = os.fstat(stream.fileno())
+            current = os.stat(str(path), follow_symlinks=False)
+    except OSError as exc:
+        raise Campaign108Error("cannot reopen %s" % where) from exc
+    if (
+        size != expected_size
+        or before.st_size != expected_size
+        or after.st_size != expected_size
+        or not stat.S_ISREG(current.st_mode)
+        or (current.st_dev, current.st_ino) != (after.st_dev, after.st_ino)
+        or digest.hexdigest() != expected_sha256
+    ):
+        raise Campaign108Error("%s changed during the single attempt" % where)
     return {
         "path": path.name,
-        "size_bytes": len(payload),
-        "sha256": _sha256_bytes(payload),
-        "semantic_sha256": _sha256(semantic_sha256, "artifact semantic digest"),
+        "size_bytes": expected_size,
+        "sha256": expected_sha256,
+        "semantic_sha256": semantic_sha256,
     }
 
 
@@ -1145,15 +1223,25 @@ def _run_campaign108_attempt(
     neutral = _neutral_view(bundle)
     progress.failure_stage = "BASELINE_BUILD"
     baseline = _compact_neutral_baseline_view(neutral)
+    execution_context = _neutral_execution_context(baseline)
     progress.failure_stage = "NEUTRAL_BINDING"
     neutral_digest = _neutral_projection_sha256(neutral)
-    if neutral_digest != baseline.neutral_input_sha256:
+    if neutral_digest != execution_context.neutral_input_sha256:
         raise Campaign108Error("neutral source binding differs from baseline")
 
+    if spec.rich_baseline_required:
+        adapter_context = baseline  # type: object
+    else:
+        adapter_context = execution_context
+        del baseline
+        gc.collect()
+
     progress.failure_stage = "PRODUCTION_ADAPTER"
-    produced = spec.adapter(neutral, baseline)
+    produced = spec.adapter(neutral, adapter_context)
     progress.failure_stage = "NATIVE_OUTPUT_VALIDATE"
-    native_output = _validate_native_output(produced, spec, neutral, baseline)
+    native_output = _validate_native_output(
+        produced, spec, neutral, execution_context
+    )
     native_bytes = _json_bytes(native_output)
     native_digest = _sha256(
         native_output.get("aggregate_sha256"), "native output digest"
@@ -1171,11 +1259,14 @@ def _run_campaign108_attempt(
         raise Campaign108Error("neutral source changed after production execution")
 
     progress.failure_stage = "VERIFICATION_REPLAY"
-    replayed = spec.adapter(neutral, baseline)
-    replay_output = _validate_native_output(replayed, spec, neutral, baseline)
+    replayed = spec.adapter(neutral, adapter_context)
+    replay_output = _validate_native_output(
+        replayed, spec, neutral, execution_context
+    )
     replay_bytes = _json_bytes(replay_output)
     if replay_bytes != native_bytes:
         raise Campaign108Error("verifier replay rich output is not byte-identical")
+    replay_native_bytes_sha256 = _sha256_bytes(replay_bytes)
     replay_body = {
         "schema": REPLAY_SCHEMA,
         "candidate_id": candidate_id,
@@ -1185,13 +1276,15 @@ def _run_campaign108_attempt(
         "neutral_input_sha256": neutral_digest,
         "adapter_execution_count": 2,
         "production_native_bytes_sha256": _sha256_bytes(native_bytes),
-        "replay_native_bytes_sha256": _sha256_bytes(replay_bytes),
+        "replay_native_bytes_sha256": replay_native_bytes_sha256,
         "native_output_byte_identical": True,
         "replay_used_for_tuning": False,
         "replay_output_used_for_screen": False,
     }
     replay = dict(replay_body, replay_sha256=canonical_sha256(replay_body))
+    replay_digest = _sha256(replay.get("replay_sha256"), "replay digest")
     replay_bytes_artifact = _json_bytes(replay)
+    del replay_bytes
     progress.failure_stage = "REPLAY_SEAL"
     _exclusive_write(paths["replay"], replay_bytes_artifact, "verifier replay receipt")
 
@@ -1247,21 +1340,61 @@ def _run_campaign108_attempt(
         "ordered_window_ids": [row.window_id for row in neutral.neutral_registry],
     }
     evidence = dict(evidence_body, aggregate_sha256=canonical_sha256(evidence_body))
+    evidence_digest = _sha256(
+        evidence.get("aggregate_sha256"), "generator evidence digest"
+    )
     evidence_bytes = _json_bytes(evidence)
     progress.failure_stage = "GENERATOR_EVIDENCE_SEAL"
     _exclusive_write(paths["generator_evidence"], evidence_bytes, "generator evidence")
+
+    artifact_expectations = {
+        "attempt": _artifact_expectation(
+            attempt_bytes, str(attempt["attempt_sha256"])
+        ),
+        "campaign_authority": _artifact_expectation(
+            authority_bytes, authority_digest
+        ),
+        "native_output": _artifact_expectation(native_bytes, native_digest),
+        "projection_receipt": _artifact_expectation(
+            projection_bytes, projection_digest
+        ),
+        "screen_output": _artifact_expectation(
+            screen_output_bytes, screen_output_digest
+        ),
+        "executable_artifact": _artifact_expectation(
+            executable_bytes, _sha256_bytes(executable_bytes)
+        ),
+        "generator_evidence": _artifact_expectation(
+            evidence_bytes, evidence_digest
+        ),
+        "replay": _artifact_expectation(
+            replay_bytes_artifact, replay_digest
+        ),
+    }
+
+    if spec.rich_baseline_required:
+        del baseline
+    del bundle, neutral, adapter_context, execution_context
+    del produced, native_output, replayed, replay_output, replay
+    del projected, screen_output, projection_receipt, evidence
+    del attempt_bytes, authority_bytes, native_bytes, replay_bytes_artifact
+    del projection_bytes, screen_output_bytes, evidence_bytes
+    gc.collect()
 
     progress.failure_stage = "PRE_SCREEN_INTEGRITY"
     for path, payload, where in (
         (config_file, caller_config_bytes, "candidate config"),
         (cncp_file, cncp_bytes, "CNCP"),
         (Path(__file__), campaign_bytes, "campaign runner"),
-        (paths["native_output"], native_bytes, "rich native output"),
-        (paths["projection_receipt"], projection_bytes, "projection receipt"),
-        (paths["screen_output"], screen_output_bytes, "screen output"),
-        (paths["executable_artifact"], executable_bytes, "executable authority"),
     ):
         _check_unchanged(path, payload, where)
+    for name, where in (
+        ("native_output", "rich native output"),
+        ("projection_receipt", "projection receipt"),
+        ("screen_output", "screen output"),
+        ("executable_artifact", "executable authority"),
+    ):
+        _reopen_artifact(paths[name], artifact_expectations[name], where)
     _check_authority_unchanged(authority, source_snapshots)
 
     progress.failure_stage = "SCREEN"
@@ -1280,47 +1413,25 @@ def _run_campaign108_attempt(
     screen_result_bytes = _json_bytes(screen_result)
     progress.failure_stage = "SCREEN_RESULT_SEAL"
     _exclusive_write(paths["screen_result"], screen_result_bytes, "screen108 result")
-
-    immutable = (
-        ("attempt", attempt_bytes),
-        ("campaign_authority", authority_bytes),
-        ("native_output", native_bytes),
-        ("projection_receipt", projection_bytes),
-        ("screen_output", screen_output_bytes),
-        ("executable_artifact", executable_bytes),
-        ("generator_evidence", evidence_bytes),
-        ("replay", replay_bytes_artifact),
-        ("screen_result", screen_result_bytes),
+    artifact_expectations["screen_result"] = _artifact_expectation(
+        screen_result_bytes, screen_digest
     )
+    del screen_result, screen_result_bytes
+
     progress.failure_stage = "FINAL_INTEGRITY"
     _check_unchanged(config_file, caller_config_bytes, "candidate config")
     _check_unchanged(cncp_file, cncp_bytes, "CNCP")
     _check_unchanged(Path(__file__), campaign_bytes, "campaign runner")
     _check_authority_unchanged(authority, source_snapshots)
-    for name, payload in immutable:
-        _check_unchanged(paths[name], payload, "%s artifact" % name)
-
     artifacts = {
-        "attempt": _artifact(paths["attempt"], attempt_bytes, attempt["attempt_sha256"]),
-        "campaign_authority": _artifact(
-            paths["campaign_authority"], authority_bytes, authority_digest
-        ),
-        "native_output": _artifact(paths["native_output"], native_bytes, native_digest),
-        "projection_receipt": _artifact(
-            paths["projection_receipt"], projection_bytes, projection_digest
-        ),
-        "screen_output": _artifact(
-            paths["screen_output"], screen_output_bytes, screen_output_digest
-        ),
-        "executable_artifact": _artifact(
-            paths["executable_artifact"], executable_bytes,
-            _sha256_bytes(executable_bytes),
-        ),
-        "generator_evidence": _artifact(
-            paths["generator_evidence"], evidence_bytes, evidence["aggregate_sha256"]
-        ),
-        "replay": _artifact(paths["replay"], replay_bytes_artifact, replay["replay_sha256"]),
-        "screen_result": _artifact(paths["screen_result"], screen_result_bytes, screen_digest),
+        name: _reopen_artifact(
+            paths[name], artifact_expectations[name], "%s artifact" % name
+        )
+        for name in (
+            "attempt", "campaign_authority", "native_output",
+            "projection_receipt", "screen_output", "executable_artifact",
+            "generator_evidence", "replay", "screen_result",
+        )
     }
     bindings = {
         "predecessor_failures_sha256": predecessor_failures_sha256,
@@ -1337,8 +1448,8 @@ def _run_campaign108_attempt(
         "screen_output_sha256": screen_output_digest,
         "executable_artifact_sha256": _sha256_bytes(executable_bytes),
         "candidate_config_sha256": _sha256_bytes(projection_config),
-        "generator_evidence_sha256": evidence["aggregate_sha256"],
-        "replay_sha256": replay["replay_sha256"],
+        "generator_evidence_sha256": evidence_digest,
+        "replay_sha256": replay_digest,
         "screen_result_sha256": screen_digest,
     }
     receipt_body = {
@@ -1765,7 +1876,7 @@ if __name__ == "__main__":
 __all__ = (
     "ATTEMPT_SCHEMA", "CAMPAIGN_SCHEMA", "DSPB_ID", "FAILURE_SCHEMA",
     "FROZEN_CANDIDATE_IDS", "GENERATOR_EVIDENCE_SCHEMA", "NeutralAdapterView",
-    "NeutralBaselineView",
+    "NeutralBaselineView", "NeutralExecutionContext",
     "RG3_ID", "REPLAY_SCHEMA", "SO3_PLL_ID", "Campaign108Error",
     "frozen_candidate_config", "frozen_candidate_config_bytes", "run_campaign108",
     "verify_campaign108_failure_receipt", "verify_campaign108_receipt",

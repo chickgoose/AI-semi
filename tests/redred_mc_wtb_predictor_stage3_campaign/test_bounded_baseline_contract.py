@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import ast
 from contextlib import ExitStack
 import gc
+import inspect
 import json
 from pathlib import Path
 import tempfile
@@ -169,8 +171,11 @@ class BoundedBaselineContractTests(unittest.TestCase):
         spec = campaign108._candidate(candidate_id)
         neutral = campaign108._neutral_view(bundle)
         control_baseline = campaign108._neutral_baseline_view(full, neutral)
+        control_context = campaign108.NeutralExecutionContext(
+            control_baseline.neutral_input_sha256
+        )
         expected_native = campaign108._json_bytes(
-            spec.adapter(neutral, control_baseline)
+            spec.adapter(neutral, control_context)
         )
         shared_builder = getattr(
             logical_cav_evaluator, "evaluate_current_cav_registry_bounded"
@@ -243,6 +248,19 @@ class BoundedBaselineContractTests(unittest.TestCase):
             probe.assert_complete()
             paths = campaign108._artifact_paths(campaign_dir, candidate_id)
             self.assertEqual(paths["native_output"].read_bytes(), expected_native)
+            expected_projection = _fake_projection(json.loads(expected_native))
+            self.assertEqual(
+                paths["projection_receipt"].read_bytes(),
+                campaign108._json_bytes(expected_projection.projection_receipt),
+            )
+            self.assertEqual(
+                paths["screen_output"].read_bytes(),
+                campaign108._json_bytes(expected_projection.screen_output),
+            )
+            self.assertEqual(
+                paths["executable_artifact"].read_bytes(),
+                expected_projection.executable_artifact_bytes,
+            )
             replay = json.loads(paths["replay"].read_text(encoding="utf-8"))
             self.assertEqual(
                 replay["production_native_bytes_sha256"],
@@ -252,6 +270,163 @@ class BoundedBaselineContractTests(unittest.TestCase):
                 paths["campaign_receipt"].read_bytes(),
                 campaign108._json_bytes(receipt),
             )
+
+    def test_candidate_context_lifetimes_release_before_adapter_and_screen(self):
+        real_neutral_view = campaign108._neutral_view
+        real_compact = campaign108._compact_neutral_baseline_view
+
+        for candidate_id in campaign108.FROZEN_CANDIDATE_IDS:
+            with self.subTest(candidate_id=candidate_id), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                original = campaign108._candidate(candidate_id)
+                bundle_refs = []
+                neutral_refs = []
+                baseline_refs = []
+                simulation_refs = []
+                context_refs = []
+
+                def build_transient(unused_dataset):
+                    del unused_dataset
+                    bundle, full, output, frozen = _fixture()
+                    del full, output, frozen
+                    bundle_refs.append(weakref.ref(bundle))
+                    return bundle
+
+                def verify_transient(bundle, unused_dataset):
+                    del unused_dataset
+                    return bundle.provenance_seal["aggregate_sha256"]
+
+                def neutral_view(bundle):
+                    neutral = real_neutral_view(bundle)
+                    neutral_refs.append(weakref.ref(neutral))
+                    return neutral
+
+                def compact(neutral):
+                    baseline = real_compact(neutral)
+                    baseline_refs.append(weakref.ref(baseline))
+                    simulation_refs.append(weakref.ref(
+                        baseline.windows[0].simulation
+                    ))
+                    return baseline
+
+                def adapter(neutral, context):
+                    gc.collect()
+                    if original.rich_baseline_required:
+                        self.assertIs(baseline_refs[-1](), context)
+                        self.assertIs(
+                            type(context), campaign108.NeutralBaselineView
+                        )
+                    else:
+                        self.assertIsNone(baseline_refs[-1]())
+                        self.assertIsNone(simulation_refs[-1]())
+                        self.assertIs(
+                            type(context), campaign108.NeutralExecutionContext
+                        )
+                    context_refs.append(weakref.ref(context))
+                    return original.adapter(neutral, context)
+
+                spec = campaign108.FrozenCandidate(
+                    original.authority_name,
+                    original.artifact_stem,
+                    original.candidate_id,
+                    original.native_schema,
+                    adapter,
+                    original.rich_baseline_required,
+                    original.config_bytes,
+                    original.executable_sha256,
+                )
+                fixture_screen = _fixture_screen(candidate_id)
+
+                def screen(*args):
+                    gc.collect()
+                    parent_locals = inspect.currentframe().f_back.f_locals
+                    for name in (
+                        "attempt_bytes", "authority_bytes", "native_bytes",
+                        "replay_bytes", "replay_bytes_artifact",
+                        "projection_bytes", "screen_output_bytes",
+                        "evidence_bytes",
+                    ):
+                        self.assertNotIn(name, parent_locals)
+                    self.assertIsNone(bundle_refs[-1]())
+                    self.assertTrue(all(ref() is None for ref in neutral_refs))
+                    self.assertIsNone(baseline_refs[-1]())
+                    self.assertIsNone(simulation_refs[-1]())
+                    self.assertTrue(all(ref() is None for ref in context_refs))
+                    return fixture_screen(*args)
+
+                config = root / "config.json"
+                cncp = root / "cncp.json"
+                config.write_bytes(
+                    campaign108.frozen_candidate_config_bytes(candidate_id)
+                )
+                cncp.write_bytes(_json_bytes(_cncp()))
+                with mock.patch.object(
+                    campaign108, "_CANDIDATES", {candidate_id: spec}
+                ), mock.patch.object(
+                    campaign108, "_campaign_authority",
+                    new=lambda unused_spec: _campaign_authority(unused_spec),
+                ), mock.patch.object(
+                    campaign108, "_check_authority_unchanged",
+                    new=lambda *unused: None,
+                ), mock.patch.object(
+                    campaign108, "build_locked_stage3_new108_adapter",
+                    new=build_transient,
+                ), mock.patch.object(
+                    campaign108, "verify_stage3_new108_adapter",
+                    new=verify_transient,
+                ), mock.patch.object(
+                    campaign108, "_neutral_view", new=neutral_view,
+                ), mock.patch.object(
+                    campaign108, "_compact_neutral_baseline_view", new=compact,
+                ), mock.patch.object(
+                    campaign108, "_project_native_output", new=_fake_projection,
+                ), mock.patch.object(
+                    screen108, "run_locked_screen108", new=screen,
+                ), mock.patch.object(
+                    screen108, "verify_screen108_result_envelope",
+                    new=lambda value: value["result_sha256"],
+                ):
+                    campaign108.run_campaign108(
+                        candidate_id,
+                        root / "dataset",
+                        config,
+                        cncp,
+                        root / "campaign",
+                    )
+
+                self.assertEqual(len(context_refs), 2)
+
+    def test_digest_only_context_mutation_and_pll_hold_contract(self):
+        bundle, full, unused_output, unused_frozen = _fixture()
+        del unused_output, unused_frozen
+        neutral = campaign108._neutral_view(bundle)
+        baseline = campaign108._neutral_baseline_view(full, neutral)
+        context = campaign108.NeutralExecutionContext(
+            baseline.neutral_input_sha256
+        )
+
+        for candidate_id in (campaign108.RG3_ID, campaign108.DSPB_ID):
+            with self.subTest(candidate_id=candidate_id):
+                spec = campaign108._candidate(candidate_id)
+                output = spec.adapter(neutral, context)
+                mutated = campaign108.NeutralExecutionContext("f" * 64)
+                with self.assertRaisesRegex(
+                    campaign108.Campaign108Error, "frozen binding"
+                ):
+                    campaign108._validate_native_output(
+                        output, spec, neutral, mutated
+                    )
+                with self.assertRaisesRegex(
+                    campaign108.Campaign108Error, "execution context"
+                ):
+                    spec.adapter(neutral, baseline)
+
+        pll = campaign108._candidate(campaign108.SO3_PLL_ID)
+        self.assertTrue(pll.rich_baseline_required)
+
+    def test_campaign_source_parses_with_python38_grammar(self):
+        source = Path(campaign108.__file__).read_text(encoding="utf-8")
+        ast.parse(source, filename=str(campaign108.__file__), feature_version=8)
 
     def test_screen_path_uses_shared_singleton_builder_and_verifier_exactly(self):
         bundle, full, output, frozen = _fixture()
