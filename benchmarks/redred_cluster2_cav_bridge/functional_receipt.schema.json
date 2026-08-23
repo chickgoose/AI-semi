@@ -1,0 +1,435 @@
+{
+  "$id": "https://redred.invalid/schemas/cluster2_cav_functional_assay_receipt_v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "redred.cluster2_cav_bridge.functional_assay_receipt/v1"},
+    "status": {"enum": ["COMPLETE", "HOLD"]},
+    "input_authority": {"$ref": "#/$defs/inputAuthority"},
+    "common_population": {"$ref": "#/$defs/commonPopulation"},
+    "path_order": {"const": ["RAW-CAV", "AER_OCC-CAV", "AER_RET-CAV"]},
+    "paths": {
+      "additionalProperties": false,
+      "properties": {
+        "RAW-CAV": {
+          "allOf": [
+            {"$ref": "#/$defs/pathResult"},
+            {"properties": {"bridge_view": {"const": "RAW4X4_MATCHED"}}}
+          ]
+        },
+        "AER_OCC-CAV": {
+          "allOf": [
+            {"$ref": "#/$defs/pathResult"},
+            {"properties": {"bridge_view": {"const": "AER_OCC"}}}
+          ]
+        },
+        "AER_RET-CAV": {
+          "allOf": [
+            {"$ref": "#/$defs/pathResult"},
+            {"properties": {"bridge_view": {"const": "AER_RET"}}}
+          ]
+        }
+      },
+      "required": ["RAW-CAV", "AER_OCC-CAV", "AER_RET-CAV"],
+      "type": "object"
+    },
+    "cross_path_invariants": {
+      "additionalProperties": false,
+      "properties": {
+        "population_count_equal": {"const": true},
+        "ordered_event_ids_equal": {"const": true},
+        "projected_neutral_population_digest_equal": {"const": true},
+        "matched_population_equal": {"const": true},
+        "cav_ray_digest_equal": {"const": true},
+        "cav_mode_counts_equal": {"const": true},
+        "coordinate_frame_counts_equal": {"const": true},
+        "functional_projection_digest_equal": {"const": true},
+        "functional_metrics_digest_equal": {"const": true},
+        "axis_groups_digest_equal": {"const": true},
+        "world_grid_digest_equal": {"const": true},
+        "retirement_latency_enters_cav_geometry": {"const": false}
+      },
+      "required": [
+        "population_count_equal",
+        "ordered_event_ids_equal",
+        "projected_neutral_population_digest_equal",
+        "matched_population_equal",
+        "cav_ray_digest_equal",
+        "cav_mode_counts_equal",
+        "coordinate_frame_counts_equal",
+        "functional_projection_digest_equal",
+        "functional_metrics_digest_equal",
+        "axis_groups_digest_equal",
+        "world_grid_digest_equal",
+        "retirement_latency_enters_cav_geometry"
+      ],
+      "type": "object"
+    },
+    "native_latency_sidecar": {"$ref": "#/$defs/nativeLatencySidecar"},
+    "claim_scope": {"$ref": "#/$defs/claimScope"},
+    "result_seal": {
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {"const": "SHA256_CANONICAL_JSON_EXCLUDING_RESULT_SEAL"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      },
+      "required": ["algorithm", "sha256"],
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "status",
+    "input_authority",
+    "common_population",
+    "path_order",
+    "paths",
+    "cross_path_invariants",
+    "native_latency_sidecar",
+    "claim_scope",
+    "result_seal"
+  ],
+  "type": "object",
+  "allOf": [
+    {
+      "if": {"properties": {"status": {"const": "COMPLETE"}}},
+      "then": {
+        "properties": {
+          "claim_scope": {
+            "properties": {
+              "software_cav_functional": {"const": "PASS_BOUND_SOFTWARE_ASSAY"}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"status": {"const": "HOLD"}}},
+      "then": {
+        "properties": {
+          "claim_scope": {
+            "properties": {
+              "software_cav_functional": {"const": "HOLD_NOT_EXECUTED"}
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {"pattern": "^[0-9a-f]{64}$", "type": "string"},
+    "relativePath": {
+      "allOf": [
+        {"not": {"pattern": "(^|/)\\.\\.?(/|$)"}},
+        {"not": {"pattern": "^/|\\\\"}}
+      ],
+      "minLength": 1,
+      "type": "string"
+    },
+    "artifact": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {"$ref": "#/$defs/relativePath"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      },
+      "required": ["path", "sha256"],
+      "type": "object"
+    },
+    "officialSourceFile": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {"$ref": "#/$defs/relativePath"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "size_bytes": {"minimum": 0, "type": "integer"}
+      },
+      "required": ["path", "sha256", "size_bytes"],
+      "type": "object"
+    },
+    "inputAuthority": {
+      "additionalProperties": false,
+      "properties": {
+        "official_uzh": {
+          "additionalProperties": false,
+          "properties": {
+            "events": {
+              "allOf": [
+                {"$ref": "#/$defs/officialSourceFile"},
+                {"properties": {
+                  "path": {"const": "events.txt"},
+                  "sha256": {"const": "d0b66503613354d1d274c56c979dfd89ba80b256c31eaba459a52adb7d03ffda"},
+                  "size_bytes": {"const": 509907771}
+                }}
+              ]
+            },
+            "groundtruth": {
+              "allOf": [
+                {"$ref": "#/$defs/officialSourceFile"},
+                {"properties": {
+                  "path": {"const": "groundtruth.txt"},
+                  "sha256": {"const": "bb62c320a51c1be412e17065eb86cfffa9041841290d439c23e447f1991aabdb"},
+                  "size_bytes": {"const": 1379205}
+                }}
+              ]
+            },
+            "calibration": {
+              "allOf": [
+                {"$ref": "#/$defs/officialSourceFile"},
+                {"properties": {
+                  "path": {"const": "calib.txt"},
+                  "sha256": {"const": "ab797c55a990c03656fbddac2473d3eace2a22f87fea4ca3b0497862b50545cd"},
+                  "size_bytes": {"const": 128}
+                }}
+              ]
+            }
+          },
+          "required": ["events", "groundtruth", "calibration"],
+          "type": "object"
+        },
+        "cyclemask": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {"const": "common_traces_uzh/uzh_shapes_rotation_patch.cyclemask.txt"},
+            "raw_sha256": {"enum": [
+              "850049ea794fa80295ca9c0023d5549f2b7a8557776f37355b277aaccfde25ea",
+              "a50866f95430e3fe8d8af775c2e9692353e1e6bc9a1ecfedfed620143be48313"
+            ]},
+            "canonical_semantic_lf_sha256": {"const": "850049ea794fa80295ca9c0023d5549f2b7a8557776f37355b277aaccfde25ea"},
+            "line_endings": {"enum": ["LF", "CRLF"]}
+          },
+          "required": ["path", "raw_sha256", "canonical_semantic_lf_sha256", "line_endings"],
+          "type": "object"
+        },
+        "artifacts": {
+          "additionalProperties": false,
+          "properties": {
+            "bridge_manifest": {"$ref": "#/$defs/artifact"},
+            "source_events": {"$ref": "#/$defs/artifact"},
+            "transport_outcomes": {"$ref": "#/$defs/artifact"},
+            "source_registry": {"$ref": "#/$defs/artifact"},
+            "pose_stream": {"$ref": "#/$defs/artifact"},
+            "source_crosswalk": {"$ref": "#/$defs/artifact"},
+            "native_observation_receipt": {
+              "allOf": [
+                {"$ref": "#/$defs/artifact"},
+                {"properties": {
+                  "path": {"const": "benchmarks/redred_cluster2_cav_bridge/server_native_observation_receipt.json"},
+                  "sha256": {"const": "b619b50713a56f68043ad661e4a97a00d5f380b4aca40c37cb530216e3b36776"}
+                }}
+              ]
+            },
+            "ganghee_native_authority": {"$ref": "#/$defs/artifact"},
+            "cav_adapter": {"$ref": "#/$defs/artifact"},
+            "transport_time": {"$ref": "#/$defs/artifact"},
+            "world_grid": {"$ref": "#/$defs/artifact"},
+            "functional_evaluator": {"$ref": "#/$defs/artifact"},
+            "axis_audit": {"$ref": "#/$defs/artifact"},
+            "functional_receipt": {"$ref": "#/$defs/artifact"},
+            "functional_receipt_schema": {"$ref": "#/$defs/artifact"}
+          },
+          "required": [
+            "bridge_manifest",
+            "source_events",
+            "transport_outcomes",
+            "source_registry",
+            "pose_stream",
+            "source_crosswalk",
+            "native_observation_receipt",
+            "ganghee_native_authority",
+            "cav_adapter",
+            "transport_time",
+            "world_grid",
+            "functional_evaluator",
+            "axis_audit",
+            "functional_receipt",
+            "functional_receipt_schema"
+          ],
+          "type": "object"
+        },
+        "bridge_commit": {"pattern": "^[0-9a-f]{40}$", "type": "string"},
+        "runtime": {
+          "additionalProperties": false,
+          "properties": {
+            "python_implementation": {"const": "CPython"},
+            "python_version": {"pattern": "^3\\.(8|9|1[0-9])\\.[0-9]+$", "type": "string"},
+            "executable_sha256": {"$ref": "#/$defs/sha256"}
+          },
+          "required": ["python_implementation", "python_version", "executable_sha256"],
+          "type": "object"
+        }
+      },
+      "required": ["official_uzh", "cyclemask", "artifacts", "bridge_commit", "runtime"],
+      "type": "object"
+    },
+    "commonPopulation": {
+      "additionalProperties": false,
+      "properties": {
+        "source_events": {"const": 8503},
+        "delivered_events": {"const": 8503},
+        "overrun_events": {"const": 0},
+        "canonical_order": {"const": "source_ordinal"},
+        "ordered_event_ids_sha256": {"$ref": "#/$defs/sha256"},
+        "sorted_event_ids_sha256": {"$ref": "#/$defs/sha256"},
+        "projected_neutral_population_sha256": {"$ref": "#/$defs/sha256"},
+        "exact_once": {"const": true}
+      },
+      "required": [
+        "source_events", "delivered_events", "overrun_events", "canonical_order",
+        "ordered_event_ids_sha256", "sorted_event_ids_sha256",
+        "projected_neutral_population_sha256", "exact_once"
+      ],
+      "type": "object"
+    },
+    "modeCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "causal_cav": {"minimum": 0, "type": "integer"},
+        "zoh_fallback": {"minimum": 0, "type": "integer"},
+        "sensor_fixed_bypass": {"minimum": 0, "type": "integer"}
+      },
+      "required": ["causal_cav", "zoh_fallback", "sensor_fixed_bypass"],
+      "type": "object"
+    },
+    "coordinateFrameCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "WORLD": {"minimum": 0, "type": "integer"},
+        "SENSOR_FIXED": {"minimum": 0, "type": "integer"}
+      },
+      "required": ["WORLD", "SENSOR_FIXED"],
+      "type": "object"
+    },
+    "coordinateRange": {
+      "items": {"minimum": 0, "type": "integer"},
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+    },
+    "worldGrid": {
+      "additionalProperties": false,
+      "properties": {
+        "width": {"const": 512},
+        "height": {"const": 256},
+        "cell_count": {"const": 131072},
+        "coordinate_convention": {"const": "WORLD_XYZ_ACTIVE_RAY;azimuth=atan2(+Y,+X)_range[-pi,pi);elevation=atan2(+Z,hypot(X,Y))_range[-pi/2,pi/2];x=azimuth_bins_from_-pi_seam_increasing;y=elevation_bins_north_to_south;exact_poles_x=0;index=row_major_y_times_width_plus_x"},
+        "row_order": {"const": "source_ordinal"},
+        "row_count": {"const": 8503},
+        "coordinate_rows_sha256": {"$ref": "#/$defs/sha256"},
+        "unique_cell_count": {"maximum": 8503, "minimum": 1, "type": "integer"},
+        "collision_excess_events": {"maximum": 8502, "minimum": 0, "type": "integer"},
+        "x_range_inclusive": {"$ref": "#/$defs/coordinateRange"},
+        "y_range_inclusive": {"$ref": "#/$defs/coordinateRange"},
+        "index_range_inclusive": {"$ref": "#/$defs/coordinateRange"}
+      },
+      "required": [
+        "width", "height", "cell_count", "coordinate_convention", "row_order",
+        "row_count", "coordinate_rows_sha256", "unique_cell_count",
+        "collision_excess_events", "x_range_inclusive", "y_range_inclusive",
+        "index_range_inclusive"
+      ],
+      "type": "object"
+    },
+    "matchedEvaluation": {
+      "additionalProperties": false,
+      "properties": {
+        "matched_event_count": {"maximum": 8503, "minimum": 1, "type": "integer"},
+        "ordered_matched_event_ids_sha256": {"$ref": "#/$defs/sha256"},
+        "functional_projection_sha256": {"$ref": "#/$defs/sha256"},
+        "metrics_sha256": {"$ref": "#/$defs/sha256"},
+        "axis_groups_sha256": {"$ref": "#/$defs/sha256"},
+        "result_artifact": {"$ref": "#/$defs/artifact"}
+      },
+      "required": [
+        "matched_event_count", "ordered_matched_event_ids_sha256",
+        "functional_projection_sha256", "metrics_sha256", "axis_groups_sha256",
+        "result_artifact"
+      ],
+      "type": "object"
+    },
+    "cavResult": {
+      "additionalProperties": false,
+      "properties": {
+        "ray_rows_sha256": {"$ref": "#/$defs/sha256"},
+        "decision_rows_sha256": {"$ref": "#/$defs/sha256"},
+        "mode_counts": {"$ref": "#/$defs/modeCounts"},
+        "coordinate_frame_counts": {"$ref": "#/$defs/coordinateFrameCounts"}
+      },
+      "required": ["ray_rows_sha256", "decision_rows_sha256", "mode_counts", "coordinate_frame_counts"],
+      "type": "object"
+    },
+    "pathResult": {
+      "additionalProperties": false,
+      "properties": {
+        "bridge_view": {"enum": ["RAW4X4_MATCHED", "AER_OCC", "AER_RET"]},
+        "population_count": {"const": 8503},
+        "ordered_event_ids_sha256": {"$ref": "#/$defs/sha256"},
+        "projected_neutral_population_sha256": {"$ref": "#/$defs/sha256"},
+        "matched_evaluation": {"$ref": "#/$defs/matchedEvaluation"},
+        "cav": {"$ref": "#/$defs/cavResult"},
+        "world_grid": {"$ref": "#/$defs/worldGrid"}
+      },
+      "required": [
+        "bridge_view", "population_count", "ordered_event_ids_sha256",
+        "projected_neutral_population_sha256", "matched_evaluation", "cav",
+        "world_grid"
+      ],
+      "type": "object"
+    },
+    "distribution": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {"const": 8503},
+        "mean": {"minimum": 0, "type": "number"},
+        "p50": {"minimum": 0, "type": "integer"},
+        "p95": {"minimum": 0, "type": "integer"},
+        "p99": {"minimum": 0, "type": "integer"},
+        "max": {"minimum": 0, "type": "integer"}
+      },
+      "required": ["count", "mean", "p50", "p95", "p99", "max"],
+      "type": "object"
+    },
+    "nativeLatencySidecar": {
+      "additionalProperties": false,
+      "properties": {
+        "schema": {"const": "redred.cluster2_cav_bridge.native_latency_sidecar/v1"},
+        "artifact": {"$ref": "#/$defs/artifact"},
+        "format": {"const": "canonical-jsonl/v1"},
+        "row_count": {"const": 8503},
+        "rows_sha256": {"$ref": "#/$defs/sha256"},
+        "order": {"const": "retire_cycle,retire_native_lane,retire_col,event_id"},
+        "retire_order_event_ids_sha256": {"$ref": "#/$defs/sha256"},
+        "sorted_event_ids_sha256": {"$ref": "#/$defs/sha256"},
+        "clock_period_ps": {"const": 2000},
+        "semantics": {"const": "TRANSPORT_LATENCY_INJECTION_NOT_PHYSICAL_REPLAY"},
+        "latency_cycles": {"$ref": "#/$defs/distribution"},
+        "latency_ns": {"$ref": "#/$defs/distribution"}
+      },
+      "required": [
+        "schema", "artifact", "format", "row_count", "rows_sha256", "order",
+        "retire_order_event_ids_sha256", "sorted_event_ids_sha256",
+        "clock_period_ps", "semantics", "latency_cycles", "latency_ns"
+      ],
+      "type": "object"
+    },
+    "claimScope": {
+      "additionalProperties": false,
+      "properties": {
+        "actual_rtl_transport": {"const": "PASS_BOUND_NATIVE_OBSERVATION"},
+        "observational_latency_sidecar": {"const": "PASS_OBSERVATIONAL_ONLY"},
+        "software_cav_functional": {"enum": ["PASS_BOUND_SOFTWARE_ASSAY", "HOLD_NOT_EXECUTED"]},
+        "three_view_geometry": {"const": "IDENTICAL_OCCURRENCE_TIME_SOFTWARE_GEOMETRY"},
+        "latency_affected_cav_quality": {"const": "HOLD_NOT_EVALUATED"},
+        "rtl_cav_functional": {"const": "HOLD_NOT_EVALUATED"},
+        "rtl_ppa": {"const": "HOLD_NOT_EVALUATED"},
+        "wire_complete_aer_payload": {"const": "HOLD_NOT_EVALUATED"},
+        "world_grid": {"const": "VISUALIZATION_ONLY_NO_SCORE_EFFECT"}
+      },
+      "required": [
+        "actual_rtl_transport", "observational_latency_sidecar",
+        "software_cav_functional", "three_view_geometry",
+        "latency_affected_cav_quality", "rtl_cav_functional", "rtl_ppa",
+        "wire_complete_aer_payload", "world_grid"
+      ],
+      "type": "object"
+    }
+  }
+}
