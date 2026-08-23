@@ -255,6 +255,109 @@ def _reseal(value):
     return result
 
 
+def _legacy_rg3_failure_fixture(root):
+    """Build a synthetic v5/v6 predecessor with the frozen legacy shape."""
+
+    candidate_id = campaign108.RG3_ID
+    authority = candidate_authority.build_campaign_authority()
+    selected = next(
+        row for row in authority["candidates"] if row["candidate"] == "RG3"
+    )
+    context_body = {
+        "schema": campaign108.EXECUTION_CONTEXT_SCHEMA,
+        "adapter_aggregate_sha256": "1" * 64,
+        "neutral_input_sha256": "2" * 64,
+        "ordered_window_ids": ["legacy-window"],
+        "window_count": 1,
+    }
+    context = dict(
+        context_body, aggregate_sha256=canonical_sha256(context_body)
+    )
+    runtime = campaign108._phase_runtime_manifest()
+    phase_authority = campaign108._phase_authority(context, runtime)
+    config_bytes = bytes.fromhex(selected["config_bytes_hex"])
+    config_value = json.loads(config_bytes.decode("ascii"))
+    attempt_body = {
+        "schema": campaign108._LEGACY_RG3_ATTEMPT_SCHEMA,
+        "candidate_id": candidate_id,
+        "authority_name": "RG3",
+        "campaign_epoch": 1,
+        "attempt_index": 1,
+        "predecessor_failures": [],
+        "predecessor_failures_sha256": canonical_sha256([]),
+        "campaign_authority_sha256": authority["aggregate_sha256"],
+        "candidate_authority_sha256": selected["manifest_sha256"],
+        "authority_config_sha256": selected["config_sha256"],
+        "caller_config_sha256": selected["config_sha256"],
+        "caller_config_semantic_sha256": canonical_sha256(config_value),
+        "cncp_sha256": "3" * 64,
+        "cncp_semantic_sha256": "4" * 64,
+        "campaign_runner_sha256": "5" * 64,
+        "adapter_execution_count": 2,
+        "verification_replay_count": 1,
+        "verification_replay_is_tuning": False,
+        "retry_allowed": False,
+        "tuning_allowed": False,
+    }
+    attempt = dict(
+        attempt_body, attempt_sha256=canonical_sha256(attempt_body)
+    )
+    values = {
+        "attempt": attempt,
+        "campaign_authority": authority,
+        "phase_authority": phase_authority,
+    }
+    filenames = {
+        "attempt": "rg3.attempt.json",
+        "campaign_authority": "rg3.campaign-authority.json",
+        "phase_authority": "rg3.phase-authority.json",
+    }
+    artifacts = {}
+    paths = {}
+    for name, value in values.items():
+        path = root / filenames[name]
+        payload = campaign108._json_bytes(value)
+        path.write_bytes(payload)
+        paths[name] = path
+        artifacts[name] = {
+            "path": path.name,
+            "size_bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        }
+    message = ""
+    failure_body = {
+        "schema": campaign108._LEGACY_RG3_FAILURE_SCHEMA,
+        "status": "CAMPAIGN_SINGLE_ATTEMPT_FAILED",
+        "candidate_id": candidate_id,
+        "authority_name": "RG3",
+        "campaign_epoch": 1,
+        "attempt_index": 1,
+        "attempt_sha256": attempt["attempt_sha256"],
+        "predecessor_failures": [],
+        "predecessor_failures_sha256": canonical_sha256([]),
+        "failure_stage": "PRODUCTION_ADAPTER",
+        "exception_type": "builtins.MemoryError",
+        "exception_message": message,
+        "exception_message_sha256": hashlib.sha256(
+            message.encode("utf-8")
+        ).hexdigest(),
+        "native_output_sealed": False,
+        "screen_started": False,
+        "score_computed": False,
+        "labels_accessed": False,
+        "retry_allowed": False,
+        "tuning_allowed": False,
+        "artifacts": artifacts,
+    }
+    failure = dict(
+        failure_body,
+        failure_receipt_sha256=canonical_sha256(failure_body),
+    )
+    failure_path = root / "rg3.failure-receipt.json"
+    failure_path.write_bytes(campaign108._json_bytes(failure))
+    return failure_path, failure, paths
+
+
 class Campaign108Tests(unittest.TestCase):
     def _files(self, root, candidate_id):
         config = root / "config.json"
@@ -1357,6 +1460,123 @@ class Campaign108Tests(unittest.TestCase):
             self.assertEqual(attempt["campaign_epoch"], 2)
             self.assertEqual(attempt["attempt_index"], 1)
             self.assertFalse(attempt["retry_allowed"])
+
+    def test_exact_legacy_rg3_memory_failure_opens_only_epoch_two(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            failure_path, failure, unused_paths = _legacy_rg3_failure_fixture(
+                root
+            )
+            del unused_paths
+            prefix = failure["failure_receipt_sha256"][:8]
+            with mock.patch.object(
+                campaign108, "_LEGACY_RG3_FAILURE_SHA256_PREFIX", prefix
+            ):
+                bindings, digest = campaign108._predecessor_failure_bindings(
+                    campaign108.RG3_ID, 2, (failure_path,)
+                )
+            self.assertEqual(len(bindings), 1)
+            self.assertEqual(
+                bindings[0]["failure_receipt_sha256"],
+                failure["failure_receipt_sha256"],
+            )
+            self.assertEqual(digest, canonical_sha256(list(bindings)))
+            with mock.patch.object(
+                campaign108, "_LEGACY_RG3_FAILURE_SHA256_PREFIX", prefix
+            ), self.assertRaisesRegex(
+                Campaign108Error, "not an eligible pre-score"
+            ):
+                campaign108._predecessor_failure_bindings(
+                    campaign108.RG3_ID, 3, (failure_path,)
+                )
+
+    def test_legacy_rg3_failure_hostile_mutations_fail_closed(self):
+        receipt_mutations = (
+            ("schema", lambda value: value.__setitem__("schema", "legacy/v4")),
+            (
+                "stage",
+                lambda value: value.__setitem__("failure_stage", "INPUT_BUILD"),
+            ),
+            (
+                "exception",
+                lambda value: value.__setitem__(
+                    "exception_type", "builtins.ValueError"
+                ),
+            ),
+            *tuple(
+                (
+                    "flag-" + field,
+                    lambda value, field=field: value.__setitem__(field, True),
+                )
+                for field in (
+                    "native_output_sealed", "screen_started",
+                    "score_computed", "labels_accessed", "retry_allowed",
+                    "tuning_allowed",
+                )
+            ),
+            (
+                "artifacts",
+                lambda value: value["artifacts"].pop("phase_authority"),
+            ),
+            (
+                "candidate",
+                lambda value: value.__setitem__(
+                    "candidate_id", campaign108.DSPB_ID
+                ),
+            ),
+            ("epoch", lambda value: value.__setitem__("campaign_epoch", 2)),
+        )
+        for name, mutate in receipt_mutations:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                failure_path, failure, unused_paths = (
+                    _legacy_rg3_failure_fixture(root)
+                )
+                del unused_paths
+                mutate(failure)
+                unsigned = dict(failure)
+                unsigned.pop("failure_receipt_sha256")
+                failure["failure_receipt_sha256"] = canonical_sha256(unsigned)
+                failure_path.write_bytes(campaign108._json_bytes(failure))
+                with mock.patch.object(
+                    campaign108, "_LEGACY_RG3_FAILURE_SHA256_PREFIX",
+                    failure["failure_receipt_sha256"][:8],
+                ), self.assertRaises(Campaign108Error):
+                    campaign108._predecessor_failure_bindings(
+                        campaign108.RG3_ID, 2, (failure_path,)
+                    )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            failure_path, failure, unused_paths = _legacy_rg3_failure_fixture(root)
+            del unused_paths
+            failure["failure_receipt_sha256"] = "0" * 64
+            failure_path.write_bytes(campaign108._json_bytes(failure))
+            with mock.patch.object(
+                campaign108, "_LEGACY_RG3_FAILURE_SHA256_PREFIX", "00000000"
+            ), self.assertRaises(Campaign108Error):
+                campaign108._predecessor_failure_bindings(
+                    campaign108.RG3_ID, 2, (failure_path,)
+                )
+
+        for artifact_name in ("attempt", "campaign_authority"):
+            with self.subTest(
+                artifact=artifact_name
+            ), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                failure_path, failure, paths = _legacy_rg3_failure_fixture(root)
+                paths[artifact_name].write_bytes(
+                    paths[artifact_name].read_bytes() + b"mutation"
+                )
+                with mock.patch.object(
+                    campaign108, "_LEGACY_RG3_FAILURE_SHA256_PREFIX",
+                    failure["failure_receipt_sha256"][:8],
+                ), self.assertRaisesRegex(
+                    Campaign108Error, "artifact bytes"
+                ):
+                    campaign108._predecessor_failure_bindings(
+                        campaign108.RG3_ID, 2, (failure_path,)
+                    )
 
     def test_post_native_or_label_access_failure_cannot_open_new_epoch(self):
         candidate_id = campaign108.RG3_ID

@@ -46,6 +46,9 @@ FIXTURE_HARNESS = Path(__file__).with_name("phase_child_fixture_harness.py")
 POSTPROCESS_FIXTURE_HARNESS = Path(__file__).with_name(
     "postprocess_child_fixture_harness.py"
 )
+POSTPROCESS_RLIMIT_HARNESS = Path(__file__).with_name(
+    "postprocess_child_rlimit_harness.py"
+)
 FIXTURE_EPOCH = 1
 FIXTURE_ATTEMPT_SHA256 = "8" * 64
 
@@ -138,7 +141,8 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
     def test_sources_parse_as_python38(self):
         for path in (
             Path(campaign108.__file__), WORKER, POSTPROCESS_WORKER,
-            FIXTURE_HARNESS, POSTPROCESS_FIXTURE_HARNESS, Path(__file__)
+            FIXTURE_HARNESS, POSTPROCESS_FIXTURE_HARNESS,
+            POSTPROCESS_RLIMIT_HARNESS, Path(__file__)
         ):
             ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 8))
 
@@ -924,6 +928,16 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
         self.assertEqual(observed, canonical_sha256(value))
         self.assertLess(peak, payload_size // 2)
 
+    def test_generated_sequence_hash_is_exactly_canonical(self):
+        values = [
+            {"index": index, "text": "row-%d" % index}
+            for index in range(20)
+        ]
+        self.assertEqual(
+            campaign108._bounded_sequence_sha256(iter(values)),
+            canonical_sha256(values),
+        )
+
     def test_parent_streaming_identity_peak_is_independent_of_total_bytes(self):
         peaks = []
         with tempfile.TemporaryDirectory() as temporary:
@@ -1065,46 +1079,165 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
                 finally:
                     tracemalloc.stop()
                 peaks.append(peak)
-        self.assertLess(peaks[1], peaks[0] * 3)
-        self.assertLess(peaks[2], peaks[0] * 6)
-        self.assertLess(peaks[2], peaks[1] * 3)
+        self.assertLess(peaks[1], peaks[0] * 11 // 4)
+        self.assertLess(peaks[2], peaks[0] * 5)
+        self.assertLess(peaks[2], peaks[1] * 5 // 2)
 
-    def test_streaming_verifier_survives_synthetic_aggregate_rlimit(self):
+    def test_verifier_child_releases_each_decoded_graph_before_next(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            paths = []
-            payload = b"z" * (24 * 1024 * 1024)
-            for index in range(4):
-                path = root / ("large-%d.bin" % index)
-                path.write_bytes(payload)
-                paths.append(path)
-            del payload
-            script = (
-                "import os,resource,sys;"
-                "sys.path.insert(0,sys.argv[1]);"
-                "from benchmarks.redred_mc_wtb_predictor_stage3 "
-                "import campaign108;"
+            (
+                candidate_id, config, cncp, paths, context,
+                native_identity, runtime,
+            ) = self._postprocess_fixture(root, 40)
+            projection_request = campaign108._postprocess_request(
+                "projection", candidate_id, root / "dataset", config, cncp,
+                paths, context, native_identity, runtime, FIXTURE_EPOCH,
+                FIXTURE_ATTEMPT_SHA256,
+            )
+            projection = campaign108._execute_projection_phase(
+                candidate_id, paths["native_output"],
+                paths["projection_receipt"], paths["screen_output"],
+                paths["executable_artifact"], config, context,
+                native_identity, runtime, FIXTURE_EPOCH,
+                FIXTURE_ATTEMPT_SHA256,
+                projection_request["request_sha256"],
+            )
+            verification_request = campaign108._postprocess_request(
+                "verification", candidate_id, root / "dataset", config,
+                cncp, paths, context, native_identity, runtime,
+                FIXTURE_EPOCH, FIXTURE_ATTEMPT_SHA256, projection,
+            )
+            real_read_json = campaign108._read_json_bytes
+            real_validate_native = campaign108._validate_native_output_context
+            references = []
+
+            def read_json(payload, where):
+                gc.collect()
+                self.assertTrue(all(reference() is None for reference in references))
+                value = RichOutput(real_read_json(payload, where))
+                references.append(weakref.ref(value))
+                return value
+
+            def validate_native(value, spec, execution_context):
+                return RichOutput(
+                    real_validate_native(value, spec, execution_context)
+                )
+
+            with mock.patch.object(
+                campaign108, "_read_json_bytes", new=read_json
+            ), mock.patch.object(
+                campaign108, "_validate_native_output_context",
+                new=validate_native,
+            ):
+                campaign108._execute_postprocess_verification_phase(
+                    candidate_id, paths["native_output"],
+                    paths["projection_receipt"], paths["screen_output"],
+                    paths["executable_artifact"], config, context,
+                    native_identity, projection, runtime, FIXTURE_EPOCH,
+                    FIXTURE_ATTEMPT_SHA256,
+                    verification_request["request_sha256"],
+                )
+            gc.collect()
+            self.assertEqual(len(references), 3)
+            self.assertTrue(all(reference() is None for reference in references))
+
+    def test_public_verifier_child_fits_when_old_aggregate_fails_rlimit(self):
+        helper = campaign_test_support.Campaign108Tests()
+        original = campaign108._candidate(campaign108.RG3_ID)
+        bundle, baseline = campaign_test_support._fixture()
+        real_postprocess = campaign108._invoke_postprocess_phase
+        real_projector = campaign108._project_native_output
+        repetitions = 5000
+
+        def adapter(neutral, compact):
+            output = dict(original.adapter(neutral, compact))
+            windows = [dict(window) for window in output["windows"]]
+            events = [
+                dict(event)
+                for unused in range(repetitions)
+                for event in windows[0]["events"]
+            ]
+            windows[0]["events"] = events
+            windows[0]["events_sha256"] = canonical_sha256(events)
+            output["windows"] = windows
+            unsigned = dict(output)
+            unsigned.pop("aggregate_sha256")
+            output["aggregate_sha256"] = canonical_sha256(unsigned)
+            return output
+
+        spec = replace(original, adapter=adapter)
+        with tempfile.TemporaryDirectory() as temporary, ExitStack() as stack:
+            root = Path(temporary)
+            config, cncp = helper._files(root, original.candidate_id)
+            campaign_dir = root / "campaign"
+            helper._run_patches(
+                stack, spec, bundle, baseline, real_projector,
+            )
+            receipt = campaign108.run_campaign108(
+                original.candidate_id, root / "dataset", config, cncp,
+                campaign_dir,
+            )
+            paths = campaign108._artifact_paths(
+                campaign_dir, original.candidate_id
+            )
+            rich_paths = (
+                paths["native_output"], paths["screen_output"],
+                paths["projection_receipt"],
+            )
+            slack = 40 * 1024 * 1024
+
+            decode_script = (
+                "import json,os,resource,sys;"
                 "page=os.sysconf('SC_PAGE_SIZE');"
-                "vms=int(open('/proc/self/statm').read().split()[0])*page;"
-                "limit=vms+64*1024*1024;"
-                "resource.setrlimit(resource.RLIMIT_AS,(limit,limit));"
-                "[campaign108._regular_file_identity("
-                "__import__('pathlib').Path(p),'rlimit artifact') "
-                "for p in sys.argv[2:]]"
+                "current=int(open('/proc/self/statm').read().split()[0])*page;"
+                "slack=int(sys.argv[1]);"
+                "resource.setrlimit(resource.RLIMIT_AS,"
+                "(current+slack,current+slack));"
+                "payloads=[open(path,'rb').read() for path in sys.argv[2:]];"
+                "graphs=[json.loads(payload) for payload in payloads];"
+                "assert len(graphs)==len(payloads)"
             )
-            command = (
+            decode_command = (
                 str(Path(sys.executable).resolve()), "-I", "-S", "-B", "-c",
-                script, str(ROOT), *(str(path) for path in paths),
+                decode_script, str(slack),
             )
-            completed = subprocess.run(
-                command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                timeout=30, check=False,
+            for path in rich_paths:
+                completed = subprocess.run(
+                    decode_command + (str(path),), stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE, timeout=60, check=False,
+                )
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+            aggregate = subprocess.run(
+                decode_command + tuple(str(path) for path in rich_paths),
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                timeout=60, check=False,
             )
-            self.assertEqual(completed.returncode, 0, completed.stderr)
-            self.assertGreater(sum(path.stat().st_size for path in paths),
-                               64 * 1024 * 1024)
-            self.assertLess(max(path.stat().st_size for path in paths),
-                            64 * 1024 * 1024)
+            self.assertNotEqual(aggregate.returncode, 0)
+            self.assertIn(b"MemoryError", aggregate.stderr)
+
+            real_run_capped = campaign108._run_capped_subprocess
+
+            def limited_run(command, request_bytes):
+                self.assertEqual(command[-1], "verification")
+                harness_command = (
+                    str(Path(sys.executable).resolve()), "-I", "-S", "-B",
+                    str(POSTPROCESS_RLIMIT_HARNESS), str(slack),
+                    "verification",
+                )
+                return real_run_capped(harness_command, request_bytes)
+
+            with mock.patch.object(
+                campaign108, "_invoke_postprocess_phase", new=real_postprocess
+            ), mock.patch.object(
+                campaign108, "_run_capped_subprocess", new=limited_run
+            ):
+                self.assertEqual(
+                    campaign108.verify_campaign108_receipt(
+                        receipt, campaign_dir
+                    ),
+                    receipt["receipt_sha256"],
+                )
 
     def test_actual_subprocess_stdout_and_stderr_caps_fail_closed(self):
         cases = (
