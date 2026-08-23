@@ -334,6 +334,7 @@ class Campaign108Tests(unittest.TestCase):
         def postprocess(
             mode, candidate_id, dataset, config_path, cncp_path, paths,
             context, native_identity, runtime,
+            campaign_epoch, attempt_sha256,
             expected_projection_response=None,
         ):
             if mode == "projection":
@@ -341,13 +342,32 @@ class Campaign108Tests(unittest.TestCase):
                     candidate_id, paths["native_output"],
                     paths["projection_receipt"], paths["screen_output"],
                     paths["executable_artifact"], config_path, context,
-                    native_identity, runtime,
+                    native_identity, runtime, campaign_epoch, attempt_sha256,
+                    campaign108._postprocess_request(
+                        mode, candidate_id, dataset, config_path, cncp_path,
+                        paths, context, native_identity, runtime,
+                        campaign_epoch, attempt_sha256,
+                    )["request_sha256"],
                 )
-            return campaign108._execute_screen_phase(
-                candidate_id, dataset, paths["screen_output"],
-                paths["executable_artifact"], config_path, cncp_path,
-                paths["screen_result"], context, native_identity,
-                expected_projection_response, runtime,
+            request_sha = campaign108._postprocess_request(
+                mode, candidate_id, dataset, config_path, cncp_path, paths,
+                context, native_identity, runtime, campaign_epoch,
+                attempt_sha256, expected_projection_response,
+            )["request_sha256"]
+            if mode == "screen":
+                return campaign108._execute_screen_phase(
+                    candidate_id, dataset, paths["screen_output"],
+                    paths["executable_artifact"], config_path, cncp_path,
+                    paths["screen_result"], context, native_identity,
+                    expected_projection_response, runtime, campaign_epoch,
+                    attempt_sha256, request_sha,
+                )
+            return campaign108._execute_postprocess_verification_phase(
+                candidate_id, paths["native_output"],
+                paths["projection_receipt"], paths["screen_output"],
+                paths["executable_artifact"], config_path, context,
+                native_identity, expected_projection_response, runtime,
+                campaign_epoch, attempt_sha256, request_sha,
             )
 
         stack.enter_context(mock.patch.object(
@@ -395,6 +415,23 @@ class Campaign108Tests(unittest.TestCase):
             "verify_screen108_result_envelope",
             side_effect=lambda value: value["result_sha256"],
         ))
+
+    def test_cli_runs_bounded_public_verifier_before_success(self):
+        receipt = {"receipt_sha256": "a" * 64}
+        argv = (
+            "--candidate-id", campaign108.RG3_ID,
+            "--dataset-dir", "dataset", "--config", "config.json",
+            "--cncp", "cncp.json", "--campaign-dir", "campaign",
+        )
+        with mock.patch.object(
+            campaign108, "run_campaign108", return_value=receipt
+        ) as run, mock.patch.object(
+            campaign108, "verify_campaign108_receipt", return_value="a" * 64
+        ) as verify, mock.patch("builtins.print") as output:
+            self.assertEqual(campaign108.main(argv), 0)
+        run.assert_called_once()
+        verify.assert_called_once_with(receipt, Path("campaign"), [])
+        output.assert_called_once_with("receipt_sha256=%s" % ("a" * 64))
 
     def test_current_authority_ids_and_source_closures_are_the_registry(self):
         authority = candidate_authority.build_campaign_authority()
@@ -510,6 +547,18 @@ class Campaign108Tests(unittest.TestCase):
             ):
                 verify_campaign108_receipt(tampered, campaign_dir)
 
+            tampered = deepcopy(receipt)
+            tampered["bindings"]["projection_phase_request_sha256"] = (
+                "0" * 64
+            )
+            unsigned = dict(tampered)
+            unsigned.pop("receipt_sha256")
+            tampered["receipt_sha256"] = canonical_sha256(unsigned)
+            with self.assertRaisesRegex(
+                Campaign108Error, "projection phase response binding"
+            ):
+                verify_campaign108_receipt(tampered, campaign_dir)
+
             paths = campaign108._artifact_paths(campaign_dir, candidate_id)
             phase_authority = json.loads(
                 paths["phase_authority"].read_text(encoding="utf-8")
@@ -553,6 +602,220 @@ class Campaign108Tests(unittest.TestCase):
                 run_campaign108(
                     candidate_id, root / "dataset", config, cncp, root / "campaign"
                 )
+
+    def test_public_verifier_rejects_coordinated_native_authority_reseal(self):
+        candidate_id = campaign108.RG3_ID
+        spec = campaign108._candidate(candidate_id)
+        bundle, baseline = _fixture()
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            real_postprocess_invoke = campaign108._invoke_postprocess_phase
+            root = Path(tmp)
+            config, cncp = self._files(root, candidate_id)
+            campaign_dir = root / "campaign"
+            self._run_patches(stack, spec, bundle, baseline, _fake_projection)
+            receipt = deepcopy(run_campaign108(
+                candidate_id, root / "dataset", config, cncp, campaign_dir
+            ))
+            paths = campaign108._artifact_paths(campaign_dir, candidate_id)
+
+            def rewrite(name, value, semantic):
+                payload = campaign108._json_bytes(value)
+                paths[name].write_bytes(payload)
+                receipt["artifacts"][name] = {
+                    "path": paths[name].name,
+                    "size_bytes": len(payload),
+                    "sha256": hashlib.sha256(payload).hexdigest(),
+                    "semantic_sha256": semantic,
+                }
+                return payload
+
+            native = json.loads(paths["native_output"].read_text(encoding="utf-8"))
+            native["candidate_executable_sha256"] = "a" * 64
+            native["candidate_config_sha256"] = "b" * 64
+            native_unsigned = dict(native)
+            native_unsigned.pop("aggregate_sha256")
+            native["aggregate_sha256"] = canonical_sha256(native_unsigned)
+            native_bytes = rewrite(
+                "native_output", native, native["aggregate_sha256"]
+            )
+            native_identity = {
+                "size_bytes": len(native_bytes),
+                "bytes_sha256": hashlib.sha256(native_bytes).hexdigest(),
+                "semantic_sha256": native["aggregate_sha256"],
+            }
+
+            phase_authority = json.loads(
+                paths["phase_authority"].read_text(encoding="utf-8")
+            )
+            context = phase_authority["execution_context"]
+            production = campaign108._phase_response(
+                "production", candidate_id, context, len(native_bytes),
+                native_identity["bytes_sha256"], native["aggregate_sha256"],
+                phase_authority["runtime_manifest"],
+            )
+            verification = campaign108._phase_response(
+                "verification", candidate_id, context, len(native_bytes),
+                native_identity["bytes_sha256"], native["aggregate_sha256"],
+                phase_authority["runtime_manifest"],
+            )
+
+            post_authority = json.loads(
+                paths["postprocess_authority"].read_text(encoding="utf-8")
+            )
+            post_authority["native_output_identity"] = native_identity
+            post_unsigned = dict(post_authority)
+            post_unsigned.pop("aggregate_sha256")
+            post_authority["aggregate_sha256"] = canonical_sha256(post_unsigned)
+            rewrite(
+                "postprocess_authority", post_authority,
+                post_authority["aggregate_sha256"],
+            )
+
+            projection_receipt = json.loads(
+                paths["projection_receipt"].read_text(encoding="utf-8")
+            )
+            projection_receipt["native_aggregate_sha256"] = native[
+                "aggregate_sha256"
+            ]
+            projection_unsigned = dict(projection_receipt)
+            projection_unsigned.pop("projection_receipt_sha256")
+            projection_receipt["projection_receipt_sha256"] = canonical_sha256(
+                projection_unsigned
+            )
+            projection_bytes = rewrite(
+                "projection_receipt", projection_receipt,
+                projection_receipt["projection_receipt_sha256"],
+            )
+            projection_identity = {
+                "size_bytes": len(projection_bytes),
+                "bytes_sha256": hashlib.sha256(projection_bytes).hexdigest(),
+                "semantic_sha256": projection_receipt[
+                    "projection_receipt_sha256"
+                ],
+            }
+            screen_identity = {
+                "size_bytes": receipt["artifacts"]["screen_output"]["size_bytes"],
+                "bytes_sha256": receipt["artifacts"]["screen_output"]["sha256"],
+                "semantic_sha256": receipt["artifacts"]["screen_output"][
+                    "semantic_sha256"
+                ],
+            }
+            executable_identity = {
+                "size_bytes": receipt["artifacts"]["executable_artifact"][
+                    "size_bytes"
+                ],
+                "bytes_sha256": receipt["artifacts"]["executable_artifact"][
+                    "sha256"
+                ],
+                "semantic_sha256": receipt["artifacts"]["executable_artifact"][
+                    "semantic_sha256"
+                ],
+            }
+            epoch = receipt["campaign_epoch"]
+            attempt_sha = receipt["attempt_sha256"]
+            runtime = post_authority["runtime_manifest"]
+            projection_request = campaign108._postprocess_request(
+                "projection", candidate_id, root / "dataset", config, cncp,
+                paths, context, native_identity, runtime, epoch, attempt_sha,
+            )
+            projection_response = campaign108._postprocess_response(
+                "projection", candidate_id, context, native_identity,
+                projection_identity, screen_identity, executable_identity,
+                receipt["bindings"]["candidate_config_sha256"], runtime,
+                epoch, attempt_sha, projection_request["request_sha256"],
+            )
+            screen_request = campaign108._postprocess_request(
+                "screen", candidate_id, root / "dataset", config, cncp,
+                paths, context, native_identity, runtime, epoch, attempt_sha,
+                projection_response,
+            )
+            result_identity = {
+                "size_bytes": receipt["artifacts"]["screen_result"]["size_bytes"],
+                "bytes_sha256": receipt["artifacts"]["screen_result"]["sha256"],
+                "semantic_sha256": receipt["artifacts"]["screen_result"][
+                    "semantic_sha256"
+                ],
+            }
+            screen_response = campaign108._postprocess_response(
+                "screen", candidate_id, context, native_identity,
+                projection_identity, screen_identity, executable_identity,
+                receipt["bindings"]["candidate_config_sha256"], runtime,
+                epoch, attempt_sha, screen_request["request_sha256"],
+                result_identity, projection_response["aggregate_sha256"],
+            )
+
+            replay = json.loads(paths["replay"].read_text(encoding="utf-8"))
+            replay["production_native_bytes_sha256"] = native_identity[
+                "bytes_sha256"
+            ]
+            replay["replay_native_bytes_sha256"] = native_identity["bytes_sha256"]
+            replay["production_phase_response_sha256"] = production[
+                "aggregate_sha256"
+            ]
+            replay["verification_phase_response_sha256"] = verification[
+                "aggregate_sha256"
+            ]
+            replay_unsigned = dict(replay)
+            replay_unsigned.pop("replay_sha256")
+            replay["replay_sha256"] = canonical_sha256(replay_unsigned)
+            rewrite("replay", replay, replay["replay_sha256"])
+
+            bindings = receipt["bindings"]
+            bindings.update({
+                "native_output_sha256": native["aggregate_sha256"],
+                "production_phase_response_sha256": production[
+                    "aggregate_sha256"
+                ],
+                "verification_phase_response_sha256": verification[
+                    "aggregate_sha256"
+                ],
+                "postprocess_authority_sha256": post_authority[
+                    "aggregate_sha256"
+                ],
+                "projection_receipt_sha256": projection_receipt[
+                    "projection_receipt_sha256"
+                ],
+                "projection_phase_request_sha256": projection_request[
+                    "request_sha256"
+                ],
+                "projection_phase_response_sha256": projection_response[
+                    "aggregate_sha256"
+                ],
+                "screen_phase_request_sha256": screen_request["request_sha256"],
+                "screen_phase_response_sha256": screen_response[
+                    "aggregate_sha256"
+                ],
+                "replay_sha256": replay["replay_sha256"],
+            })
+            evidence = json.loads(
+                paths["generator_evidence"].read_text(encoding="utf-8")
+            )
+            for field in (
+                "native_output_sha256", "production_phase_response_sha256",
+                "verification_phase_response_sha256",
+                "postprocess_authority_sha256",
+                "projection_receipt_sha256",
+                "projection_phase_request_sha256",
+                "projection_phase_response_sha256",
+                "screen_phase_request_sha256", "screen_phase_response_sha256",
+            ):
+                evidence[field] = bindings[field]
+            evidence_unsigned = dict(evidence)
+            evidence_unsigned.pop("aggregate_sha256")
+            evidence["aggregate_sha256"] = canonical_sha256(evidence_unsigned)
+            rewrite("generator_evidence", evidence, evidence["aggregate_sha256"])
+            bindings["generator_evidence_sha256"] = evidence["aggregate_sha256"]
+
+            receipt_unsigned = dict(receipt)
+            receipt_unsigned.pop("receipt_sha256")
+            receipt["receipt_sha256"] = canonical_sha256(receipt_unsigned)
+            with mock.patch.object(
+                campaign108, "_invoke_postprocess_phase",
+                new=real_postprocess_invoke,
+            ), self.assertRaisesRegex(
+                Campaign108Error, "postprocess phase returned nonzero"
+            ):
+                verify_campaign108_receipt(receipt, campaign_dir)
 
     def test_expected_screen_event_normalizes_detailed_current_cav_failures(self):
         base = {

@@ -24,9 +24,10 @@ from benchmarks.redred_mc_wtb_stage4_contract import (  # noqa: E402
 )
 
 
-POSTPROCESS_MODES = ("projection", "screen")
+POSTPROCESS_MODES = ("projection", "screen", "verification")
 _REQUEST_FIELDS = frozenset((
-    "schema", "mode", "candidate_id", "dataset_directory", "config_path",
+    "schema", "mode", "candidate_id", "campaign_epoch", "attempt_sha256",
+    "dataset_directory", "config_path",
     "cncp_path", "native_output_path", "projection_receipt_path",
     "screen_output_path", "executable_artifact_path", "screen_result_path",
     "expected_execution_context", "expected_execution_context_sha256",
@@ -102,6 +103,8 @@ def _parse_request(raw: bytes, argv_mode: str) -> Mapping[str, object]:
         "native_output_bytes_sha256": native.get("bytes_sha256"),
         "native_output_semantic_sha256": native.get("semantic_sha256"),
     })
+    campaign108._campaign_epoch(value["campaign_epoch"])
+    campaign108._sha256(value["attempt_sha256"], "postprocess attempt")
     if argv_mode == "projection":
         if value["expected_projection_response"] is not None:
             raise CampaignPostprocessChildError(
@@ -151,6 +154,8 @@ def run_request(raw: bytes, argv_mode: str) -> bytes:
             paths["executable_artifact"], Path(str(request["config_path"])),
             request["expected_execution_context"],
             request["expected_native_output"], runtime,
+            int(request["campaign_epoch"]), str(request["attempt_sha256"]),
+            str(request["request_sha256"]),
         )
     else:
         projection = campaign108._verify_postprocess_response(
@@ -158,15 +163,34 @@ def run_request(raw: bytes, argv_mode: str) -> bytes:
             str(request["candidate_id"]),
             request["expected_execution_context"], runtime,
             request["expected_native_output"],
+            int(request["campaign_epoch"]), str(request["attempt_sha256"]),
+            request["expected_projection_response"].get("request_sha256"),
         )
-        response = campaign108._execute_screen_phase(
-            str(request["candidate_id"]),
-            Path(str(request["dataset_directory"])), paths["screen_output"],
-            paths["executable_artifact"], Path(str(request["config_path"])),
-            Path(str(request["cncp_path"])), paths["screen_result"],
-            request["expected_execution_context"],
-            request["expected_native_output"], projection, runtime,
-        )
+        if argv_mode == "screen":
+            response = campaign108._execute_screen_phase(
+                str(request["candidate_id"]),
+                Path(str(request["dataset_directory"])),
+                paths["screen_output"], paths["executable_artifact"],
+                Path(str(request["config_path"])),
+                Path(str(request["cncp_path"])), paths["screen_result"],
+                request["expected_execution_context"],
+                request["expected_native_output"], projection, runtime,
+                int(request["campaign_epoch"]),
+                str(request["attempt_sha256"]),
+                str(request["request_sha256"]),
+            )
+        else:
+            response = campaign108._execute_postprocess_verification_phase(
+                str(request["candidate_id"]), paths["native_output"],
+                paths["projection_receipt"], paths["screen_output"],
+                paths["executable_artifact"],
+                Path(str(request["config_path"])),
+                request["expected_execution_context"],
+                request["expected_native_output"], projection, runtime,
+                int(request["campaign_epoch"]),
+                str(request["attempt_sha256"]),
+                str(request["request_sha256"]),
+            )
     return canonical_json_bytes(response)
 
 

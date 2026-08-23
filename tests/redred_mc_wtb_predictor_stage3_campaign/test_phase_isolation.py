@@ -46,6 +46,8 @@ FIXTURE_HARNESS = Path(__file__).with_name("phase_child_fixture_harness.py")
 POSTPROCESS_FIXTURE_HARNESS = Path(__file__).with_name(
     "postprocess_child_fixture_harness.py"
 )
+FIXTURE_EPOCH = 1
+FIXTURE_ATTEMPT_SHA256 = "8" * 64
 
 
 def _response(request, runtime):
@@ -89,7 +91,7 @@ class RichOutput(dict):
 
 
 class CampaignPhaseIsolationTests(unittest.TestCase):
-    def _postprocess_fixture(self, root):
+    def _postprocess_fixture(self, root, event_repetitions=0):
         candidate_id = campaign108.RG3_ID
         bundle, baseline = campaign_test_support._fixture()
         neutral = campaign108._neutral_view(bundle)
@@ -102,6 +104,20 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
         campaign_dir.mkdir()
         paths = campaign108._artifact_paths(campaign_dir, candidate_id)
         output = campaign108._candidate(candidate_id).adapter(neutral, compact)
+        if event_repetitions:
+            output = dict(output)
+            windows = [dict(window) for window in output["windows"]]
+            events = [
+                dict(event)
+                for unused in range(event_repetitions)
+                for event in windows[0]["events"]
+            ]
+            windows[0]["events"] = events
+            windows[0]["events_sha256"] = canonical_sha256(events)
+            output["windows"] = windows
+            unsigned = dict(output)
+            unsigned.pop("aggregate_sha256")
+            output["aggregate_sha256"] = canonical_sha256(unsigned)
         output = campaign108._validate_native_output_context(
             output, campaign108._candidate(candidate_id), context
         )
@@ -190,7 +206,8 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
 
             projection_request = campaign108._postprocess_request(
                 "projection", candidate_id, root / "dataset", config, cncp,
-                paths, context, native_identity, runtime,
+                paths, context, native_identity, runtime, FIXTURE_EPOCH,
+                FIXTURE_ATTEMPT_SHA256,
             )
             projection_command = (
                 str(Path(sys.executable).resolve()), "-I", "-S", "-B",
@@ -215,6 +232,8 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
             projection = campaign108._verify_postprocess_response(
                 json.loads(projection_completed.stdout), "projection",
                 candidate_id, context, runtime, native_identity,
+                FIXTURE_EPOCH, FIXTURE_ATTEMPT_SHA256,
+                projection_request["request_sha256"],
             )
             self.assertFalse(projection["labels_accessed"])
             self.assertEqual(
@@ -227,7 +246,8 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
 
             screen_request = campaign108._postprocess_request(
                 "screen", candidate_id, root / "dataset", config, cncp,
-                paths, context, native_identity, runtime, projection,
+                paths, context, native_identity, runtime, FIXTURE_EPOCH,
+                FIXTURE_ATTEMPT_SHA256, projection,
             )
             screen_command = (
                 str(Path(sys.executable).resolve()), "-I", "-S", "-B",
@@ -243,7 +263,8 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
             self.assertEqual(screen_completed.stderr, b"")
             screen = campaign108._verify_postprocess_response(
                 json.loads(screen_completed.stdout), "screen", candidate_id,
-                context, runtime, native_identity,
+                context, runtime, native_identity, FIXTURE_EPOCH,
+                FIXTURE_ATTEMPT_SHA256, screen_request["request_sha256"],
             )
             self.assertTrue(screen["labels_accessed"])
             self.assertEqual(
@@ -253,10 +274,36 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
             result = json.loads(paths["screen_result"].read_text(encoding="utf-8"))
             self.assertTrue(result["labels_accessed"])
             self.assertNotEqual(result["screen_process_id"], os.getpid())
-            self.assertEqual(len(processes), 2)
-            self.assertNotEqual(processes[0].pid, processes[1].pid)
-            self.assertIsNotNone(processes[0].returncode)
-            self.assertIsNotNone(processes[1].returncode)
+            verification_request = campaign108._postprocess_request(
+                "verification", candidate_id, root / "dataset", config, cncp,
+                paths, context, native_identity, runtime, FIXTURE_EPOCH,
+                FIXTURE_ATTEMPT_SHA256, projection,
+            )
+            verification_command = projection_command[:-1] + ("verification",)
+            with mock.patch.object(
+                campaign108.subprocess, "Popen", side_effect=spawn
+            ):
+                verification_completed = campaign108._run_capped_subprocess(
+                    verification_command,
+                    canonical_json_bytes(verification_request),
+                )
+            self.assertEqual(verification_completed.returncode, 0)
+            verification = campaign108._verify_postprocess_response(
+                json.loads(verification_completed.stdout), "verification",
+                candidate_id, context, runtime, native_identity,
+                FIXTURE_EPOCH, FIXTURE_ATTEMPT_SHA256,
+                verification_request["request_sha256"],
+            )
+            self.assertFalse(verification["labels_accessed"])
+            self.assertEqual(
+                verification["projection_phase_response_sha256"],
+                projection["aggregate_sha256"],
+            )
+            self.assertEqual(len(processes), 3)
+            self.assertEqual(len({process.pid for process in processes}), 3)
+            self.assertTrue(all(
+                process.returncode is not None for process in processes
+            ))
 
     def test_screen_child_rejects_projection_artifact_mutation(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -265,18 +312,26 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
                 candidate_id, config, cncp, paths, context,
                 native_identity, runtime,
             ) = self._postprocess_fixture(root)
+            projection_request = campaign108._postprocess_request(
+                "projection", candidate_id, root / "dataset", config, cncp,
+                paths, context, native_identity, runtime, FIXTURE_EPOCH,
+                FIXTURE_ATTEMPT_SHA256,
+            )
             projection = campaign108._execute_projection_phase(
                 candidate_id, paths["native_output"],
                 paths["projection_receipt"], paths["screen_output"],
                 paths["executable_artifact"], config, context,
-                native_identity, runtime,
+                native_identity, runtime, FIXTURE_EPOCH,
+                FIXTURE_ATTEMPT_SHA256,
+                projection_request["request_sha256"],
             )
             paths["screen_output"].write_bytes(
                 paths["screen_output"].read_bytes() + b"mutation"
             )
             request = campaign108._postprocess_request(
                 "screen", candidate_id, root / "dataset", config, cncp,
-                paths, context, native_identity, runtime, projection,
+                paths, context, native_identity, runtime, FIXTURE_EPOCH,
+                FIXTURE_ATTEMPT_SHA256, projection,
             )
             command = (
                 str(Path(sys.executable).resolve()), "-I", "-S", "-B",
@@ -298,8 +353,17 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
             "semantic_sha256": "4" * 64,
         }
         runtime = campaign108._postprocess_runtime_manifest()
+        paths = {
+            name: Path("campaign") / (name + ".artifact")
+            for name in (
+                "native_output", "projection_receipt", "screen_output",
+                "executable_artifact", "screen_result",
+            )
+        }
         authority = dict(campaign108._postprocess_authority(
-            context, runtime, native
+            context, runtime, native, FIXTURE_EPOCH,
+            FIXTURE_ATTEMPT_SHA256, Path("dataset"), Path("config"),
+            Path("cncp"), paths,
         ))
         authority["worker_sha256"] = "0" * 64
         unsigned = dict(authority)
@@ -319,6 +383,7 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
         response = dict(campaign108._postprocess_response(
             "projection", campaign108.RG3_ID, context, native,
             artifact, artifact, executable, "7" * 64, runtime,
+            FIXTURE_EPOCH, FIXTURE_ATTEMPT_SHA256, "9" * 64,
         ))
         response["labels_accessed"] = True
         unsigned = dict(response)
@@ -329,7 +394,70 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
         ):
             campaign108._verify_postprocess_response(
                 response, "projection", campaign108.RG3_ID,
-                context, runtime, native,
+                context, runtime, native, FIXTURE_EPOCH,
+                FIXTURE_ATTEMPT_SHA256, "9" * 64,
+            )
+
+    def test_postprocess_stale_epoch_and_request_response_fail_closed(self):
+        context = _context()
+        native = {
+            "size_bytes": 10,
+            "bytes_sha256": "3" * 64,
+            "semantic_sha256": "4" * 64,
+        }
+        artifact = {
+            "size_bytes": 7,
+            "bytes_sha256": "5" * 64,
+            "semantic_sha256": "6" * 64,
+        }
+        executable = dict(artifact, semantic_sha256="5" * 64)
+        runtime = campaign108._postprocess_runtime_manifest()
+        paths = {
+            name: Path("campaign") / (name + ".artifact")
+            for name in (
+                "native_output", "projection_receipt", "screen_output",
+                "executable_artifact", "screen_result",
+            )
+        }
+        projection_request = campaign108._postprocess_request(
+            "projection", campaign108.RG3_ID, Path("dataset"),
+            Path("config"), Path("cncp"), paths, context, native, runtime,
+            FIXTURE_EPOCH, FIXTURE_ATTEMPT_SHA256,
+        )
+        projection = campaign108._postprocess_response(
+            "projection", campaign108.RG3_ID, context, native, artifact,
+            artifact, executable, "7" * 64, runtime, FIXTURE_EPOCH,
+            FIXTURE_ATTEMPT_SHA256, projection_request["request_sha256"],
+        )
+        with self.assertRaisesRegex(
+            campaign108.Campaign108Error, "response binding"
+        ):
+            campaign108._postprocess_request(
+                "screen", campaign108.RG3_ID, Path("dataset"),
+                Path("config"), Path("cncp"), paths, context, native,
+                runtime, 2, FIXTURE_ATTEMPT_SHA256, projection,
+            )
+        with self.assertRaisesRegex(
+            campaign108.Campaign108Error, "response binding"
+        ):
+            campaign108._postprocess_request(
+                "screen", campaign108.RG3_ID, Path("dataset"),
+                Path("config"), Path("cncp"), paths, context, native,
+                runtime, FIXTURE_EPOCH, "f" * 64, projection,
+            )
+
+        mutated = dict(projection)
+        mutated["request_sha256"] = "0" * 64
+        unsigned = dict(mutated)
+        unsigned.pop("aggregate_sha256")
+        mutated["aggregate_sha256"] = canonical_sha256(unsigned)
+        with self.assertRaisesRegex(
+            campaign108.Campaign108Error, "response binding"
+        ):
+            campaign108._verify_postprocess_response(
+                mutated, "projection", campaign108.RG3_ID, context, runtime,
+                native, FIXTURE_EPOCH, FIXTURE_ATTEMPT_SHA256,
+                projection_request["request_sha256"],
             )
 
     def test_postprocess_invocation_uses_shared_stdout_cap(self):
@@ -357,7 +485,8 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
             campaign108._invoke_postprocess_phase(
                 "projection", campaign108.RG3_ID, Path("dataset"),
                 Path("config"), Path("cncp"), paths, context, native,
-                campaign108._postprocess_runtime_manifest(),
+                campaign108._postprocess_runtime_manifest(), FIXTURE_EPOCH,
+                FIXTURE_ATTEMPT_SHA256,
             )
         command = capped.call_args.args[0]
         self.assertEqual(command[-2:], (str(POSTPROCESS_WORKER), "projection"))
@@ -638,6 +767,46 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
                 campaign108.verify_campaign108_receipt(receipt, campaign_dir),
                 receipt["receipt_sha256"],
             )
+            self.assertEqual(
+                campaign108._invoke_postprocess_phase.call_args_list[-1].args[0],
+                "verification",
+            )
+
+    def test_public_verifier_never_parses_rich_artifacts_in_parent(self):
+        source = ast.parse(Path(campaign108.__file__).read_text(encoding="utf-8"))
+        verifier = next(
+            node for node in source.body
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "verify_campaign108_receipt"
+        )
+        parent_json_artifacts = {
+            node.args[0].value
+            for node in ast.walk(verifier)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "json"
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+            and isinstance(node.args[0].value, str)
+        }
+        self.assertTrue({
+            "campaign_authority", "phase_authority",
+            "postprocess_authority", "replay", "generator_evidence",
+            "attempt", "screen_result",
+        }.issuperset(parent_json_artifacts))
+        self.assertTrue({
+            "native_output", "projection_receipt", "screen_output",
+        }.isdisjoint(parent_json_artifacts))
+        modes = [
+            node.args[0].value
+            for node in ast.walk(verifier)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "_invoke_postprocess_phase"
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+        ]
+        self.assertEqual(modes, ["verification"])
 
     def test_direct_worker_rejects_unknown_or_noncanonical_requests_silently(self):
         command = (
@@ -754,6 +923,188 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
             tracemalloc.stop()
         self.assertEqual(observed, canonical_sha256(value))
         self.assertLess(peak, payload_size // 2)
+
+    def test_parent_streaming_identity_peak_is_independent_of_total_bytes(self):
+        peaks = []
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            payload = b"x" * (2 * 1024 * 1024)
+            paths = []
+            for index in range(4):
+                path = root / ("artifact-%d.bin" % index)
+                path.write_bytes(payload)
+                paths.append(path)
+            del payload
+            for count in (1, 2, 4):
+                gc.collect()
+                tracemalloc.start()
+                try:
+                    for path in paths[:count]:
+                        campaign108._regular_file_identity(path, "scaled artifact")
+                    unused_current, peak = tracemalloc.get_traced_memory()
+                finally:
+                    tracemalloc.stop()
+                peaks.append(peak)
+        self.assertLess(peaks[2], peaks[0] * 3 // 2 + 256 * 1024)
+
+    def test_public_verifier_parent_peak_stays_flat_as_native_grows(self):
+        helper = campaign_test_support.Campaign108Tests()
+        original = campaign108._candidate(campaign108.RG3_ID)
+        bundle, baseline = campaign_test_support._fixture()
+        peaks = []
+
+        for repetitions in (250, 500, 1000):
+            def adapter(neutral, compact, count=repetitions):
+                output = dict(original.adapter(neutral, compact))
+                windows = [dict(window) for window in output["windows"]]
+                events = [
+                    dict(event)
+                    for unused in range(count)
+                    for event in windows[0]["events"]
+                ]
+                windows[0]["events"] = events
+                windows[0]["events_sha256"] = canonical_sha256(events)
+                output["windows"] = windows
+                unsigned = dict(output)
+                unsigned.pop("aggregate_sha256")
+                output["aggregate_sha256"] = canonical_sha256(unsigned)
+                return output
+
+            spec = replace(original, adapter=adapter)
+            with tempfile.TemporaryDirectory() as temporary, ExitStack() as stack:
+                root = Path(temporary)
+                config, cncp = helper._files(root, original.candidate_id)
+                campaign_dir = root / "campaign"
+                helper._run_patches(
+                    stack, spec, bundle, baseline,
+                    campaign_test_support._fake_projection,
+                )
+                receipt = campaign108.run_campaign108(
+                    original.candidate_id, root / "dataset", config, cncp,
+                    campaign_dir,
+                )
+
+                def compact_verification(
+                    mode, candidate_id, dataset, config_path, cncp_path,
+                    paths, context, native_identity, runtime, campaign_epoch,
+                    attempt_sha256, projection,
+                ):
+                    self.assertEqual(mode, "verification")
+                    request = campaign108._postprocess_request(
+                        mode, candidate_id, dataset, config_path, cncp_path,
+                        paths, context, native_identity, runtime,
+                        campaign_epoch, attempt_sha256, projection,
+                    )
+                    identities = campaign108._projection_identities(projection)
+                    return campaign108._postprocess_response(
+                        mode, candidate_id, context, native_identity,
+                        identities[0], identities[1], identities[2],
+                        projection["candidate_config_bytes_sha256"], runtime,
+                        campaign_epoch, attempt_sha256,
+                        request["request_sha256"], None,
+                        projection["aggregate_sha256"],
+                    )
+
+                gc.collect()
+                tracemalloc.start()
+                try:
+                    with mock.patch.object(
+                        campaign108, "_invoke_postprocess_phase",
+                        side_effect=compact_verification,
+                    ):
+                        campaign108.verify_campaign108_receipt(
+                            receipt, campaign_dir
+                        )
+                    unused_current, peak = tracemalloc.get_traced_memory()
+                finally:
+                    tracemalloc.stop()
+                peaks.append(peak)
+        self.assertLess(peaks[1], peaks[0] * 2)
+        self.assertLess(peaks[2], peaks[0] * 2)
+
+    def test_verifier_child_phase_peak_scales_roughly_linearly(self):
+        peaks = []
+        sizes = (100, 200, 400)
+        for event_repetitions in sizes:
+            with tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                (
+                    candidate_id, config, cncp, paths, context,
+                    native_identity, runtime,
+                ) = self._postprocess_fixture(root, event_repetitions)
+                projection_request = campaign108._postprocess_request(
+                    "projection", candidate_id, root / "dataset", config,
+                    cncp, paths, context, native_identity, runtime,
+                    FIXTURE_EPOCH, FIXTURE_ATTEMPT_SHA256,
+                )
+                projection = campaign108._execute_projection_phase(
+                    candidate_id, paths["native_output"],
+                    paths["projection_receipt"], paths["screen_output"],
+                    paths["executable_artifact"], config, context,
+                    native_identity, runtime, FIXTURE_EPOCH,
+                    FIXTURE_ATTEMPT_SHA256,
+                    projection_request["request_sha256"],
+                )
+                verification_request = campaign108._postprocess_request(
+                    "verification", candidate_id, root / "dataset", config,
+                    cncp, paths, context, native_identity, runtime,
+                    FIXTURE_EPOCH, FIXTURE_ATTEMPT_SHA256, projection,
+                )
+                gc.collect()
+                tracemalloc.start()
+                try:
+                    campaign108._execute_postprocess_verification_phase(
+                        candidate_id, paths["native_output"],
+                        paths["projection_receipt"], paths["screen_output"],
+                        paths["executable_artifact"], config, context,
+                        native_identity, projection, runtime, FIXTURE_EPOCH,
+                        FIXTURE_ATTEMPT_SHA256,
+                        verification_request["request_sha256"],
+                    )
+                    unused_current, peak = tracemalloc.get_traced_memory()
+                finally:
+                    tracemalloc.stop()
+                peaks.append(peak)
+        self.assertLess(peaks[1], peaks[0] * 3)
+        self.assertLess(peaks[2], peaks[0] * 6)
+        self.assertLess(peaks[2], peaks[1] * 3)
+
+    def test_streaming_verifier_survives_synthetic_aggregate_rlimit(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            paths = []
+            payload = b"z" * (24 * 1024 * 1024)
+            for index in range(4):
+                path = root / ("large-%d.bin" % index)
+                path.write_bytes(payload)
+                paths.append(path)
+            del payload
+            script = (
+                "import os,resource,sys;"
+                "sys.path.insert(0,sys.argv[1]);"
+                "from benchmarks.redred_mc_wtb_predictor_stage3 "
+                "import campaign108;"
+                "page=os.sysconf('SC_PAGE_SIZE');"
+                "vms=int(open('/proc/self/statm').read().split()[0])*page;"
+                "limit=vms+64*1024*1024;"
+                "resource.setrlimit(resource.RLIMIT_AS,(limit,limit));"
+                "[campaign108._regular_file_identity("
+                "__import__('pathlib').Path(p),'rlimit artifact') "
+                "for p in sys.argv[2:]]"
+            )
+            command = (
+                str(Path(sys.executable).resolve()), "-I", "-S", "-B", "-c",
+                script, str(ROOT), *(str(path) for path in paths),
+            )
+            completed = subprocess.run(
+                command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                timeout=30, check=False,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            self.assertGreater(sum(path.stat().st_size for path in paths),
+                               64 * 1024 * 1024)
+            self.assertLess(max(path.stat().st_size for path in paths),
+                            64 * 1024 * 1024)
 
     def test_actual_subprocess_stdout_and_stderr_caps_fail_closed(self):
         cases = (

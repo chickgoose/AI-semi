@@ -207,21 +207,40 @@ class BoundedBaselineContractTests(unittest.TestCase):
                 def postprocess(
                     mode, phase_candidate_id, dataset, config_path, cncp_path,
                     paths, context, native_identity, runtime,
+                    campaign_epoch, attempt_sha256,
                     expected_projection_response=None,
                 ):
+                    request_sha = campaign108._postprocess_request(
+                        mode, phase_candidate_id, dataset, config_path,
+                        cncp_path, paths, context, native_identity, runtime,
+                        campaign_epoch, attempt_sha256,
+                        expected_projection_response,
+                    )["request_sha256"]
                     if mode == "projection":
                         return campaign108._execute_projection_phase(
                             phase_candidate_id, paths["native_output"],
                             paths["projection_receipt"],
                             paths["screen_output"],
                             paths["executable_artifact"], config_path,
-                            context, native_identity, runtime,
+                            context, native_identity, runtime, campaign_epoch,
+                            attempt_sha256, request_sha,
                         )
-                    return campaign108._execute_screen_phase(
-                        phase_candidate_id, dataset, paths["screen_output"],
-                        paths["executable_artifact"], config_path, cncp_path,
-                        paths["screen_result"], context, native_identity,
-                        expected_projection_response, runtime,
+                    if mode == "screen":
+                        return campaign108._execute_screen_phase(
+                            phase_candidate_id, dataset,
+                            paths["screen_output"],
+                            paths["executable_artifact"], config_path,
+                            cncp_path, paths["screen_result"], context,
+                            native_identity, expected_projection_response,
+                            runtime, campaign_epoch, attempt_sha256,
+                            request_sha,
+                        )
+                    return campaign108._execute_postprocess_verification_phase(
+                        phase_candidate_id, paths["native_output"],
+                        paths["projection_receipt"], paths["screen_output"],
+                        paths["executable_artifact"], config_path, context,
+                        native_identity, expected_projection_response, runtime,
+                        campaign_epoch, attempt_sha256, request_sha,
                     )
 
                 stack.enter_context(mock.patch.object(

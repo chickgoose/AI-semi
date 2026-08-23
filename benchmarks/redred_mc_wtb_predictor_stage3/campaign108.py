@@ -51,11 +51,11 @@ except ImportError:  # pragma: no cover - exercised through the fail-closed API.
     _screen_projection = None
 
 
-CAMPAIGN_SCHEMA = "redred.mc_wtb_predictor_stage3.campaign108_receipt/v7"
+CAMPAIGN_SCHEMA = "redred.mc_wtb_predictor_stage3.campaign108_receipt/v8"
 ATTEMPT_SCHEMA = "redred.mc_wtb_predictor_stage3.campaign108_attempt/v6"
-FAILURE_SCHEMA = "redred.mc_wtb_predictor_stage3.campaign108_failure/v7"
+FAILURE_SCHEMA = "redred.mc_wtb_predictor_stage3.campaign108_failure/v8"
 GENERATOR_EVIDENCE_SCHEMA = (
-    "redred.mc_wtb_predictor_stage3.campaign108_adapter_dispatch/v7"
+    "redred.mc_wtb_predictor_stage3.campaign108_adapter_dispatch/v8"
 )
 REPLAY_SCHEMA = "redred.mc_wtb_predictor_stage3.campaign108_replay/v4"
 EXECUTION_CONTEXT_SCHEMA = (
@@ -74,13 +74,13 @@ PHASE_RUNTIME_SCHEMA = (
     "redred.mc_wtb_predictor_stage3.campaign_phase_runtime/v1"
 )
 POSTPROCESS_AUTHORITY_SCHEMA = (
-    "redred.mc_wtb_predictor_stage3.campaign_postprocess_authority/v1"
+    "redred.mc_wtb_predictor_stage3.campaign_postprocess_authority/v2"
 )
 POSTPROCESS_REQUEST_SCHEMA = (
-    "redred.mc_wtb_predictor_stage3.campaign_postprocess_request/v1"
+    "redred.mc_wtb_predictor_stage3.campaign_postprocess_request/v2"
 )
 POSTPROCESS_RESPONSE_SCHEMA = (
-    "redred.mc_wtb_predictor_stage3.campaign_postprocess_response/v1"
+    "redred.mc_wtb_predictor_stage3.campaign_postprocess_response/v2"
 )
 
 RG3_ID = candidate_authority.candidate_native_id("RG3")
@@ -108,7 +108,8 @@ _PHASE_RESPONSE_FIELDS = frozenset((
     "runtime_manifest", "runtime_manifest_sha256", "aggregate_sha256",
 ))
 _POSTPROCESS_RESPONSE_FIELDS = frozenset((
-    "schema", "mode", "candidate_id", "execution_context_sha256",
+    "schema", "mode", "candidate_id", "campaign_epoch", "attempt_sha256",
+    "request_sha256", "execution_context_sha256",
     "native_output_size_bytes", "native_output_bytes_sha256",
     "native_output_semantic_sha256", "projection_receipt_size_bytes",
     "projection_receipt_bytes_sha256", "projection_receipt_semantic_sha256",
@@ -741,8 +742,16 @@ def _postprocess_authority(
     context: Mapping[str, object],
     runtime: Mapping[str, object],
     native_identity: Mapping[str, object],
+    campaign_epoch: int,
+    attempt_sha256: str,
+    dataset_directory: Path,
+    config_path: Path,
+    cncp_path: Path,
+    paths: Mapping[str, Path],
 ) -> Mapping[str, object]:
     verified_context = _verify_execution_context(context)
+    epoch = _campaign_epoch(campaign_epoch)
+    attempt_digest = _sha256(attempt_sha256, "postprocess attempt")
     worker_bytes = _read_bytes(
         _POSTPROCESS_WORKER_PATH, "campaign postprocess worker"
     )
@@ -750,6 +759,8 @@ def _postprocess_authority(
         "schema": POSTPROCESS_AUTHORITY_SCHEMA,
         "execution_context": dict(verified_context),
         "execution_context_sha256": verified_context["aggregate_sha256"],
+        "campaign_epoch": epoch,
+        "attempt_sha256": attempt_digest,
         "native_output_identity": dict(_native_identity({
             "native_output_size_bytes": native_identity.get("size_bytes"),
             "native_output_bytes_sha256": native_identity.get("bytes_sha256"),
@@ -761,6 +772,20 @@ def _postprocess_authority(
         "runtime_manifest": dict(runtime),
         "runtime_manifest_sha256": canonical_sha256(runtime),
         "source_identities": list(_postprocess_source_identities()),
+        "request_paths": {
+            "dataset_directory": str(Path(dataset_directory).resolve()),
+            "config_path": str(Path(config_path).resolve()),
+            "cncp_path": str(Path(cncp_path).resolve()),
+            "native_output_path": str(Path(paths["native_output"]).resolve()),
+            "projection_receipt_path": str(
+                Path(paths["projection_receipt"]).resolve()
+            ),
+            "screen_output_path": str(Path(paths["screen_output"]).resolve()),
+            "executable_artifact_path": str(
+                Path(paths["executable_artifact"]).resolve()
+            ),
+            "screen_result_path": str(Path(paths["screen_result"]).resolve()),
+        },
     }
     return dict(body, aggregate_sha256=canonical_sha256(body))
 
@@ -768,9 +793,10 @@ def _postprocess_authority(
 def _verify_postprocess_authority(value: object) -> Mapping[str, object]:
     required = {
         "schema", "execution_context", "execution_context_sha256",
+        "campaign_epoch", "attempt_sha256",
         "native_output_identity", "worker_path", "worker_size_bytes",
         "worker_sha256", "runtime_manifest", "runtime_manifest_sha256",
-        "source_identities", "aggregate_sha256",
+        "source_identities", "request_paths", "aggregate_sha256",
     }
     if not isinstance(value, Mapping) or set(value) != required:
         raise Campaign108Error("postprocess authority fields are not exact")
@@ -790,10 +816,26 @@ def _verify_postprocess_authority(value: object) -> Mapping[str, object]:
     worker_bytes = _read_bytes(
         _POSTPROCESS_WORKER_PATH, "campaign postprocess worker"
     )
+    request_paths = authority.get("request_paths")
+    path_fields = {
+        "dataset_directory", "config_path", "cncp_path",
+        "native_output_path", "projection_receipt_path", "screen_output_path",
+        "executable_artifact_path", "screen_result_path",
+    }
+    if (
+        not isinstance(request_paths, Mapping)
+        or set(request_paths) != path_fields
+        or any(type(request_paths[field]) is not str for field in path_fields)
+    ):
+        raise Campaign108Error("postprocess authority request paths differ")
     if (
         authority.get("schema") != POSTPROCESS_AUTHORITY_SCHEMA
         or authority.get("execution_context_sha256")
         != context["aggregate_sha256"]
+        or _campaign_epoch(authority.get("campaign_epoch"))
+        != authority.get("campaign_epoch")
+        or _sha256(authority.get("attempt_sha256"), "postprocess attempt")
+        != authority.get("attempt_sha256")
         or authority.get("native_output_identity") != verified_native
         or authority.get("worker_path")
         != str(_POSTPROCESS_WORKER_PATH.relative_to(_repo_root()))
@@ -1048,10 +1090,14 @@ def _postprocess_request(
     execution_context: Mapping[str, object],
     native_identity: Mapping[str, object],
     runtime: Mapping[str, object],
+    campaign_epoch: int,
+    attempt_sha256: str,
     expected_projection_response: Optional[Mapping[str, object]] = None,
 ) -> Mapping[str, object]:
-    if mode not in ("projection", "screen"):
+    if mode not in ("projection", "screen", "verification"):
         raise Campaign108Error("postprocess mode is not fixed dispatch")
+    epoch = _campaign_epoch(campaign_epoch)
+    attempt_digest = _sha256(attempt_sha256, "postprocess attempt")
     context = _verify_execution_context(execution_context)
     native = _native_identity({
         "native_output_size_bytes": native_identity.get("size_bytes"),
@@ -1059,10 +1105,13 @@ def _postprocess_request(
         "native_output_semantic_sha256": native_identity.get("semantic_sha256"),
     })
     projection = None
-    if mode == "screen":
+    if mode in ("screen", "verification"):
+        if not isinstance(expected_projection_response, Mapping):
+            raise Campaign108Error("postprocess projection response is missing")
         projection = _verify_postprocess_response(
             expected_projection_response, "projection", candidate_id,
-            context, runtime, native,
+            context, runtime, native, epoch, attempt_digest,
+            expected_projection_response.get("request_sha256"),
         )
     elif expected_projection_response is not None:
         raise Campaign108Error("projection phase cannot accept prior response")
@@ -1070,6 +1119,8 @@ def _postprocess_request(
         "schema": POSTPROCESS_REQUEST_SCHEMA,
         "mode": mode,
         "candidate_id": _candidate(candidate_id).candidate_id,
+        "campaign_epoch": epoch,
+        "attempt_sha256": attempt_digest,
         "dataset_directory": str(Path(dataset_directory).resolve()),
         "config_path": str(Path(config_path).resolve()),
         "cncp_path": str(Path(cncp_path).resolve()),
@@ -1101,6 +1152,9 @@ def _verify_postprocess_response(
     execution_context: Mapping[str, object],
     runtime: Mapping[str, object],
     native_identity: Mapping[str, object],
+    campaign_epoch: int,
+    attempt_sha256: str,
+    request_sha256: object,
 ) -> Mapping[str, object]:
     if not isinstance(value, Mapping):
         raise Campaign108Error("postprocess response must be an object")
@@ -1117,11 +1171,17 @@ def _verify_postprocess_response(
         "native_output_bytes_sha256": native_identity.get("bytes_sha256"),
         "native_output_semantic_sha256": native_identity.get("semantic_sha256"),
     })
+    epoch = _campaign_epoch(campaign_epoch)
+    attempt_digest = _sha256(attempt_sha256, "postprocess response attempt")
+    request_digest = _sha256(request_sha256, "postprocess response request")
     if (
-        mode not in ("projection", "screen")
+        mode not in ("projection", "screen", "verification")
         or response.get("schema") != POSTPROCESS_RESPONSE_SCHEMA
         or response.get("mode") != mode
         or response.get("candidate_id") != candidate_id
+        or response.get("campaign_epoch") != epoch
+        or response.get("attempt_sha256") != attempt_digest
+        or response.get("request_sha256") != request_digest
         or response.get("execution_context_sha256")
         != context["aggregate_sha256"]
         or response.get("native_output_size_bytes") != native["size_bytes"]
@@ -1147,18 +1207,26 @@ def _verify_postprocess_response(
         "projection_receipt_semantic_sha256", "screen_output_bytes_sha256",
         "screen_output_semantic_sha256", "executable_artifact_bytes_sha256",
         "candidate_config_bytes_sha256", "runtime_manifest_sha256",
-        "execution_context_sha256",
+        "execution_context_sha256", "attempt_sha256", "request_sha256",
     ):
         _sha256(response.get(field), "postprocess %s" % field)
-    if mode == "projection":
+    if mode in ("projection", "verification"):
         if (
             response.get("screen_result_size_bytes") is not None
             or response.get("screen_result_bytes_sha256") is not None
             or response.get("screen_result_semantic_sha256") is not None
-            or response.get("projection_phase_response_sha256") is not None
             or response.get("labels_accessed") is not False
         ):
             raise Campaign108Error("projection response label boundary differs")
+        if mode == "projection" and response.get(
+            "projection_phase_response_sha256"
+        ) is not None:
+            raise Campaign108Error("projection response prior binding differs")
+        if mode == "verification":
+            _sha256(
+                response.get("projection_phase_response_sha256"),
+                "verification projection response",
+            )
     else:
         if (
             type(response.get("screen_result_size_bytes")) is not int
@@ -1184,6 +1252,9 @@ def _postprocess_response(
     executable_identity: Mapping[str, object],
     candidate_config_sha256: str,
     runtime: Mapping[str, object],
+    campaign_epoch: int,
+    attempt_sha256: str,
+    request_sha256: str,
     screen_result_identity: Optional[Mapping[str, object]] = None,
     projection_phase_response_sha256: Optional[str] = None,
 ) -> Mapping[str, object]:
@@ -1197,6 +1268,13 @@ def _postprocess_response(
         "schema": POSTPROCESS_RESPONSE_SCHEMA,
         "mode": mode,
         "candidate_id": candidate_id,
+        "campaign_epoch": _campaign_epoch(campaign_epoch),
+        "attempt_sha256": _sha256(
+            attempt_sha256, "postprocess response attempt"
+        ),
+        "request_sha256": _sha256(
+            request_sha256, "postprocess response request"
+        ),
         "execution_context_sha256": context["aggregate_sha256"],
         "native_output_size_bytes": native["size_bytes"],
         "native_output_bytes_sha256": native["bytes_sha256"],
@@ -1231,7 +1309,8 @@ def _postprocess_response(
     }
     response = dict(body, aggregate_sha256=canonical_sha256(body))
     return _verify_postprocess_response(
-        response, mode, candidate_id, context, runtime, native
+        response, mode, candidate_id, context, runtime, native,
+        campaign_epoch, attempt_sha256, request_sha256,
     )
 
 
@@ -1265,6 +1344,9 @@ def _execute_projection_phase(
     execution_context: Mapping[str, object],
     native_identity: Mapping[str, object],
     runtime: Mapping[str, object],
+    campaign_epoch: int,
+    attempt_sha256: str,
+    request_sha256: str,
 ) -> Mapping[str, object]:
     spec = _candidate(candidate_id)
     expected_native = _native_identity({
@@ -1326,7 +1408,8 @@ def _execute_projection_phase(
     response = _postprocess_response(
         "projection", candidate_id, execution_context, expected_native,
         projection_identity, screen_identity, executable_identity,
-        _sha256_bytes(projection_config), runtime,
+        _sha256_bytes(projection_config), runtime, campaign_epoch,
+        attempt_sha256, request_sha256,
     )
     del native_bytes, native_value, native_output, projected
     del screen_output, projection_receipt, projection_bytes, screen_output_bytes
@@ -1346,10 +1429,14 @@ def _execute_screen_phase(
     native_identity: Mapping[str, object],
     projection_response: Mapping[str, object],
     runtime: Mapping[str, object],
+    campaign_epoch: int,
+    attempt_sha256: str,
+    request_sha256: str,
 ) -> Mapping[str, object]:
     projection = _verify_postprocess_response(
         projection_response, "projection", candidate_id,
-        execution_context, runtime, native_identity,
+        execution_context, runtime, native_identity, campaign_epoch,
+        attempt_sha256, projection_response.get("request_sha256"),
     )
     projection_identity, screen_identity, executable_identity = (
         _projection_identities(projection)
@@ -1389,9 +1476,105 @@ def _execute_screen_phase(
         "screen", candidate_id, execution_context, native_identity,
         projection_identity, screen_identity, executable_identity,
         str(projection["candidate_config_bytes_sha256"]), runtime,
+        campaign_epoch, attempt_sha256, request_sha256,
         result_identity, str(projection["aggregate_sha256"]),
     )
     del config_bytes, cncp_bytes, cncp, result, result_bytes
+    gc.collect()
+    return response
+
+
+def _execute_postprocess_verification_phase(
+    candidate_id: str,
+    native_output_path: Path,
+    projection_receipt_path: Path,
+    screen_output_path: Path,
+    executable_artifact_path: Path,
+    config_path: Path,
+    execution_context: Mapping[str, object],
+    native_identity: Mapping[str, object],
+    projection_response: Mapping[str, object],
+    runtime: Mapping[str, object],
+    campaign_epoch: int,
+    attempt_sha256: str,
+    request_sha256: str,
+) -> Mapping[str, object]:
+    """Reopen rich semantic artifacts only inside a fresh verifier child."""
+
+    projection = _verify_postprocess_response(
+        projection_response, "projection", candidate_id, execution_context,
+        runtime, native_identity, campaign_epoch, attempt_sha256,
+        projection_response.get("request_sha256"),
+    )
+    projection_identity, screen_identity, executable_identity = (
+        _projection_identities(projection)
+    )
+    expected_native = _native_identity({
+        "native_output_size_bytes": native_identity.get("size_bytes"),
+        "native_output_bytes_sha256": native_identity.get("bytes_sha256"),
+        "native_output_semantic_sha256": native_identity.get("semantic_sha256"),
+    })
+    native_bytes = _read_regular_bytes(native_output_path, "rich native output")
+    if (len(native_bytes), _sha256_bytes(native_bytes)) != (
+        expected_native["size_bytes"], expected_native["bytes_sha256"]
+    ):
+        raise Campaign108Error("verification native artifact bytes differ")
+    native = _validate_native_output_context(
+        _read_json_bytes(native_bytes, "rich native output"),
+        _candidate(candidate_id), execution_context,
+    )
+    if (
+        _pretty_json_identity(native)
+        != (expected_native["size_bytes"], expected_native["bytes_sha256"])
+        or native.get("aggregate_sha256") != expected_native["semantic_sha256"]
+    ):
+        raise Campaign108Error("verification native artifact seal differs")
+    projection_bytes = _read_regular_bytes(
+        projection_receipt_path, "projection receipt"
+    )
+    screen_bytes = _read_regular_bytes(screen_output_path, "screen output")
+    executable_bytes = _read_regular_bytes(
+        executable_artifact_path, "executable authority"
+    )
+    config_bytes = _read_regular_bytes(config_path, "candidate config")
+    for payload, identity, where in (
+        (projection_bytes, projection_identity, "projection receipt"),
+        (screen_bytes, screen_identity, "screen output"),
+        (executable_bytes, executable_identity, "executable authority"),
+    ):
+        if (len(payload), _sha256_bytes(payload)) != (
+            identity["size_bytes"], identity["bytes_sha256"]
+        ):
+            raise Campaign108Error("verification %s bytes differ" % where)
+    projection_receipt = _read_json_bytes(
+        projection_bytes, "projection receipt"
+    )
+    screen_output = _read_json_bytes(screen_bytes, "screen output")
+    verified = _validate_projection(
+        native,
+        _ProjectionArtifactView(
+            screen_output, projection_receipt, executable_bytes, config_bytes
+        ),
+        _candidate(candidate_id),
+    )
+    if (
+        projection_bytes != _json_bytes(verified[1])
+        or screen_bytes != _json_bytes(verified[0])
+        or executable_bytes != verified[2]
+        or config_bytes != verified[3]
+        or _sha256_bytes(config_bytes)
+        != projection["candidate_config_bytes_sha256"]
+    ):
+        raise Campaign108Error("verification projection artifacts differ")
+    response = _postprocess_response(
+        "verification", candidate_id, execution_context, expected_native,
+        projection_identity, screen_identity, executable_identity,
+        str(projection["candidate_config_bytes_sha256"]), runtime,
+        campaign_epoch, attempt_sha256, request_sha256, None,
+        str(projection["aggregate_sha256"]),
+    )
+    del native_bytes, native, projection_bytes, screen_bytes, executable_bytes
+    del config_bytes, projection_receipt, screen_output, verified
     gc.collect()
     return response
 
@@ -1406,11 +1589,14 @@ def _invoke_postprocess_phase(
     execution_context: Mapping[str, object],
     native_identity: Mapping[str, object],
     runtime: Mapping[str, object],
+    campaign_epoch: int,
+    attempt_sha256: str,
     expected_projection_response: Optional[Mapping[str, object]] = None,
 ) -> Mapping[str, object]:
     request = _postprocess_request(
         mode, candidate_id, dataset_directory, config_path, cncp_path, paths,
-        execution_context, native_identity, runtime,
+        execution_context, native_identity, runtime, campaign_epoch,
+        attempt_sha256,
         expected_projection_response,
     )
     command = (
@@ -1437,7 +1623,8 @@ def _invoke_postprocess_phase(
         raise Campaign108Error("postprocess phase stdout is noncanonical")
     return _verify_postprocess_response(
         response, mode, candidate_id, execution_context, runtime,
-        native_identity,
+        native_identity, campaign_epoch, attempt_sha256,
+        request["request_sha256"],
     )
 
 
@@ -1978,6 +2165,36 @@ def _check_regular_identity(
         raise Campaign108Error("%s changed during the single attempt" % where)
 
 
+class _SequentialArtifactReader:
+    """Reopen one immutable artifact at a time without retaining a cache."""
+
+    def __init__(
+        self,
+        paths: Mapping[str, Path],
+        identities: Mapping[str, Mapping[str, object]],
+    ) -> None:
+        self._paths = paths
+        self._identities = identities
+
+    def payload(self, name: str) -> bytes:
+        identity = self._identities[name]
+        payload = _read_regular_bytes(
+            self._paths[name], "%s artifact" % name
+        )
+        if (len(payload), _sha256_bytes(payload)) != (
+            identity["size_bytes"], identity["sha256"]
+        ):
+            raise Campaign108Error("campaign artifact bytes differ")
+        return payload
+
+    def json(self, name: str) -> Mapping[str, object]:
+        payload = self.payload(name)
+        value = _read_json_bytes(payload, "%s artifact" % name)
+        if _json_bytes(value) != payload:
+            raise Campaign108Error("campaign artifact bytes are noncanonical")
+        return value
+
+
 def _artifact_paths(campaign_directory: Path, candidate_id: str) -> Mapping[str, Path]:
     stem = _candidate(candidate_id).artifact_stem
     return {
@@ -2475,7 +2692,9 @@ def _run_campaign108_attempt(
     native_digest = str(native_identity["semantic_sha256"])
     postprocess_runtime = _postprocess_runtime_manifest()
     postprocess_authority = _postprocess_authority(
-        execution_context, postprocess_runtime, native_identity
+        execution_context, postprocess_runtime, native_identity,
+        campaign_epoch, str(attempt["attempt_sha256"]),
+        Path(dataset_directory), config_file, cncp_file, paths,
     )
     postprocess_authority_bytes = _json_bytes(postprocess_authority)
     progress.failure_stage = "POSTPROCESS_AUTHORITY_SEAL"
@@ -2526,7 +2745,7 @@ def _run_campaign108_attempt(
     projection_phase = _invoke_postprocess_phase(
         "projection", candidate_id, Path(dataset_directory), config_file,
         cncp_file, paths, execution_context, native_identity,
-        postprocess_runtime,
+        postprocess_runtime, campaign_epoch, str(attempt["attempt_sha256"]),
     )
     projection_identity, screen_output_identity, executable_identity = (
         _projection_identities(projection_phase)
@@ -2574,7 +2793,8 @@ def _run_campaign108_attempt(
         screen_phase = _invoke_postprocess_phase(
             "screen", candidate_id, Path(dataset_directory), config_file,
             cncp_file, paths, execution_context, native_identity,
-            postprocess_runtime, projection_phase,
+            postprocess_runtime, campaign_epoch,
+            str(attempt["attempt_sha256"]), projection_phase,
         )
     except _ScreenResultValidationError:
         progress.score_computed = True
@@ -2635,9 +2855,13 @@ def _run_campaign108_attempt(
             "runtime_manifest_sha256"
         ],
         "postprocess_worker_sha256": postprocess_authority["worker_sha256"],
+        "projection_phase_request_sha256": projection_phase[
+            "request_sha256"
+        ],
         "projection_phase_response_sha256": projection_phase[
             "aggregate_sha256"
         ],
+        "screen_phase_request_sha256": screen_phase["request_sha256"],
         "screen_phase_response_sha256": screen_phase["aggregate_sha256"],
     }
     evidence = dict(
@@ -2744,9 +2968,13 @@ def _run_campaign108_attempt(
             "runtime_manifest_sha256"
         ],
         "postprocess_worker_sha256": postprocess_authority["worker_sha256"],
+        "projection_phase_request_sha256": projection_phase[
+            "request_sha256"
+        ],
         "projection_phase_response_sha256": projection_phase[
             "aggregate_sha256"
         ],
+        "screen_phase_request_sha256": screen_phase["request_sha256"],
         "screen_phase_response_sha256": screen_phase["aggregate_sha256"],
         "native_output_sha256": native_digest,
         "projection_receipt_sha256": projection_digest,
@@ -2908,6 +3136,7 @@ def verify_campaign108_receipt(
         "verification_phase_response_sha256",
         "postprocess_authority_sha256",
         "postprocess_runtime_manifest_sha256", "postprocess_worker_sha256",
+        "projection_phase_request_sha256", "screen_phase_request_sha256",
         "projection_phase_response_sha256", "screen_phase_response_sha256",
         "projection_receipt_sha256", "screen_output_sha256",
         "executable_artifact_sha256", "candidate_config_sha256",
@@ -2938,7 +3167,7 @@ def verify_campaign108_receipt(
     if not isinstance(artifacts, Mapping) or set(artifacts) != artifact_names:
         raise Campaign108Error("campaign artifact index differs")
     paths = _artifact_paths(Path(campaign_directory), spec.candidate_id)
-    payloads = {}
+    artifact_identities = {}
     for name in artifact_names:
         identity = artifacts[name]
         if not isinstance(identity, Mapping) or set(identity) != {
@@ -2947,18 +3176,17 @@ def verify_campaign108_receipt(
             raise Campaign108Error("campaign artifact identity differs")
         if identity["path"] != paths[name].name:
             raise Campaign108Error("campaign artifact path differs")
-        payload = _read_bytes(paths[name], "%s artifact" % name)
-        if len(payload) != identity["size_bytes"] or _sha256_bytes(payload) != identity["sha256"]:
+        observed = _regular_file_identity(paths[name], "%s artifact" % name)
+        if observed != (identity["size_bytes"], identity["sha256"]):
             raise Campaign108Error("campaign artifact bytes differ")
-        payloads[name] = payload
+        artifact_identities[name] = dict(identity)
 
-    decoded = {
-        name: _read_json_bytes(payloads[name], "%s artifact" % name)
-        for name in artifact_names - {"executable_artifact"}
-    }
-    if decoded["campaign_authority"] != authority:
+    reader = _SequentialArtifactReader(paths, artifact_identities)
+    stored_authority = reader.json("campaign_authority")
+    if stored_authority != authority:
         raise Campaign108Error("stored campaign authority differs")
-    phase_authority = _verify_phase_authority(decoded["phase_authority"])
+    del stored_authority
+    phase_authority = _verify_phase_authority(reader.json("phase_authority"))
     execution_context = _verify_execution_context(
         phase_authority["execution_context"]
     )
@@ -2973,7 +3201,7 @@ def verify_campaign108_receipt(
     ):
         raise Campaign108Error("campaign phase authority binding differs")
     postprocess_authority = _verify_postprocess_authority(
-        decoded["postprocess_authority"]
+        reader.json("postprocess_authority")
     )
     if (
         postprocess_authority["aggregate_sha256"]
@@ -2986,26 +3214,23 @@ def verify_campaign108_receipt(
         != bindings["postprocess_worker_sha256"]
     ):
         raise Campaign108Error("campaign postprocess authority binding differs")
-    native = decoded["native_output"]
-    native_unsigned = dict(native)
-    native_digest = native_unsigned.pop("aggregate_sha256", None)
     if (
-        native.get("candidate_id") != spec.candidate_id
-        or native.get("schema") != spec.native_schema
-        or native.get("adapter_aggregate_sha256")
-        != execution_context["adapter_aggregate_sha256"]
-        or native.get("neutral_input_sha256")
-        != execution_context["neutral_input_sha256"]
-        or native_digest != _bounded_canonical_sha256(native_unsigned)
-        or native_digest != bindings["native_output_sha256"]
+        postprocess_authority["campaign_epoch"] != epoch
+        or postprocess_authority["attempt_sha256"]
+        != receipt.get("attempt_sha256")
     ):
-        raise Campaign108Error("stored native output differs")
-    native_windows_for_context = native.get("windows")
-    if not isinstance(native_windows_for_context, list) or [
-        row.get("window_id") if isinstance(row, Mapping) else None
-        for row in native_windows_for_context
-    ] != execution_context["ordered_window_ids"]:
-        raise Campaign108Error("stored native execution context differs")
+        raise Campaign108Error("campaign postprocess attempt binding differs")
+    native_digest = artifacts["native_output"]["semantic_sha256"]
+    native_identity = {
+        "size_bytes": artifacts["native_output"]["size_bytes"],
+        "bytes_sha256": artifacts["native_output"]["sha256"],
+        "semantic_sha256": native_digest,
+    }
+    if (
+        native_digest != bindings["native_output_sha256"]
+        or postprocess_authority["native_output_identity"] != native_identity
+    ):
+        raise Campaign108Error("postprocess native identity binding differs")
     for mode, binding_field in (
         ("production", "production_phase_response_sha256"),
         ("verification", "verification_phase_response_sha256"),
@@ -3014,105 +3239,95 @@ def verify_campaign108_receipt(
             mode,
             spec.candidate_id,
             execution_context,
-            len(payloads["native_output"]),
-            _sha256_bytes(payloads["native_output"]),
+            native_identity["size_bytes"],
+            native_identity["bytes_sha256"],
             str(native_digest),
             phase_authority["runtime_manifest"],
         )
         if expected_phase_response["aggregate_sha256"] != bindings[binding_field]:
             raise Campaign108Error("campaign phase response binding differs")
-    native_identity = {
-        "size_bytes": len(payloads["native_output"]),
-        "bytes_sha256": _sha256_bytes(payloads["native_output"]),
-        "semantic_sha256": native_digest,
-    }
-    if postprocess_authority["native_output_identity"] != native_identity:
-        raise Campaign108Error("postprocess native identity binding differs")
-    screen_output = decoded["screen_output"]
-    screen_unsigned = dict(screen_output)
-    screen_digest = screen_unsigned.pop("aggregate_sha256", None)
-    if (
-        set(screen_output) != {
-            "schema", "candidate_id", "adapter_aggregate_sha256",
-            "neutral_input_sha256", "candidate_executable_sha256",
-            "candidate_config_sha256", "windows", "aggregate_sha256",
-        }
-        or screen_output.get("schema") != screen108.CANDIDATE_OUTPUT_SCHEMA
-        or screen_output.get("candidate_id") != spec.candidate_id
-        or screen_output.get("adapter_aggregate_sha256") != native.get("adapter_aggregate_sha256")
-        or screen_output.get("neutral_input_sha256") != native.get("neutral_input_sha256")
-        or screen_output.get("candidate_executable_sha256") != _sha256_bytes(payloads["executable_artifact"])
-        or screen_output.get("candidate_config_sha256") != bindings["candidate_config_sha256"]
-        or screen_digest != canonical_sha256(screen_unsigned)
-        or screen_digest != bindings["screen_output_sha256"]
-    ):
-        raise Campaign108Error("stored screen projection differs")
-    projection_receipt = decoded["projection_receipt"]
-    projection_unsigned = dict(projection_receipt)
-    projection_digest = projection_unsigned.pop("projection_receipt_sha256", None)
-    if (
-        set(projection_receipt) != {
-            "schema", "candidate_id", "native_schema", "native_aggregate_sha256",
-            "projected_aggregate_sha256", "candidate_executable_sha256",
-            "candidate_config_sha256", "windows", "projection_receipt_sha256",
-        }
-        or projection_receipt.get("candidate_id") != spec.candidate_id
-        or projection_receipt.get("native_schema") != native.get("schema")
-        or projection_receipt.get("native_aggregate_sha256") != native_digest
-        or projection_receipt.get("projected_aggregate_sha256") != screen_digest
-        or projection_receipt.get("candidate_executable_sha256")
-        != _sha256_bytes(payloads["executable_artifact"])
-        or projection_receipt.get("candidate_config_sha256")
-        != bindings["candidate_config_sha256"]
-        or projection_digest != canonical_sha256(projection_unsigned)
-        or projection_digest != bindings["projection_receipt_sha256"]
-    ):
-        raise Campaign108Error("stored projection receipt differs")
-    verified_projection = _validate_projection(
-        native,
-        _ProjectionArtifactView(
-            screen_output, projection_receipt,
-            payloads["executable_artifact"], spec.config_bytes,
-        ),
-        spec,
-    )
-    if (
-        verified_projection[0] != screen_output
-        or verified_projection[1] != projection_receipt
-        or verified_projection[2] != payloads["executable_artifact"]
-        or verified_projection[3] != spec.config_bytes
-    ):
-        raise Campaign108Error("reopened projection artifacts differ")
-    del verified_projection
-
+    projection_digest = artifacts["projection_receipt"]["semantic_sha256"]
+    screen_digest = artifacts["screen_output"]["semantic_sha256"]
     projection_identity = {
-        "size_bytes": len(payloads["projection_receipt"]),
-        "bytes_sha256": _sha256_bytes(payloads["projection_receipt"]),
+        "size_bytes": artifacts["projection_receipt"]["size_bytes"],
+        "bytes_sha256": artifacts["projection_receipt"]["sha256"],
         "semantic_sha256": projection_digest,
     }
     screen_output_identity = {
-        "size_bytes": len(payloads["screen_output"]),
-        "bytes_sha256": _sha256_bytes(payloads["screen_output"]),
+        "size_bytes": artifacts["screen_output"]["size_bytes"],
+        "bytes_sha256": artifacts["screen_output"]["sha256"],
         "semantic_sha256": screen_digest,
     }
     executable_identity = {
-        "size_bytes": len(payloads["executable_artifact"]),
-        "bytes_sha256": _sha256_bytes(payloads["executable_artifact"]),
-        "semantic_sha256": _sha256_bytes(payloads["executable_artifact"]),
+        "size_bytes": artifacts["executable_artifact"]["size_bytes"],
+        "bytes_sha256": artifacts["executable_artifact"]["sha256"],
+        "semantic_sha256": artifacts["executable_artifact"]["sha256"],
     }
+    request_paths = postprocess_authority["request_paths"]
+    postprocess_paths = {
+        name: Path(str(request_paths[field]))
+        for name, field in (
+            ("native_output", "native_output_path"),
+            ("projection_receipt", "projection_receipt_path"),
+            ("screen_output", "screen_output_path"),
+            ("executable_artifact", "executable_artifact_path"),
+            ("screen_result", "screen_result_path"),
+        )
+    }
+    if any(
+        postprocess_paths[name].resolve() != paths[name].resolve()
+        for name in postprocess_paths
+    ):
+        raise Campaign108Error("postprocess authority artifact paths differ")
+    config_path = Path(str(request_paths["config_path"]))
+    cncp_path = Path(str(request_paths["cncp_path"]))
+    dataset_path = Path(str(request_paths["dataset_directory"]))
+    if (
+        _regular_file_identity(config_path, "candidate config")[1]
+        != bindings["caller_config_sha256"]
+        or _regular_file_identity(cncp_path, "CNCP")[1]
+        != bindings["cncp_sha256"]
+    ):
+        raise Campaign108Error("postprocess authority input paths differ")
+    projection_request = _postprocess_request(
+        "projection", spec.candidate_id, dataset_path, config_path, cncp_path,
+        postprocess_paths, execution_context, native_identity,
+        postprocess_authority["runtime_manifest"], epoch,
+        str(receipt["attempt_sha256"]),
+    )
     expected_projection_response = _postprocess_response(
         "projection", spec.candidate_id, execution_context, native_identity,
         projection_identity, screen_output_identity, executable_identity,
         bindings["candidate_config_sha256"],
-        postprocess_authority["runtime_manifest"],
+        postprocess_authority["runtime_manifest"], epoch,
+        str(receipt["attempt_sha256"]),
+        str(projection_request["request_sha256"]),
     )
     if (
+        projection_request["request_sha256"]
+        != bindings["projection_phase_request_sha256"]
+        or expected_projection_response["request_sha256"]
+        != bindings["projection_phase_request_sha256"]
+        or
         expected_projection_response["aggregate_sha256"]
         != bindings["projection_phase_response_sha256"]
     ):
         raise Campaign108Error("projection phase response binding differs")
+    verification_response = _invoke_postprocess_phase(
+        "verification", spec.candidate_id, dataset_path, config_path,
+        cncp_path, postprocess_paths, execution_context, native_identity,
+        postprocess_authority["runtime_manifest"], epoch,
+        str(receipt["attempt_sha256"]), expected_projection_response,
+    )
+    if (
+        verification_response["projection_phase_response_sha256"]
+        != expected_projection_response["aggregate_sha256"]
+        or _projection_identities(verification_response)
+        != (projection_identity, screen_output_identity, executable_identity)
+    ):
+        raise Campaign108Error("bounded semantic verification differs")
 
-    replay = decoded["replay"]
+    replay = reader.json("replay")
     replay_unsigned = dict(replay)
     replay_digest = replay_unsigned.pop("replay_sha256", None)
     if (
@@ -3131,7 +3346,8 @@ def verify_campaign108_receipt(
         or replay.get("campaign_epoch") != epoch
         or replay.get("attempt_sha256") != receipt.get("attempt_sha256")
         or replay.get("mode") != "verifier_replay"
-        or replay.get("neutral_input_sha256") != native.get("neutral_input_sha256")
+        or replay.get("neutral_input_sha256")
+        != execution_context["neutral_input_sha256"]
         or replay.get("adapter_execution_count") != 2
         or replay.get("native_output_byte_identical") is not True
         or replay.get("replay_used_for_tuning") is not False
@@ -3148,14 +3364,11 @@ def verify_campaign108_receipt(
         or replay_digest != bindings["replay_sha256"]
     ):
         raise Campaign108Error("campaign verifier replay seal differs")
-    evidence = decoded["generator_evidence"]
+    del replay
+    evidence = reader.json("generator_evidence")
     evidence_unsigned = dict(evidence)
     evidence_digest = evidence_unsigned.pop("aggregate_sha256", None)
-    native_windows = native.get("windows")
-    ordered_window_ids = [
-        row.get("window_id") if isinstance(row, Mapping) else None
-        for row in native_windows
-    ] if isinstance(native_windows, list) else None
+    ordered_window_ids = list(execution_context["ordered_window_ids"])
     if (
         set(evidence) != {
             "schema", "candidate_id", "authority_name",
@@ -3171,7 +3384,9 @@ def verify_campaign108_receipt(
             "postprocess_authority_sha256",
             "postprocess_runtime_manifest_sha256",
             "postprocess_worker_sha256",
+            "projection_phase_request_sha256",
             "projection_phase_response_sha256",
+            "screen_phase_request_sha256",
             "screen_phase_response_sha256", "aggregate_sha256",
         }
         or evidence.get("schema") != GENERATOR_EVIDENCE_SCHEMA
@@ -3201,7 +3416,9 @@ def verify_campaign108_receipt(
                 "postprocess_authority_sha256",
                 "postprocess_runtime_manifest_sha256",
                 "postprocess_worker_sha256",
+                "projection_phase_request_sha256",
                 "projection_phase_response_sha256",
+                "screen_phase_request_sha256",
                 "screen_phase_response_sha256",
             )
         )
@@ -3209,7 +3426,8 @@ def verify_campaign108_receipt(
         or evidence_digest != bindings["generator_evidence_sha256"]
     ):
         raise Campaign108Error("campaign generator evidence differs")
-    attempt = decoded["attempt"]
+    del evidence
+    attempt = reader.json("attempt")
     attempt_unsigned = dict(attempt)
     attempt_digest = attempt_unsigned.pop("attempt_sha256", None)
     if (
@@ -3251,7 +3469,8 @@ def verify_campaign108_receipt(
         or attempt_digest != receipt.get("attempt_sha256")
     ):
         raise Campaign108Error("campaign attempt seal differs")
-    result = decoded["screen_result"]
+    del attempt
+    result = reader.json("screen_result")
     result_digest = screen108.verify_screen108_result_envelope(result)
     provenance = result.get("provenance")
     if (
@@ -3265,19 +3484,31 @@ def verify_campaign108_receipt(
     ):
         raise Campaign108Error("campaign screen result binding differs")
     screen_result_identity = {
-        "size_bytes": len(payloads["screen_result"]),
-        "bytes_sha256": _sha256_bytes(payloads["screen_result"]),
+        "size_bytes": artifacts["screen_result"]["size_bytes"],
+        "bytes_sha256": artifacts["screen_result"]["sha256"],
         "semantic_sha256": result_digest,
     }
+    screen_request = _postprocess_request(
+        "screen", spec.candidate_id, dataset_path, config_path, cncp_path,
+        postprocess_paths, execution_context, native_identity,
+        postprocess_authority["runtime_manifest"], epoch,
+        str(receipt["attempt_sha256"]), expected_projection_response,
+    )
     expected_screen_response = _postprocess_response(
         "screen", spec.candidate_id, execution_context, native_identity,
         projection_identity, screen_output_identity, executable_identity,
         bindings["candidate_config_sha256"],
-        postprocess_authority["runtime_manifest"], screen_result_identity,
+        postprocess_authority["runtime_manifest"], epoch,
+        str(receipt["attempt_sha256"]),
+        str(screen_request["request_sha256"]), screen_result_identity,
         str(expected_projection_response["aggregate_sha256"]),
     )
     if (
-        expected_screen_response["aggregate_sha256"]
+        screen_request["request_sha256"]
+        != bindings["screen_phase_request_sha256"]
+        or expected_screen_response["request_sha256"]
+        != bindings["screen_phase_request_sha256"]
+        or expected_screen_response["aggregate_sha256"]
         != bindings["screen_phase_response_sha256"]
     ):
         raise Campaign108Error("screen phase response binding differs")
@@ -3289,7 +3520,7 @@ def verify_campaign108_receipt(
         "native_output": native_digest,
         "projection_receipt": projection_digest,
         "screen_output": screen_digest,
-        "executable_artifact": _sha256_bytes(payloads["executable_artifact"]),
+        "executable_artifact": artifacts["executable_artifact"]["sha256"],
         "generator_evidence": evidence_digest,
         "replay": replay_digest,
         "screen_result": result_digest,
@@ -3328,6 +3559,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         args.campaign_epoch,
         args.predecessor_failure_receipt,
     )
+    verified = verify_campaign108_receipt(
+        receipt, args.campaign_dir, args.predecessor_failure_receipt
+    )
+    if verified != receipt["receipt_sha256"]:
+        raise Campaign108Error("CLI receipt verification differs")
     print("receipt_sha256=%s" % receipt["receipt_sha256"])
     return 0
 
