@@ -109,7 +109,9 @@ class RefreezeV4ContractTests(unittest.TestCase):
                     verifier(first, self.execution), first["aggregate_sha256"]
                 )
                 self.assertEqual(
-                    verify_refreeze_v4_contract(first, self.execution),
+                    verify_refreeze_v4_contract(
+                        first, self.execution, candidate_id
+                    ),
                     first["aggregate_sha256"],
                 )
 
@@ -214,14 +216,23 @@ class RefreezeV4ContractTests(unittest.TestCase):
 
         for index, changed in enumerate(mutations):
             with self.subTest(index=index), self.assertRaises(RefreezeV4ContractError):
-                verify_refreeze_v4_contract(changed, self.execution)
+                verify_refreeze_v4_contract(
+                    changed, self.execution, DSPB_CANDIDATE_ID
+                )
 
     def test_unknown_candidate_and_wrong_candidate_verifier_fail(self):
         with self.assertRaisesRegex(RefreezeV4ContractError, "not preauthorized"):
             build_refreeze_v4_contract(self.execution, "CALLER-CANDIDATE")
         rg3 = build_refreeze_v4_contract(self.execution, RG3_CANDIDATE_ID)
+        dspb = build_refreeze_v4_contract(self.execution, DSPB_CANDIDATE_ID)
         with self.assertRaisesRegex(RefreezeV4ContractError, "not DSPB"):
             verify_dspb_refreeze_v4_contract(rg3, self.execution)
+        with self.assertRaisesRegex(
+            RefreezeV4ContractError, "does not match expectation"
+        ):
+            verify_refreeze_v4_contract(
+                dspb, self.execution, RG3_CANDIDATE_ID
+            )
 
     def test_invalid_v3_fails_before_candidate_manifest_derivation(self):
         invalid = copy.deepcopy(self.execution)
@@ -263,7 +274,9 @@ class RefreezeV4ContractTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             self.validator.validate(changed)
         with self.assertRaises(RefreezeV4ContractError):
-            verify_refreeze_v4_contract(changed, self.execution)
+            verify_refreeze_v4_contract(
+                changed, self.execution, PLL_CANDIDATE_ID
+            )
 
     def test_clean_import_and_source_have_no_candidate_callable_surface(self):
         program = "\n".join((
@@ -314,7 +327,9 @@ class RefreezeV4ContractTests(unittest.TestCase):
             contract = build_refreeze_v4_contract(
                 self.execution, RG3_CANDIDATE_ID
             )
-            verify_refreeze_v4_contract(contract, self.execution)
+            verify_refreeze_v4_contract(
+                contract, self.execution, RG3_CANDIDATE_ID
+            )
         candidate_callable.assert_not_called()
         self.assertEqual(contract["authority_decision"], "HOLD")
         self.assertIs(

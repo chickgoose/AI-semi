@@ -387,9 +387,12 @@ _CONTRACT_FIELDS = frozenset((
 def verify_refreeze_v4_contract(
     contract: object,
     execution_input: object,
+    expected_candidate_id: object,
 ) -> str:
-    """Rebuild the closed HOLD contract from pins and return its seal."""
+    """Rebuild one expected candidate's closed HOLD contract from pins."""
 
+    if not isinstance(expected_candidate_id, str):
+        raise RefreezeV4ContractError("expected candidate ID must be text")
     checked = _snapshot(contract, "refreeze_v4_contract")
     if frozenset(checked) != _CONTRACT_FIELDS:
         raise RefreezeV4ContractError("v4 contract fields are not exact")
@@ -397,7 +400,9 @@ def verify_refreeze_v4_contract(
     if not isinstance(candidate, dict):
         raise RefreezeV4ContractError("candidate manifest must be an object")
     candidate_id = candidate.get("candidate_id")
-    rebuilt = build_refreeze_v4_contract(execution_input, candidate_id)
+    if candidate_id != expected_candidate_id:
+        raise RefreezeV4ContractError("contract candidate does not match expectation")
+    rebuilt = build_refreeze_v4_contract(execution_input, expected_candidate_id)
     if canonical_json_bytes(checked) != canonical_json_bytes(rebuilt):
         raise RefreezeV4ContractError("v4 contract differs from fixed reconstruction")
     return checked["aggregate_sha256"]
@@ -410,7 +415,7 @@ def verify_rg3_refreeze_v4_contract(
     candidate = checked.get("candidate_manifest", {})
     if candidate.get("candidate_id") != RG3_CANDIDATE_ID:
         raise RefreezeV4ContractError("contract is not RG3")
-    return verify_refreeze_v4_contract(checked, execution_input)
+    return verify_refreeze_v4_contract(checked, execution_input, RG3_CANDIDATE_ID)
 
 
 def verify_dspb_refreeze_v4_contract(
@@ -420,7 +425,7 @@ def verify_dspb_refreeze_v4_contract(
     candidate = checked.get("candidate_manifest", {})
     if candidate.get("candidate_id") != DSPB_CANDIDATE_ID:
         raise RefreezeV4ContractError("contract is not DSPB")
-    return verify_refreeze_v4_contract(checked, execution_input)
+    return verify_refreeze_v4_contract(checked, execution_input, DSPB_CANDIDATE_ID)
 
 
 def verify_pll_refreeze_v4_contract(
@@ -430,7 +435,7 @@ def verify_pll_refreeze_v4_contract(
     candidate = checked.get("candidate_manifest", {})
     if candidate.get("candidate_id") != PLL_CANDIDATE_ID:
         raise RefreezeV4ContractError("contract is not PLL")
-    return verify_refreeze_v4_contract(checked, execution_input)
+    return verify_refreeze_v4_contract(checked, execution_input, PLL_CANDIDATE_ID)
 
 
 __all__ = (
