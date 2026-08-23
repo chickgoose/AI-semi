@@ -335,6 +335,16 @@ class Campaign108Tests(unittest.TestCase):
             campaign108, "evaluate_current_cav_registry_bounded", return_value=baseline
         ))
         stack.enter_context(mock.patch.object(
+            campaign108,
+            "_invoke_candidate_phase",
+            side_effect=lambda mode, candidate_id, dataset, native_path,
+            adapter_sha, neutral_sha, expected_runtime=None:
+            campaign108._execute_candidate_phase(
+                mode, candidate_id, dataset, native_path,
+                adapter_sha, neutral_sha,
+            ),
+        ))
+        stack.enter_context(mock.patch.object(
             campaign108, "_project_native_output", side_effect=projector
         ))
         stack.enter_context(mock.patch.object(

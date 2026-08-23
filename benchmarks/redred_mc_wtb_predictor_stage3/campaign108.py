@@ -17,6 +17,8 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
+import subprocess
 import sys
 from types import MappingProxyType
 from typing import Callable, Dict, Mapping, Optional, Sequence, Tuple
@@ -32,7 +34,10 @@ from benchmarks.redred_mc_wtb_so3_axis_audit.stage3_new108_adapter import (
     build_locked_stage3_new108_adapter,
     verify_stage3_new108_adapter,
 )
-from benchmarks.redred_mc_wtb_stage4_contract import canonical_sha256
+from benchmarks.redred_mc_wtb_stage4_contract import (
+    canonical_json_bytes,
+    canonical_sha256,
+)
 
 from . import candidate_authority, dspb_output, pll_output, rg3_output, screen108
 
@@ -49,6 +54,15 @@ GENERATOR_EVIDENCE_SCHEMA = (
     "redred.mc_wtb_predictor_stage3.campaign108_adapter_dispatch/v5"
 )
 REPLAY_SCHEMA = "redred.mc_wtb_predictor_stage3.campaign108_replay/v3"
+PHASE_REQUEST_SCHEMA = (
+    "redred.mc_wtb_predictor_stage3.campaign_phase_request/v1"
+)
+PHASE_RESPONSE_SCHEMA = (
+    "redred.mc_wtb_predictor_stage3.campaign_phase_response/v1"
+)
+PHASE_RUNTIME_SCHEMA = (
+    "redred.mc_wtb_predictor_stage3.campaign_phase_runtime/v1"
+)
 
 RG3_ID = candidate_authority.candidate_native_id("RG3")
 DSPB_ID = candidate_authority.candidate_native_id("DSPB")
@@ -56,6 +70,17 @@ SO3_PLL_ID = candidate_authority.candidate_native_id("PLL")
 FROZEN_CANDIDATE_IDS = (RG3_ID, DSPB_ID, SO3_PLL_ID)
 
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
+_PHASE_WORKER_PATH = Path(__file__).resolve().with_name(
+    "campaign_phase_child.py"
+)
+_PHASE_TIMEOUT_SECONDS = 600
+_PHASE_ENVIRONMENT = {"LANG": "C", "LC_ALL": "C", "TZ": "UTC"}
+_PHASE_RESPONSE_FIELDS = frozenset((
+    "schema", "mode", "candidate_id", "adapter_aggregate_sha256",
+    "neutral_input_sha256", "native_output_size_bytes",
+    "native_output_bytes_sha256", "native_output_semantic_sha256",
+    "runtime_manifest", "runtime_manifest_sha256", "aggregate_sha256",
+))
 
 _FAILURE_STAGES = frozenset((
     "CAMPAIGN_AUTHORITY_SEAL",
@@ -155,6 +180,24 @@ def _read_bytes(path: Path, where: str) -> bytes:
         return Path(path).read_bytes()
     except OSError as exc:
         raise Campaign108Error("cannot read %s" % where) from exc
+
+
+def _read_regular_bytes(path: Path, where: str) -> bytes:
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_CLOEXEC", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+    )
+    try:
+        descriptor = os.open(str(path), flags)
+        with os.fdopen(descriptor, "rb") as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                raise Campaign108Error("%s is not a regular file" % where)
+            return stream.read()
+    except Campaign108Error:
+        raise
+    except OSError as exc:
+        raise Campaign108Error("cannot read regular %s" % where) from exc
 
 
 def _sha256_bytes(payload: bytes) -> str:
@@ -342,6 +385,232 @@ def _compact_neutral_baseline_view(
     finally:
         del compact
         gc.collect()
+
+
+def _phase_runtime_manifest() -> Mapping[str, object]:
+    executable = Path(sys.executable).resolve()
+    return {
+        "schema": PHASE_RUNTIME_SCHEMA,
+        "python_executable_path": str(executable),
+        "python_executable_sha256": hashlib.sha256(
+            executable.read_bytes()
+        ).hexdigest(),
+        "python_executable_size_bytes": executable.stat().st_size,
+        "python_version": sys.version,
+        "python_implementation": sys.implementation.name,
+        "python_cache_tag": sys.implementation.cache_tag,
+        "isolated": True,
+        "no_site": True,
+        "dont_write_bytecode": True,
+        "repository_root": str(_repo_root()),
+        "worker_path": str(_PHASE_WORKER_PATH),
+        "worker_sha256": _sha256_bytes(
+            _read_bytes(_PHASE_WORKER_PATH, "campaign phase worker")
+        ),
+    }
+
+
+def _phase_request(
+    mode: str,
+    candidate_id: str,
+    dataset_directory: Path,
+    native_output_path: Path,
+    adapter_aggregate_sha256: str,
+    neutral_input_sha256: str,
+    runtime: Mapping[str, object],
+) -> Mapping[str, object]:
+    if mode not in ("production", "verification"):
+        raise Campaign108Error("candidate phase mode is not fixed dispatch")
+    body = {
+        "schema": PHASE_REQUEST_SCHEMA,
+        "mode": mode,
+        "candidate_id": _candidate(candidate_id).candidate_id,
+        "dataset_directory": str(Path(dataset_directory).resolve()),
+        "native_output_path": str(Path(native_output_path).resolve()),
+        "expected_adapter_aggregate_sha256": _sha256(
+            adapter_aggregate_sha256, "phase adapter aggregate"
+        ),
+        "expected_neutral_input_sha256": _sha256(
+            neutral_input_sha256, "phase neutral input"
+        ),
+        "expected_runtime_manifest": dict(runtime),
+        "expected_runtime_manifest_sha256": canonical_sha256(runtime),
+    }
+    return dict(body, request_sha256=canonical_sha256(body))
+
+
+def _verify_phase_response(
+    value: object,
+    mode: str,
+    candidate_id: str,
+    adapter_aggregate_sha256: str,
+    neutral_input_sha256: str,
+    runtime: Mapping[str, object],
+) -> Mapping[str, object]:
+    if not isinstance(value, Mapping):
+        raise Campaign108Error("candidate phase response must be an object")
+    response = dict(value)
+    if frozenset(response) != _PHASE_RESPONSE_FIELDS:
+        raise Campaign108Error("candidate phase response fields are not exact")
+    unsigned = dict(response)
+    supplied = unsigned.pop("aggregate_sha256", None)
+    if supplied != canonical_sha256(unsigned):
+        raise Campaign108Error("candidate phase response seal differs")
+    if (
+        response.get("schema") != PHASE_RESPONSE_SCHEMA
+        or response.get("mode") != mode
+        or response.get("candidate_id") != candidate_id
+        or response.get("adapter_aggregate_sha256")
+        != adapter_aggregate_sha256
+        or response.get("neutral_input_sha256") != neutral_input_sha256
+        or response.get("runtime_manifest") != runtime
+        or response.get("runtime_manifest_sha256") != canonical_sha256(runtime)
+        or type(response.get("native_output_size_bytes")) is not int
+        or response["native_output_size_bytes"] <= 0
+    ):
+        raise Campaign108Error("candidate phase response binding differs")
+    for field in (
+        "native_output_bytes_sha256", "native_output_semantic_sha256",
+        "runtime_manifest_sha256",
+    ):
+        _sha256(response.get(field), "candidate phase %s" % field)
+    return response
+
+
+def _invoke_candidate_phase(
+    mode: str,
+    candidate_id: str,
+    dataset_directory: Path,
+    native_output_path: Path,
+    adapter_aggregate_sha256: str,
+    neutral_input_sha256: str,
+    expected_runtime: Optional[Mapping[str, object]] = None,
+) -> Mapping[str, object]:
+    """Invoke one fixed candidate phase and accept only a compact response."""
+
+    runtime = (
+        _phase_runtime_manifest()
+        if expected_runtime is None else dict(expected_runtime)
+    )
+    request = _phase_request(
+        mode, candidate_id, dataset_directory, native_output_path,
+        adapter_aggregate_sha256, neutral_input_sha256, runtime,
+    )
+    command = (
+        str(Path(sys.executable).resolve()), "-I", "-S", "-B",
+        str(_PHASE_WORKER_PATH), mode,
+    )
+    try:
+        completed = subprocess.run(
+            command,
+            input=canonical_json_bytes(request),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            cwd=str(_repo_root()),
+            env=dict(_PHASE_ENVIRONMENT),
+            timeout=_PHASE_TIMEOUT_SECONDS,
+            check=False,
+            close_fds=True,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise Campaign108Error("candidate phase failed or timed out") from exc
+    if completed.returncode != 0:
+        raise Campaign108Error("candidate phase returned nonzero")
+    if completed.stderr != b"":
+        raise Campaign108Error("candidate phase wrote stderr")
+    if not completed.stdout:
+        raise Campaign108Error("candidate phase wrote empty stdout")
+    try:
+        response = json.loads(completed.stdout.decode("utf-8"))
+    except (UnicodeError, ValueError) as exc:
+        raise Campaign108Error("candidate phase stdout is not JSON") from exc
+    if canonical_json_bytes(response) != completed.stdout:
+        raise Campaign108Error("candidate phase stdout is noncanonical")
+    return _verify_phase_response(
+        response, mode, candidate_id, adapter_aggregate_sha256,
+        neutral_input_sha256, runtime,
+    )
+
+
+def _execute_candidate_phase(
+    mode: str,
+    candidate_id: str,
+    dataset_directory: Path,
+    native_output_path: Path,
+    expected_adapter_aggregate_sha256: str,
+    expected_neutral_input_sha256: str,
+) -> Mapping[str, object]:
+    """Execute one phase locally; production and verification use new processes."""
+
+    if mode not in ("production", "verification"):
+        raise Campaign108Error("candidate phase mode is not fixed dispatch")
+    spec = _candidate(candidate_id)
+    path = Path(native_output_path)
+    expected_path = _artifact_paths(path.parent, candidate_id)["native_output"]
+    if (
+        path.resolve() != expected_path.resolve()
+        or path.parent.is_symlink()
+        or not path.parent.is_dir()
+    ):
+        raise Campaign108Error("candidate phase native-output path differs")
+
+    bundle = _build_verified_stage3_adapter(Path(dataset_directory))
+    neutral = _neutral_view(bundle)
+    baseline = _compact_neutral_baseline_view(neutral)
+    neutral_digest = _neutral_projection_sha256(neutral)
+    adapter_digest = str(neutral.provenance_seal["aggregate_sha256"])
+    if (
+        adapter_digest != expected_adapter_aggregate_sha256
+        or neutral_digest != expected_neutral_input_sha256
+        or baseline.neutral_input_sha256 != neutral_digest
+    ):
+        raise Campaign108Error("candidate phase neutral binding differs")
+
+    if mode == "verification":
+        if path.is_symlink() or not path.is_file():
+            raise Campaign108Error("production native output is missing or aliased")
+        production_bytes = _read_regular_bytes(
+            path, "production native output"
+        )
+        production_value = _read_json_bytes(
+            production_bytes, "production native output"
+        )
+        production = _validate_native_output(
+            production_value, spec, neutral, baseline
+        )
+        if _json_bytes(production) != production_bytes:
+            raise Campaign108Error("production native output bytes are noncanonical")
+        production_semantic = str(production["aggregate_sha256"])
+        production_bytes_sha = _sha256_bytes(production_bytes)
+        production_size = len(production_bytes)
+        del production_value, production
+        gc.collect()
+
+    produced = spec.adapter(neutral, baseline)
+    output = _validate_native_output(produced, spec, neutral, baseline)
+    output_bytes = _json_bytes(output)
+    output_semantic = str(output["aggregate_sha256"])
+    output_bytes_sha = _sha256_bytes(output_bytes)
+    output_size = len(output_bytes)
+
+    if mode == "production":
+        _exclusive_write(path, output_bytes, "rich native output")
+    elif (
+        output_bytes != production_bytes
+        or output_bytes_sha != production_bytes_sha
+        or output_semantic != production_semantic
+        or output_size != production_size
+    ):
+        raise Campaign108Error(
+            "verifier replay rich output is not byte-identical"
+        )
+    return {
+        "adapter_aggregate_sha256": adapter_digest,
+        "neutral_input_sha256": neutral_digest,
+        "native_output_size_bytes": output_size,
+        "native_output_bytes_sha256": output_bytes_sha,
+        "native_output_semantic_sha256": output_semantic,
+    }
 
 
 def _dispatch_rg3(
@@ -1149,17 +1418,24 @@ def _run_campaign108_attempt(
     neutral_digest = _neutral_projection_sha256(neutral)
     if neutral_digest != baseline.neutral_input_sha256:
         raise Campaign108Error("neutral source binding differs from baseline")
+    adapter_digest = str(neutral.provenance_seal["aggregate_sha256"])
+    phase_runtime = _phase_runtime_manifest()
 
     progress.failure_stage = "PRODUCTION_ADAPTER"
-    produced = spec.adapter(neutral, baseline)
-    progress.failure_stage = "NATIVE_OUTPUT_VALIDATE"
-    native_output = _validate_native_output(produced, spec, neutral, baseline)
-    native_bytes = _json_bytes(native_output)
-    native_digest = _sha256(
-        native_output.get("aggregate_sha256"), "native output digest"
+    production_phase = _invoke_candidate_phase(
+        "production", candidate_id, Path(dataset_directory),
+        paths["native_output"], adapter_digest, neutral_digest,
+        phase_runtime,
     )
+    progress.failure_stage = "NATIVE_OUTPUT_VALIDATE"
+    if (
+        paths["native_output"].is_symlink()
+        or not paths["native_output"].is_file()
+        or paths["native_output"].stat().st_size
+        != production_phase["native_output_size_bytes"]
+    ):
+        raise Campaign108Error("production native-output artifact differs")
     progress.failure_stage = "NATIVE_OUTPUT_SEAL"
-    _exclusive_write(paths["native_output"], native_bytes, "rich native output")
     progress.native_output_sealed = True
 
     progress.failure_stage = "PRE_REPLAY_INTEGRITY"
@@ -1167,15 +1443,46 @@ def _run_campaign108_attempt(
     _check_unchanged(cncp_file, cncp_bytes, "CNCP")
     _check_unchanged(Path(__file__), campaign_bytes, "campaign runner")
     _check_authority_unchanged(authority, source_snapshots)
+    if _phase_runtime_manifest() != phase_runtime:
+        raise Campaign108Error("candidate phase runtime changed after production")
     if _neutral_projection_sha256(_neutral_view(bundle)) != neutral_digest:
         raise Campaign108Error("neutral source changed after production execution")
 
     progress.failure_stage = "VERIFICATION_REPLAY"
-    replayed = spec.adapter(neutral, baseline)
-    replay_output = _validate_native_output(replayed, spec, neutral, baseline)
-    replay_bytes = _json_bytes(replay_output)
-    if replay_bytes != native_bytes:
+    verification_phase = _invoke_candidate_phase(
+        "verification", candidate_id, Path(dataset_directory),
+        paths["native_output"], adapter_digest, neutral_digest,
+        phase_runtime,
+    )
+    if any(
+        verification_phase[field] != production_phase[field]
+        for field in (
+            "native_output_size_bytes", "native_output_bytes_sha256",
+            "native_output_semantic_sha256",
+        )
+    ):
         raise Campaign108Error("verifier replay rich output is not byte-identical")
+
+    native_bytes = _read_regular_bytes(
+        paths["native_output"], "rich native output"
+    )
+    if (
+        len(native_bytes) != production_phase["native_output_size_bytes"]
+        or _sha256_bytes(native_bytes)
+        != production_phase["native_output_bytes_sha256"]
+    ):
+        raise Campaign108Error("production native-output artifact bytes differ")
+    native_value = _read_json_bytes(native_bytes, "rich native output")
+    native_output = _validate_native_output(
+        native_value, spec, neutral, baseline
+    )
+    if _json_bytes(native_output) != native_bytes:
+        raise Campaign108Error("rich native output bytes are noncanonical")
+    native_digest = _sha256(
+        native_output.get("aggregate_sha256"), "native output digest"
+    )
+    if native_digest != production_phase["native_output_semantic_sha256"]:
+        raise Campaign108Error("rich native output semantic digest differs")
     replay_body = {
         "schema": REPLAY_SCHEMA,
         "candidate_id": candidate_id,
@@ -1184,8 +1491,12 @@ def _run_campaign108_attempt(
         "mode": "verifier_replay",
         "neutral_input_sha256": neutral_digest,
         "adapter_execution_count": 2,
-        "production_native_bytes_sha256": _sha256_bytes(native_bytes),
-        "replay_native_bytes_sha256": _sha256_bytes(replay_bytes),
+        "production_native_bytes_sha256": production_phase[
+            "native_output_bytes_sha256"
+        ],
+        "replay_native_bytes_sha256": verification_phase[
+            "native_output_bytes_sha256"
+        ],
         "native_output_byte_identical": True,
         "replay_used_for_tuning": False,
         "replay_output_used_for_screen": False,
@@ -1200,6 +1511,8 @@ def _run_campaign108_attempt(
     _check_unchanged(cncp_file, cncp_bytes, "CNCP")
     _check_unchanged(Path(__file__), campaign_bytes, "campaign runner")
     _check_authority_unchanged(authority, source_snapshots)
+    if _phase_runtime_manifest() != phase_runtime:
+        raise Campaign108Error("candidate phase runtime changed during replay")
     _check_unchanged(paths["native_output"], native_bytes, "rich native output")
     if _neutral_projection_sha256(_neutral_view(bundle)) != neutral_digest:
         raise Campaign108Error("neutral source changed during verifier replay")

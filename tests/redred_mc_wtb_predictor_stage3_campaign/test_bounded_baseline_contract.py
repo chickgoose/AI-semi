@@ -212,6 +212,17 @@ class BoundedBaselineContractTests(unittest.TestCase):
                     wraps=shared_builder,
                 ))
                 stack.enter_context(mock.patch.object(
+                    campaign108,
+                    "_invoke_candidate_phase",
+                    side_effect=lambda mode, phase_candidate_id, dataset,
+                    native_path, adapter_sha, neutral_sha,
+                    expected_runtime=None:
+                    campaign108._execute_candidate_phase(
+                        mode, phase_candidate_id, dataset, native_path,
+                        adapter_sha, neutral_sha,
+                    ),
+                ))
+                stack.enter_context(mock.patch.object(
                     logical_cav_evaluator,
                     "evaluate_current_cav_registry",
                     side_effect=probe,
@@ -239,8 +250,8 @@ class BoundedBaselineContractTests(unittest.TestCase):
                     r"^[0-9a-f]{64}$",
                 )
 
-            bounded_call.assert_called_once()
-            probe.assert_complete()
+            self.assertEqual(bounded_call.call_count, 3)
+            probe.assert_complete(repetitions=3)
             paths = campaign108._artifact_paths(campaign_dir, candidate_id)
             self.assertEqual(paths["native_output"].read_bytes(), expected_native)
             replay = json.loads(paths["replay"].read_text(encoding="utf-8"))
