@@ -83,7 +83,7 @@ _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _PHASE_WORKER_PATH = Path(__file__).resolve().with_name(
     "campaign_phase_child.py"
 )
-_PHASE_TIMEOUT_SECONDS = 600
+_PHASE_TIMEOUT_SECONDS = 3600
 _PHASE_REQUEST_MAX_BYTES = 64 * 1024
 _PHASE_STDOUT_MAX_BYTES = 64 * 1024
 _PHASE_STDERR_MAX_BYTES = 8 * 1024

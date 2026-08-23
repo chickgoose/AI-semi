@@ -87,6 +87,21 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
         ):
             ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 8))
 
+    def test_phase_timeout_is_fixed_at_one_hour(self):
+        self.assertEqual(campaign108._PHASE_TIMEOUT_SECONDS, 3600)
+
+    def test_capped_subprocess_enforces_phase_timeout(self):
+        command = (
+            str(Path(sys.executable).resolve()), "-I", "-S", "-B", "-c",
+            "import time; time.sleep(60)",
+        )
+        with mock.patch.object(
+            campaign108, "_PHASE_TIMEOUT_SECONDS", 0.05
+        ), self.assertRaises(subprocess.TimeoutExpired) as raised:
+            campaign108._run_capped_subprocess(command, b"")
+        self.assertEqual(raised.exception.cmd, command)
+        self.assertEqual(raised.exception.timeout, 0.05)
+
     def test_fixed_subprocess_command_environment_and_compact_response(self):
         runtime = campaign108._phase_runtime_manifest()
         context = _context()
@@ -133,7 +148,9 @@ class CampaignPhaseIsolationTests(unittest.TestCase):
                 )
         with mock.patch.object(
             campaign108, "_run_capped_subprocess",
-            side_effect=subprocess.TimeoutExpired(("python",), 600),
+            side_effect=subprocess.TimeoutExpired(
+                ("python",), campaign108._PHASE_TIMEOUT_SECONDS
+            ),
         ), self.assertRaises(campaign108.Campaign108Error):
             campaign108._invoke_candidate_phase(
                 "production", campaign108.RG3_ID, Path("dataset"),
