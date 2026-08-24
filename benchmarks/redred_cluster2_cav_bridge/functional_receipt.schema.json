@@ -1,6 +1,7 @@
 {
   "$id": "https://redred.invalid/schemas/cluster2_cav_functional_assay_receipt_v1.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "The Python validator is authoritative for file existence and SHA verification, Git binding, JSONL replay, cross-field arithmetic, ordering, population equality, recomputed distributions, grid ranges, and the result seal. This schema mirrors all constraints expressible without filesystem access or JSON-Schema $data references.",
   "additionalProperties": false,
   "properties": {
     "schema": {"const": "redred.cluster2_cav_bridge.functional_assay_receipt/v1"},
@@ -66,6 +67,7 @@
       "type": "object"
     },
     "native_latency_sidecar": {"$ref": "#/$defs/nativeLatencySidecar"},
+    "artifact_verification": {"$ref": "#/$defs/artifactVerification"},
     "claim_scope": {"$ref": "#/$defs/claimScope"},
     "result_seal": {
       "additionalProperties": false,
@@ -86,6 +88,7 @@
     "paths",
     "cross_path_invariants",
     "native_latency_sidecar",
+    "artifact_verification",
     "claim_scope",
     "result_seal"
   ],
@@ -95,8 +98,23 @@
       "if": {"properties": {"status": {"const": "COMPLETE"}}},
       "then": {
         "properties": {
+          "artifact_verification": {
+            "properties": {
+              "status": {"const": "VERIFIED"},
+              "artifact_root_mode": {"const": "CALLER_SUPPLIED_DIRECTORY"},
+              "verified_file_count": {"minimum": 1},
+              "bridge_commit_source": {"enum": ["CURRENT_REPOSITORY_HEAD", "CALLER_SUPPLIED_AUTHORITY"]},
+              "source_population_recomputed": {"const": true},
+              "transport_population_recomputed": {"const": true},
+              "path_results_recomputed": {"const": true},
+              "native_latency_recomputed": {"const": true},
+              "world_grid_recomputed": {"const": true}
+            }
+          },
           "claim_scope": {
             "properties": {
+              "actual_rtl_transport": {"const": "PASS_BOUND_NATIVE_OBSERVATION"},
+              "observational_latency_sidecar": {"const": "PASS_OBSERVATIONAL_ONLY"},
               "software_cav_functional": {"const": "PASS_BOUND_SOFTWARE_ASSAY"}
             }
           }
@@ -107,8 +125,23 @@
       "if": {"properties": {"status": {"const": "HOLD"}}},
       "then": {
         "properties": {
+          "artifact_verification": {
+            "properties": {
+              "status": {"const": "NOT_RUN"},
+              "artifact_root_mode": {"const": "NOT_RUN"},
+              "verified_file_count": {"const": 0},
+              "bridge_commit_source": {"const": "NOT_RUN"},
+              "source_population_recomputed": {"const": false},
+              "transport_population_recomputed": {"const": false},
+              "path_results_recomputed": {"const": false},
+              "native_latency_recomputed": {"const": false},
+              "world_grid_recomputed": {"const": false}
+            }
+          },
           "claim_scope": {
             "properties": {
+              "actual_rtl_transport": {"const": "HOLD_ARTIFACT_VERIFICATION_NOT_RUN"},
+              "observational_latency_sidecar": {"const": "HOLD_ARTIFACT_VERIFICATION_NOT_RUN"},
               "software_cav_functional": {"const": "HOLD_NOT_EXECUTED"}
             }
           }
@@ -121,7 +154,8 @@
     "relativePath": {
       "allOf": [
         {"not": {"pattern": "(^|/)\\.\\.?(/|$)"}},
-        {"not": {"pattern": "^/|\\\\"}}
+        {"not": {"pattern": "^/|\\\\"}},
+        {"not": {"pattern": "//|\\u0000"}}
       ],
       "minLength": 1,
       "type": "string"
@@ -197,7 +231,17 @@
             "line_endings": {"enum": ["LF", "CRLF"]}
           },
           "required": ["path", "raw_sha256", "canonical_semantic_lf_sha256", "line_endings"],
-          "type": "object"
+          "type": "object",
+          "allOf": [
+            {
+              "if": {"properties": {"line_endings": {"const": "LF"}}},
+              "then": {"properties": {"raw_sha256": {"const": "850049ea794fa80295ca9c0023d5549f2b7a8557776f37355b277aaccfde25ea"}}}
+            },
+            {
+              "if": {"properties": {"line_endings": {"const": "CRLF"}}},
+              "then": {"properties": {"raw_sha256": {"const": "a50866f95430e3fe8d8af775c2e9692353e1e6bc9a1ecfedfed620143be48313"}}}
+            }
+          ]
         },
         "artifacts": {
           "additionalProperties": false,
@@ -251,9 +295,9 @@
           "properties": {
             "python_implementation": {"const": "CPython"},
             "python_version": {"pattern": "^3\\.(8|9|1[0-9])\\.[0-9]+$", "type": "string"},
-            "executable_sha256": {"$ref": "#/$defs/sha256"}
+            "executable": {"$ref": "#/$defs/artifact"}
           },
-          "required": ["python_implementation", "python_version", "executable_sha256"],
+          "required": ["python_implementation", "python_version", "executable"],
           "type": "object"
         }
       },
@@ -298,31 +342,51 @@
       "required": ["WORLD", "SENSOR_FIXED"],
       "type": "object"
     },
-    "coordinateRange": {
-      "items": {"minimum": 0, "type": "integer"},
+    "xRange": {
+      "items": {"maximum": 511, "minimum": 0, "type": "integer"},
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+    },
+    "yRange": {
+      "items": {"maximum": 255, "minimum": 0, "type": "integer"},
+      "maxItems": 2,
+      "minItems": 2,
+      "type": "array"
+    },
+    "indexRange": {
+      "items": {"maximum": 131071, "minimum": 0, "type": "integer"},
       "maxItems": 2,
       "minItems": 2,
       "type": "array"
     },
     "worldGrid": {
+      "$comment": "Python additionally enforces row_count + excluded_sensor_fixed_count = 8503, ordered lower/upper ranges, artifact SHA equality, and recomputed row statistics.",
       "additionalProperties": false,
       "properties": {
+        "artifact": {"$ref": "#/$defs/artifact"},
         "width": {"const": 512},
         "height": {"const": 256},
         "cell_count": {"const": 131072},
         "coordinate_convention": {"const": "WORLD_XYZ_ACTIVE_RAY;azimuth=atan2(+Y,+X)_range[-pi,pi);elevation=atan2(+Z,hypot(X,Y))_range[-pi/2,pi/2];x=azimuth_bins_from_-pi_seam_increasing;y=elevation_bins_north_to_south;exact_poles_x=0;index=row_major_y_times_width_plus_x"},
+        "input_coordinate_frame": {"const": "WORLD"},
+        "excluded_coordinate_frame": {"const": "SENSOR_FIXED"},
+        "excluded_sensor_fixed_count": {"maximum": 8503, "minimum": 0, "type": "integer"},
         "row_order": {"const": "source_ordinal"},
-        "row_count": {"const": 8503},
+        "row_count": {"maximum": 8503, "minimum": 1, "type": "integer"},
+        "ordered_event_ids_sha256": {"$ref": "#/$defs/sha256"},
         "coordinate_rows_sha256": {"$ref": "#/$defs/sha256"},
         "unique_cell_count": {"maximum": 8503, "minimum": 1, "type": "integer"},
         "collision_excess_events": {"maximum": 8502, "minimum": 0, "type": "integer"},
-        "x_range_inclusive": {"$ref": "#/$defs/coordinateRange"},
-        "y_range_inclusive": {"$ref": "#/$defs/coordinateRange"},
-        "index_range_inclusive": {"$ref": "#/$defs/coordinateRange"}
+        "x_range_inclusive": {"$ref": "#/$defs/xRange"},
+        "y_range_inclusive": {"$ref": "#/$defs/yRange"},
+        "index_range_inclusive": {"$ref": "#/$defs/indexRange"}
       },
       "required": [
-        "width", "height", "cell_count", "coordinate_convention", "row_order",
-        "row_count", "coordinate_rows_sha256", "unique_cell_count",
+        "artifact", "width", "height", "cell_count", "coordinate_convention",
+        "input_coordinate_frame", "excluded_coordinate_frame",
+        "excluded_sensor_fixed_count", "row_order", "row_count",
+        "ordered_event_ids_sha256", "coordinate_rows_sha256", "unique_cell_count",
         "collision_excess_events", "x_range_inclusive", "y_range_inclusive",
         "index_range_inclusive"
       ],
@@ -388,6 +452,7 @@
       "type": "object"
     },
     "nativeLatencySidecar": {
+      "$comment": "Python additionally parses all 8503 canonical JSONL rows and recomputes IDs, order, latency arithmetic, SHA bindings, and distributions.",
       "additionalProperties": false,
       "properties": {
         "schema": {"const": "redred.cluster2_cav_bridge.native_latency_sidecar/v1"},
@@ -413,8 +478,8 @@
     "claimScope": {
       "additionalProperties": false,
       "properties": {
-        "actual_rtl_transport": {"const": "PASS_BOUND_NATIVE_OBSERVATION"},
-        "observational_latency_sidecar": {"const": "PASS_OBSERVATIONAL_ONLY"},
+        "actual_rtl_transport": {"enum": ["PASS_BOUND_NATIVE_OBSERVATION", "HOLD_ARTIFACT_VERIFICATION_NOT_RUN"]},
+        "observational_latency_sidecar": {"enum": ["PASS_OBSERVATIONAL_ONLY", "HOLD_ARTIFACT_VERIFICATION_NOT_RUN"]},
         "software_cav_functional": {"enum": ["PASS_BOUND_SOFTWARE_ASSAY", "HOLD_NOT_EXECUTED"]},
         "three_view_geometry": {"const": "IDENTICAL_OCCURRENCE_TIME_SOFTWARE_GEOMETRY"},
         "latency_affected_cav_quality": {"const": "HOLD_NOT_EVALUATED"},
@@ -428,6 +493,27 @@
         "software_cav_functional", "three_view_geometry",
         "latency_affected_cav_quality", "rtl_cav_functional", "rtl_ppa",
         "wire_complete_aer_payload", "world_grid"
+      ],
+      "type": "object"
+    },
+    "artifactVerification": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {"enum": ["VERIFIED", "NOT_RUN"]},
+        "artifact_root_mode": {"enum": ["CALLER_SUPPLIED_DIRECTORY", "NOT_RUN"]},
+        "verified_file_count": {"minimum": 0, "type": "integer"},
+        "bridge_commit_source": {"enum": ["CURRENT_REPOSITORY_HEAD", "CALLER_SUPPLIED_AUTHORITY", "NOT_RUN"]},
+        "source_population_recomputed": {"type": "boolean"},
+        "transport_population_recomputed": {"type": "boolean"},
+        "path_results_recomputed": {"type": "boolean"},
+        "native_latency_recomputed": {"type": "boolean"},
+        "world_grid_recomputed": {"type": "boolean"}
+      },
+      "required": [
+        "status", "artifact_root_mode", "verified_file_count",
+        "bridge_commit_source", "source_population_recomputed",
+        "transport_population_recomputed", "path_results_recomputed",
+        "native_latency_recomputed", "world_grid_recomputed"
       ],
       "type": "object"
     }

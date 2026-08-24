@@ -10,12 +10,20 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import math
-from pathlib import PurePosixPath
+import os
+from pathlib import Path, PurePosixPath
 import re
-from typing import Dict, Mapping, Tuple
+import stat
+import subprocess
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
-from .contract import canonical_json_bytes
+from .contract import (
+    canonical_json_bytes,
+    validate_source_event,
+    validate_transport_outcome,
+)
 from .world_grid import COORDINATE_CONVENTION
 
 
@@ -34,6 +42,12 @@ SIDECAR_SCHEMA = "redred.cluster2_cav_bridge.native_latency_sidecar/v1"
 SIDECAR_ORDER = "retire_cycle,retire_native_lane,retire_col,event_id"
 SIDECAR_SEMANTICS = "TRANSPORT_LATENCY_INJECTION_NOT_PHYSICAL_REPLAY"
 NATIVE_CLOCK_PERIOD_PS = 2000
+PATH_RESULT_SCHEMA = "redred.cluster2_cav_bridge.functional_path_result/v1"
+GRID_ROW_SCHEMA = "redred.cluster2_cav_bridge.world_grid_row/v1"
+SIDECAR_ROW_SCHEMA = "redred.cluster2_cav_bridge.native_latency_row/v1"
+MAX_CAPTURE_BYTES = 128 * 1024 * 1024
+MAX_NATIVE_CYCLE = (1 << 63) - 1
+MAX_SERIALIZED_NS = (1 << 64) - 1
 PINNED_NATIVE_RECEIPT_PATH = (
     "benchmarks/redred_cluster2_cav_bridge/server_native_observation_receipt.json"
 )
@@ -90,7 +104,8 @@ _GIT_SHA = re.compile(r"[0-9a-f]{40}\Z")
 _TOP_FIELDS = frozenset((
     "schema", "status", "input_authority", "common_population",
     "path_order", "paths", "cross_path_invariants",
-    "native_latency_sidecar", "claim_scope", "result_seal",
+    "native_latency_sidecar", "artifact_verification", "claim_scope",
+    "result_seal",
 ))
 _BODY_FIELDS = _TOP_FIELDS - {"result_seal"}
 _INPUT_FIELDS = frozenset((
@@ -102,7 +117,7 @@ _CYCLEMASK_FIELDS = frozenset((
 ))
 _ARTIFACT_FIELDS = frozenset(("path", "sha256"))
 _RUNTIME_FIELDS = frozenset((
-    "python_implementation", "python_version", "executable_sha256",
+    "python_implementation", "python_version", "executable",
 ))
 _COMMON_FIELDS = frozenset((
     "source_events", "delivered_events", "overrun_events",
@@ -128,8 +143,10 @@ _MODE_FIELDS = frozenset((
 ))
 _FRAME_FIELDS = frozenset(("WORLD", "SENSOR_FIXED"))
 _GRID_FIELDS = frozenset((
-    "width", "height", "cell_count", "coordinate_convention", "row_order",
-    "row_count", "coordinate_rows_sha256", "unique_cell_count",
+    "artifact", "width", "height", "cell_count", "coordinate_convention",
+    "input_coordinate_frame", "excluded_coordinate_frame",
+    "excluded_sensor_fixed_count", "row_order", "row_count",
+    "ordered_event_ids_sha256", "coordinate_rows_sha256", "unique_cell_count",
     "collision_excess_events", "x_range_inclusive", "y_range_inclusive",
     "index_range_inclusive",
 ))
@@ -156,6 +173,25 @@ _CLAIM_FIELDS = frozenset((
     "wire_complete_aer_payload", "world_grid",
 ))
 _SEAL_FIELDS = frozenset(("algorithm", "sha256"))
+_ARTIFACT_VERIFICATION_FIELDS = frozenset((
+    "status", "artifact_root_mode", "verified_file_count",
+    "bridge_commit_source", "source_population_recomputed",
+    "transport_population_recomputed", "path_results_recomputed",
+    "native_latency_recomputed", "world_grid_recomputed",
+))
+_PATH_RESULT_ARTIFACT_FIELDS = frozenset((
+    "schema", "path_id", "population_count", "ordered_event_ids_sha256",
+    "projected_neutral_population_sha256", "matched_evaluation", "cav",
+    "world_grid_coordinate_rows_sha256",
+))
+_PATH_RESULT_MATCHED_FIELDS = _MATCHED_FIELDS - {"result_artifact"}
+_GRID_ROW_FIELDS = frozenset(("schema", "event_id", "x", "y", "index"))
+_SIDECAR_ROW_FIELDS = frozenset((
+    "schema", "event_id", "source_ordinal", "retire_ordinal",
+    "occurrence_cycle", "retire_cycle", "latency_cycles",
+    "event_timestamp_ns", "latency_ns", "latency_injected_timestamp_ns",
+    "semantics_label", "retire_native_lane", "retire_row", "retire_col",
+))
 
 
 class FunctionalReceiptError(ValueError):
@@ -189,7 +225,7 @@ def _sha256(value: object, where: str) -> str:
 
 
 def _relative_path(value: object, where: str) -> str:
-    if type(value) is not str or not value or "\\" in value:
+    if type(value) is not str or not value or "\\" in value or "\x00" in value:
         _fail("%s must be a normalized relative POSIX path" % where)
     path = PurePosixPath(value)
     if path.is_absolute() or value != path.as_posix() or any(
@@ -290,7 +326,7 @@ def _validate_input_authority(value: object) -> Mapping[str, object]:
         r"3\.(8|9|1[0-9])\.[0-9]+", runtime["python_version"]
     ):
         _fail("runtime version must identify supported Python 3")
-    _sha256(runtime["executable_sha256"], "runtime executable SHA-256")
+    _artifact(runtime["executable"], "runtime executable")
     return authority
 
 
@@ -334,27 +370,38 @@ def _validate_distribution(value: object, where: str) -> Mapping[str, object]:
     return row
 
 
-def _validate_grid(value: object, where: str) -> Mapping[str, object]:
+def _validate_grid(
+    value: object, where: str, world_count: int, sensor_fixed_count: int
+) -> Mapping[str, object]:
     grid = _mapping(value, _GRID_FIELDS, where)
+    _artifact(grid["artifact"], "%s artifact" % where)
     expected_scalars = {
         "width": GRID_WIDTH,
         "height": GRID_HEIGHT,
         "cell_count": GRID_CELL_COUNT,
         "coordinate_convention": COORDINATE_CONVENTION,
+        "input_coordinate_frame": "WORLD",
+        "excluded_coordinate_frame": "SENSOR_FIXED",
+        "excluded_sensor_fixed_count": sensor_fixed_count,
         "row_order": "source_ordinal",
-        "row_count": POPULATION_COUNT,
+        "row_count": world_count,
     }
     for field, expected in expected_scalars.items():
         if grid[field] != expected or type(grid[field]) is not type(expected):
             _fail("%s %s differs" % (where, field))
-    _sha256(grid["coordinate_rows_sha256"], "%s coordinate digest" % where)
+    _sha256(grid["ordered_event_ids_sha256"], "%s ordered event IDs" % where)
+    coordinate_digest = _sha256(
+        grid["coordinate_rows_sha256"], "%s coordinate digest" % where
+    )
+    if coordinate_digest != grid["artifact"]["sha256"]:  # type: ignore[index]
+        _fail("%s coordinate digest differs from artifact bytes" % where)
     unique = _nonnegative_int(grid["unique_cell_count"], "%s unique cells" % where)
-    if not 1 <= unique <= POPULATION_COUNT:
+    if not 1 <= unique <= world_count:
         _fail("%s unique cells lie outside the population" % where)
     collisions = _nonnegative_int(
         grid["collision_excess_events"], "%s collision excess" % where
     )
-    if collisions != POPULATION_COUNT - unique:
+    if collisions != world_count - unique:
         _fail("%s collision accounting differs" % where)
     _range(grid["x_range_inclusive"], GRID_WIDTH - 1, "%s x range" % where)
     _range(grid["y_range_inclusive"], GRID_HEIGHT - 1, "%s y range" % where)
@@ -421,7 +468,9 @@ def _validate_path(
         _fail("%s WORLD count differs from corrected CAV modes" % path_id)
     if fixed != mode_values["sensor_fixed_bypass"]:
         _fail("%s bypass count differs from SENSOR_FIXED" % path_id)
-    _validate_grid(row["world_grid"], "%s world grid" % path_id)
+    _validate_grid(
+        row["world_grid"], "%s world grid" % path_id, world, fixed
+    )
     return row
 
 
@@ -458,9 +507,14 @@ def _validate_cross_path(
         canonical = {_canonical_sha256(row["cav"][field]) for row in rows}  # type: ignore[index]
         if len(canonical) != 1:
             _fail("cross-path CAV %s differs" % field)
-    canonical_grids = {_canonical_sha256(row["world_grid"]) for row in rows}
-    if len(canonical_grids) != 1:
-        _fail("cross-path world-grid result differs")
+    grid_fields = _GRID_FIELDS - {"artifact"}
+    for field in grid_fields:
+        values = {
+            _canonical_sha256(row["world_grid"][field])  # type: ignore[index]
+            for row in rows
+        }
+        if len(values) != 1:
+            _fail("cross-path world-grid %s differs" % field)
 
 
 def _validate_sidecar(
@@ -495,8 +549,6 @@ def _validate_sidecar(
 def _validate_claims(value: object, status: str) -> Mapping[str, object]:
     claims = _mapping(value, _CLAIM_FIELDS, "claim scope")
     fixed = {
-        "actual_rtl_transport": "PASS_BOUND_NATIVE_OBSERVATION",
-        "observational_latency_sidecar": "PASS_OBSERVATIONAL_ONLY",
         "three_view_geometry": "IDENTICAL_OCCURRENCE_TIME_SOFTWARE_GEOMETRY",
         "latency_affected_cav_quality": "HOLD_NOT_EVALUATED",
         "rtl_cav_functional": "HOLD_NOT_EVALUATED",
@@ -513,7 +565,539 @@ def _validate_claims(value: object, status: str) -> Mapping[str, object]:
         claims["software_cav_functional"], expected_software,
         "software functional claim for receipt status",
     )
+    expected_actual = (
+        "PASS_BOUND_NATIVE_OBSERVATION"
+        if status == "COMPLETE"
+        else "HOLD_ARTIFACT_VERIFICATION_NOT_RUN"
+    )
+    expected_sidecar = (
+        "PASS_OBSERVATIONAL_ONLY"
+        if status == "COMPLETE"
+        else "HOLD_ARTIFACT_VERIFICATION_NOT_RUN"
+    )
+    _constant(claims["actual_rtl_transport"], expected_actual, "actual RTL claim")
+    _constant(
+        claims["observational_latency_sidecar"], expected_sidecar,
+        "observational sidecar claim",
+    )
     return claims
+
+
+def _verification_mapping(status: str, bridge_source: str, count: int) -> Dict[str, object]:
+    verified = status == "VERIFIED"
+    return {
+        "status": status,
+        "artifact_root_mode": (
+            "CALLER_SUPPLIED_DIRECTORY" if verified else "NOT_RUN"
+        ),
+        "verified_file_count": count if verified else 0,
+        "bridge_commit_source": bridge_source if verified else "NOT_RUN",
+        "source_population_recomputed": verified,
+        "transport_population_recomputed": verified,
+        "path_results_recomputed": verified,
+        "native_latency_recomputed": verified,
+        "world_grid_recomputed": verified,
+    }
+
+
+def _validate_verification_declaration(value: object, status: str) -> Mapping[str, object]:
+    row = _mapping(value, _ARTIFACT_VERIFICATION_FIELDS, "artifact verification")
+    expected_status = "VERIFIED" if status == "COMPLETE" else "NOT_RUN"
+    _constant(row["status"], expected_status, "artifact verification status")
+    expected_mode = "CALLER_SUPPLIED_DIRECTORY" if status == "COMPLETE" else "NOT_RUN"
+    _constant(row["artifact_root_mode"], expected_mode, "artifact root mode")
+    count = _nonnegative_int(row["verified_file_count"], "verified file count")
+    if status == "COMPLETE" and count == 0:
+        _fail("COMPLETE requires verified artifact files")
+    if status == "HOLD" and count != 0:
+        _fail("HOLD cannot claim verified artifact files")
+    source = row["bridge_commit_source"]
+    allowed_sources = (
+        ("CURRENT_REPOSITORY_HEAD", "CALLER_SUPPLIED_AUTHORITY")
+        if status == "COMPLETE" else ("NOT_RUN",)
+    )
+    if type(source) is not str or source not in allowed_sources:
+        _fail("bridge commit verification source differs")
+    for field in (
+        "source_population_recomputed", "transport_population_recomputed",
+        "path_results_recomputed", "native_latency_recomputed",
+        "world_grid_recomputed",
+    ):
+        expected = status == "COMPLETE"
+        if row[field] is not expected:
+            _fail("artifact verification %s differs" % field)
+    return row
+
+
+def _unique_object(pairs: Sequence[Tuple[str, object]]) -> Dict[str, object]:
+    result = {}  # type: Dict[str, object]
+    for key, value in pairs:
+        if key in result:
+            _fail("artifact JSON contains duplicate key %s" % key)
+        result[key] = value
+    return result
+
+
+def _decode_json(payload: bytes, where: str, canonical: bool) -> Mapping[str, object]:
+    try:
+        value = json.loads(
+            payload.decode("ascii"), object_pairs_hook=_unique_object,
+            parse_constant=lambda token: (_ for _ in ()).throw(
+                FunctionalReceiptError("%s contains %s" % (where, token))
+            ),
+        )
+    except FunctionalReceiptError:
+        raise
+    except (UnicodeError, ValueError, TypeError) as error:
+        raise FunctionalReceiptError("%s is not strict ASCII JSON" % where) from error
+    if type(value) is not dict:
+        _fail("%s must be a JSON object" % where)
+    if canonical:
+        try:
+            encoded = canonical_json_bytes(value)
+        except (TypeError, ValueError, OverflowError) as error:
+            raise FunctionalReceiptError(
+                "%s is outside canonical JSON bounds" % where
+            ) from error
+        if encoded != payload:
+            _fail("%s is not canonical JSON" % where)
+    return value
+
+
+def _decode_jsonl(payload: bytes, where: str) -> Tuple[Mapping[str, object], ...]:
+    if not payload or not payload.endswith(b"\n") or b"\r" in payload:
+        _fail("%s must be non-empty canonical LF JSONL" % where)
+    rows = []  # type: List[Mapping[str, object]]
+    for index, line in enumerate(payload.splitlines(keepends=True)):
+        if line == b"\n":
+            _fail("%s contains a blank row" % where)
+        rows.append(_decode_json(line, "%s row %d" % (where, index), True))
+    return tuple(rows)
+
+
+def _stable_authority_bytes(
+    root: Path, relative: str, expected_sha256: str, capture: bool
+) -> Optional[bytes]:
+    _relative_path(relative, "artifact path")
+    _sha256(expected_sha256, "artifact SHA-256")
+    current = root
+    for part in PurePosixPath(relative).parts:
+        current = current / part
+        try:
+            info = current.lstat()
+        except OSError as error:
+            raise FunctionalReceiptError("artifact is unavailable: %s" % relative) from error
+        if stat.S_ISLNK(info.st_mode):
+            _fail("artifact path contains a symlink: %s" % relative)
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(str(current), flags)
+    except OSError as error:
+        raise FunctionalReceiptError("cannot open artifact: %s" % relative) from error
+    chunks = []  # type: List[bytes]
+    digest = hashlib.sha256()
+    total = 0
+    try:
+        before = os.fstat(descriptor)
+        if not stat.S_ISREG(before.st_mode):
+            _fail("artifact must be a regular file: %s" % relative)
+        while True:
+            chunk = os.read(descriptor, 1024 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            digest.update(chunk)
+            if capture:
+                if total > MAX_CAPTURE_BYTES:
+                    _fail("captured artifact exceeds byte limit: %s" % relative)
+                chunks.append(chunk)
+        after = os.fstat(descriptor)
+    finally:
+        os.close(descriptor)
+    identity_before = (
+        before.st_dev, before.st_ino, before.st_mode, before.st_size,
+        before.st_mtime_ns, before.st_ctime_ns,
+    )
+    identity_after = (
+        after.st_dev, after.st_ino, after.st_mode, after.st_size,
+        after.st_mtime_ns, after.st_ctime_ns,
+    )
+    if identity_before != identity_after or total != before.st_size:
+        _fail("artifact changed while being verified: %s" % relative)
+    if not hmac.compare_digest(digest.hexdigest(), expected_sha256):
+        _fail("artifact SHA-256 differs: %s" % relative)
+    return b"".join(chunks) if capture else None
+
+
+def _add_binding(
+    bindings: Dict[str, str], artifact: Mapping[str, object], where: str
+) -> None:
+    row = _artifact(artifact, where)
+    path = row["path"]  # type: ignore[assignment]
+    digest = row["sha256"]  # type: ignore[assignment]
+    prior = bindings.get(path)
+    if prior is not None and prior != digest:
+        _fail("one artifact path has conflicting authorities: %s" % path)
+    bindings[path] = digest
+
+
+def _source_population(
+    payload: bytes, common: Mapping[str, object]
+) -> Tuple[Tuple[int, ...], Mapping[int, int]]:
+    rows = _decode_jsonl(payload, "source events")
+    if len(rows) != POPULATION_COUNT:
+        _fail("source event artifact does not contain 8503 rows")
+    identifiers = []
+    ordinals = {}  # type: Dict[int, int]
+    projected = []
+    for expected_ordinal, raw in enumerate(rows):
+        try:
+            row = validate_source_event(raw)
+        except Exception as error:
+            raise FunctionalReceiptError("source event validation failed") from error
+        if row["ordinal"] != expected_ordinal:
+            _fail("source event ordinals are not contiguous")
+        event_id = row["event_id"]
+        if type(event_id) is not int or event_id in ordinals:
+            _fail("source event IDs are invalid or duplicated")
+        identifiers.append(event_id)
+        ordinals[event_id] = expected_ordinal
+        projected.append({
+            "source_ordinal": row["ordinal"],
+            "source_index": row["source_index"],
+            "window_id": row["window_id"],
+            "neutral_input": {
+                "event_id": row["event_id"],
+                "timestamp_ns": row["timestamp_ns"],
+                "polarity": row["polarity"],
+                "is_query": row["is_query"],
+                "sensor_ray": row["sensor_ray"],
+                "causal_pose_source_index": row["causal_pose_source_index"],
+                "event_content_sha256": row["event_content_sha256"],
+                "transform_guard_valid": row["transform_guard_valid"],
+            },
+        })
+    ordered = tuple(identifiers)
+    if _canonical_sha256(list(ordered)) != common["ordered_event_ids_sha256"]:
+        _fail("source event ordered-ID digest differs")
+    if _canonical_sha256(sorted(ordered)) != common["sorted_event_ids_sha256"]:
+        _fail("source event sorted-ID digest differs")
+    if _canonical_sha256(projected) != common["projected_neutral_population_sha256"]:
+        _fail("source event projected-neutral digest differs")
+    return ordered, ordinals
+
+
+def _transport_population(payload: bytes, source_ids: Tuple[int, ...]) -> None:
+    rows = _decode_jsonl(payload, "transport outcomes")
+    identifiers = []
+    for raw in rows:
+        try:
+            row = validate_transport_outcome(raw)
+        except Exception as error:
+            raise FunctionalReceiptError("transport outcome validation failed") from error
+        if row["outcome"] != "DELIVERED":
+            _fail("functional transport population contains an overrun")
+        identifiers.append(row["event_id"])
+    if len(identifiers) != POPULATION_COUNT or set(identifiers) != set(source_ids):
+        _fail("transport outcome population differs from source events")
+    if len(set(identifiers)) != POPULATION_COUNT:
+        _fail("transport outcome event IDs are duplicated")
+
+
+def _nearest_rank(values: Sequence[int], fraction: float) -> int:
+    ordered = sorted(values)
+    return ordered[int(math.ceil(fraction * len(ordered))) - 1]
+
+
+def _distribution(values: Sequence[int]) -> Dict[str, object]:
+    if len(values) != POPULATION_COUNT:
+        _fail("latency distribution population differs")
+    return {
+        "count": len(values),
+        "mean": math.fsum(float(value) for value in values) / len(values),
+        "p50": _nearest_rank(values, 0.50),
+        "p95": _nearest_rank(values, 0.95),
+        "p99": _nearest_rank(values, 0.99),
+        "max": max(values),
+    }
+
+
+def _verify_latency_rows(
+    payload: bytes, sidecar: Mapping[str, object],
+    source_ordinals_by_id: Mapping[int, int],
+) -> None:
+    if hashlib.sha256(payload).hexdigest() != sidecar["rows_sha256"]:
+        _fail("latency rows digest differs from artifact bytes")
+    rows = _decode_jsonl(payload, "native latency sidecar")
+    if len(rows) != POPULATION_COUNT:
+        _fail("native latency sidecar does not contain 8503 rows")
+    ids = []
+    source_ordinals = []
+    cycles = []
+    nanoseconds = []
+    prior_order = None
+    native_slots = set()
+    for index, raw in enumerate(rows):
+        row = _mapping(raw, _SIDECAR_ROW_FIELDS, "native latency row")
+        _constant(row["schema"], SIDECAR_ROW_SCHEMA, "native latency row schema")
+        integers = {}
+        for field in _SIDECAR_ROW_FIELDS - {"schema", "semantics_label"}:
+            integers[field] = _nonnegative_int(row[field], "latency row %s" % field)
+        for field in ("occurrence_cycle", "retire_cycle", "latency_cycles"):
+            if integers[field] > MAX_NATIVE_CYCLE:
+                _fail("native latency %s exceeds native range" % field)
+        for field in (
+            "event_timestamp_ns", "latency_ns", "latency_injected_timestamp_ns",
+        ):
+            if integers[field] > MAX_SERIALIZED_NS:
+                _fail("native latency %s exceeds serialized range" % field)
+        if integers["retire_ordinal"] != index:
+            _fail("native latency retire ordinals are not contiguous")
+        if integers["retire_cycle"] < integers["occurrence_cycle"]:
+            _fail("native latency retirement precedes occurrence")
+        expected_cycles = integers["retire_cycle"] - integers["occurrence_cycle"]
+        if integers["latency_cycles"] != expected_cycles:
+            _fail("native latency cycle derivation differs")
+        if integers["latency_ns"] != expected_cycles * 2:
+            _fail("native latency nanosecond derivation differs")
+        if (
+            integers["latency_injected_timestamp_ns"]
+            != integers["event_timestamp_ns"] + integers["latency_ns"]
+        ):
+            _fail("native latency injected timestamp differs")
+        _constant(row["semantics_label"], SIDECAR_SEMANTICS, "latency row semantics")
+        if integers["retire_native_lane"] > 1:
+            _fail("native latency lane lies outside [0,1]")
+        if integers["retire_row"] > 3 or integers["retire_col"] > 3:
+            _fail("native latency coordinate lies outside [0,3]")
+        if (
+            integers["event_id"] not in source_ordinals_by_id
+            or source_ordinals_by_id[integers["event_id"]]
+            != integers["source_ordinal"]
+        ):
+            _fail("native latency event/source ordinal binding differs")
+        native_slot = (
+            integers["retire_cycle"], integers["retire_native_lane"],
+            integers["retire_col"],
+        )
+        if native_slot in native_slots:
+            _fail("native latency rows duplicate a native retirement slot")
+        native_slots.add(native_slot)
+        current_order = (
+            integers["retire_cycle"], integers["retire_native_lane"],
+            integers["retire_col"], integers["event_id"],
+        )
+        if prior_order is not None and current_order <= prior_order:
+            _fail("native latency rows are not in canonical retirement order")
+        prior_order = current_order
+        ids.append(integers["event_id"])
+        source_ordinals.append(integers["source_ordinal"])
+        cycles.append(integers["latency_cycles"])
+        nanoseconds.append(integers["latency_ns"])
+    if (
+        len(set(ids)) != POPULATION_COUNT
+        or set(ids) != set(source_ordinals_by_id)
+    ):
+        _fail("native latency event population differs")
+    if set(source_ordinals) != set(range(POPULATION_COUNT)):
+        _fail("native latency source ordinals differ")
+    if _canonical_sha256(ids) != sidecar["retire_order_event_ids_sha256"]:
+        _fail("native latency retire-order ID digest differs")
+    if _canonical_sha256(sorted(ids)) != sidecar["sorted_event_ids_sha256"]:
+        _fail("native latency sorted-ID digest differs")
+    if _distribution(cycles) != sidecar["latency_cycles"]:
+        _fail("native latency cycle distribution differs")
+    if _distribution(nanoseconds) != sidecar["latency_ns"]:
+        _fail("native latency ns distribution differs")
+
+
+def _verify_grid_rows(
+    payload: bytes, grid: Mapping[str, object], source_ordinals: Mapping[int, int],
+    expected_world_count: int,
+) -> None:
+    digest = hashlib.sha256(payload).hexdigest()
+    if digest != grid["coordinate_rows_sha256"]:
+        _fail("world-grid rows digest differs from artifact bytes")
+    rows = _decode_jsonl(payload, "world-grid rows")
+    if len(rows) != expected_world_count:
+        _fail("world-grid row count differs from WORLD count")
+    ids = []
+    indices = []
+    xs = []
+    ys = []
+    prior_ordinal = -1
+    for raw in rows:
+        row = _mapping(raw, _GRID_ROW_FIELDS, "world-grid row")
+        _constant(row["schema"], GRID_ROW_SCHEMA, "world-grid row schema")
+        event_id = _nonnegative_int(row["event_id"], "world-grid event ID")
+        if event_id not in source_ordinals:
+            _fail("world-grid event is outside the common population")
+        ordinal = source_ordinals[event_id]
+        if ordinal <= prior_ordinal:
+            _fail("world-grid rows are not in source-ordinal order")
+        prior_ordinal = ordinal
+        x = _nonnegative_int(row["x"], "world-grid x")
+        y = _nonnegative_int(row["y"], "world-grid y")
+        index = _nonnegative_int(row["index"], "world-grid index")
+        if x >= GRID_WIDTH or y >= GRID_HEIGHT or index != y * GRID_WIDTH + x:
+            _fail("world-grid coordinate/index differs")
+        ids.append(event_id)
+        xs.append(x)
+        ys.append(y)
+        indices.append(index)
+    if len(set(ids)) != len(ids):
+        _fail("world-grid event IDs are duplicated")
+    expected = {
+        "row_count": len(rows),
+        "ordered_event_ids_sha256": _canonical_sha256(ids),
+        "unique_cell_count": len(set(indices)),
+        "collision_excess_events": len(rows) - len(set(indices)),
+        "x_range_inclusive": [min(xs), max(xs)],
+        "y_range_inclusive": [min(ys), max(ys)],
+        "index_range_inclusive": [min(indices), max(indices)],
+    }
+    for field, value in expected.items():
+        if grid[field] != value:
+            _fail("world-grid recomputed %s differs" % field)
+
+
+def _verify_path_result(
+    payload: bytes, path_id: str, path: Mapping[str, object]
+) -> None:
+    result = _decode_json(payload, "%s functional result" % path_id, True)
+    row = _mapping(result, _PATH_RESULT_ARTIFACT_FIELDS, "%s functional result" % path_id)
+    expected = {
+        "schema": PATH_RESULT_SCHEMA,
+        "path_id": path_id,
+        "population_count": path["population_count"],
+        "ordered_event_ids_sha256": path["ordered_event_ids_sha256"],
+        "projected_neutral_population_sha256": path[
+            "projected_neutral_population_sha256"
+        ],
+        "matched_evaluation": {
+            key: path["matched_evaluation"][key]  # type: ignore[index]
+            for key in _PATH_RESULT_MATCHED_FIELDS
+        },
+        "cav": path["cav"],
+        "world_grid_coordinate_rows_sha256": path["world_grid"][  # type: ignore[index]
+            "coordinate_rows_sha256"
+        ],
+    }
+    if row != expected:
+        _fail("%s functional result binding differs" % path_id)
+
+
+def _bridge_commit_source(
+    root: Path, expected: str, supplied: Optional[str]
+) -> str:
+    if supplied is not None:
+        if type(supplied) is not str or _GIT_SHA.fullmatch(supplied) is None:
+            _fail("caller bridge commit authority must be a full Git SHA-1")
+        if supplied != expected:
+            _fail("caller bridge commit authority differs from receipt")
+        return "CALLER_SUPPLIED_AUTHORITY"
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "HEAD"],
+            check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            encoding="ascii",
+        )
+    except (OSError, subprocess.SubprocessError, UnicodeError) as error:
+        raise FunctionalReceiptError(
+            "artifact root is not a Git repository; bridge authority required"
+        ) from error
+    observed = completed.stdout.strip()
+    if observed != expected:
+        _fail("receipt bridge_commit differs from artifact-root HEAD")
+    return "CURRENT_REPOSITORY_HEAD"
+
+
+def _verify_artifacts(
+    body: Mapping[str, object], artifact_root: Path,
+    bridge_commit_authority: Optional[str],
+) -> Mapping[str, object]:
+    supplied_root = Path(artifact_root)
+    if supplied_root.is_symlink():
+        _fail("artifact root must not be a symlink")
+    try:
+        root = supplied_root.resolve(strict=True)
+    except OSError as error:
+        raise FunctionalReceiptError("artifact root is unavailable") from error
+    if not root.is_dir():
+        _fail("artifact root must be a directory")
+    authority = body["input_authority"]  # type: ignore[assignment]
+    common = body["common_population"]  # type: ignore[assignment]
+    paths = body["paths"]  # type: ignore[assignment]
+    sidecar = body["native_latency_sidecar"]  # type: ignore[assignment]
+    bindings = {}  # type: Dict[str, str]
+    for role in OFFICIAL_UZH_AUTHORITIES:
+        row = authority["official_uzh"][role]  # type: ignore[index]
+        _add_binding(bindings, {
+            "path": row["path"], "sha256": row["sha256"]
+        }, "official %s" % role)
+    cyclemask = authority["cyclemask"]  # type: ignore[index]
+    _add_binding(bindings, {
+        "path": cyclemask["path"], "sha256": cyclemask["raw_sha256"]
+    }, "cyclemask")
+    for role in ARTIFACT_ROLES:
+        _add_binding(
+            bindings, authority["artifacts"][role],  # type: ignore[index]
+            "%s authority" % role,
+        )
+    _add_binding(bindings, authority["runtime"]["executable"], "runtime executable")  # type: ignore[index]
+    for path_id in PATH_ORDER:
+        path = paths[path_id]
+        _add_binding(bindings, path["matched_evaluation"]["result_artifact"], "%s result" % path_id)
+        _add_binding(bindings, path["world_grid"]["artifact"], "%s grid" % path_id)
+    _add_binding(bindings, sidecar["artifact"], "native latency sidecar")
+
+    capture_paths = {
+        authority["artifacts"]["source_events"]["path"],  # type: ignore[index]
+        authority["artifacts"]["transport_outcomes"]["path"],  # type: ignore[index]
+        authority["artifacts"]["native_observation_receipt"]["path"],  # type: ignore[index]
+        sidecar["artifact"]["path"],  # type: ignore[index]
+    }
+    for path_id in PATH_ORDER:
+        capture_paths.add(paths[path_id]["matched_evaluation"]["result_artifact"]["path"])
+        capture_paths.add(paths[path_id]["world_grid"]["artifact"]["path"])
+    captured = {}  # type: Dict[str, bytes]
+    for relative, digest in bindings.items():
+        payload = _stable_authority_bytes(
+            root, relative, digest, relative in capture_paths
+        )
+        if payload is not None:
+            captured[relative] = payload
+
+    source_path = authority["artifacts"]["source_events"]["path"]  # type: ignore[index]
+    source_ids, source_ordinals = _source_population(captured[source_path], common)
+    transport_path = authority["artifacts"]["transport_outcomes"]["path"]  # type: ignore[index]
+    _transport_population(captured[transport_path], source_ids)
+    native_path = authority["artifacts"]["native_observation_receipt"]["path"]  # type: ignore[index]
+    native = _decode_json(captured[native_path], "pinned native receipt", False)
+    try:
+        native_transport_digest = native["artifact_digests"][  # type: ignore[index]
+            "transport_outcomes_jsonl_sha256"
+        ]
+    except (KeyError, TypeError) as error:
+        raise FunctionalReceiptError("pinned native receipt lacks transport digest") from error
+    if native_transport_digest != authority["artifacts"]["transport_outcomes"]["sha256"]:  # type: ignore[index]
+        _fail("transport outcomes authority differs from pinned native receipt")
+
+    for path_id in PATH_ORDER:
+        path = paths[path_id]
+        result_path = path["matched_evaluation"]["result_artifact"]["path"]
+        _verify_path_result(captured[result_path], path_id, path)
+        grid_path = path["world_grid"]["artifact"]["path"]
+        _verify_grid_rows(
+            captured[grid_path], path["world_grid"], source_ordinals,
+            path["cav"]["coordinate_frame_counts"]["WORLD"],
+        )
+    latency_path = sidecar["artifact"]["path"]
+    _verify_latency_rows(captured[latency_path], sidecar, source_ordinals)
+    bridge_source = _bridge_commit_source(
+        root, authority["bridge_commit"], bridge_commit_authority
+    )
+    return _verification_mapping("VERIFIED", bridge_source, len(bindings))
 
 
 def _validate_body(value: object) -> Mapping[str, object]:
@@ -536,17 +1120,16 @@ def _validate_body(value: object) -> Mapping[str, object]:
         paths[path_id] = _validate_path(path_id, raw_paths[path_id], common)
     _validate_cross_path(body["cross_path_invariants"], paths)
     _validate_sidecar(body["native_latency_sidecar"], common)
+    _validate_verification_declaration(body["artifact_verification"], status)
     _validate_claims(body["claim_scope"], status)
     return body
 
 
-def seal_functional_receipt(body: Mapping[str, object]) -> Mapping[str, object]:
-    """Validate an unsealed body and return a canonical self-hash-bound receipt."""
-
-    checked = _validate_body(body)
-    # A canonical JSON round trip prevents later caller mutation from changing
-    # the returned seal's object graph.
-    import json
+def _sealed_snapshot(checked: Mapping[str, object]) -> Mapping[str, object]:
+    if checked["status"] == "COMPLETE":
+        _validate_verification_declaration(
+            checked["artifact_verification"], "COMPLETE"
+        )
     snapshot = json.loads(canonical_json_bytes(checked).decode("ascii"))
     digest = _canonical_sha256(snapshot)
     result = dict(snapshot)
@@ -554,7 +1137,27 @@ def seal_functional_receipt(body: Mapping[str, object]) -> Mapping[str, object]:
         "algorithm": "SHA256_CANONICAL_JSON_EXCLUDING_RESULT_SEAL",
         "sha256": digest,
     }
-    return validate_functional_receipt(result)
+    return result
+
+
+def seal_functional_receipt(
+    body: Mapping[str, object], *, artifact_root: Optional[Path] = None,
+    bridge_commit_authority: Optional[str] = None,
+) -> Mapping[str, object]:
+    """Validate an unsealed body and return a canonical self-hash-bound receipt."""
+
+    checked = _validate_body(body)
+    if checked["status"] == "COMPLETE":
+        if artifact_root is None:
+            _fail("COMPLETE sealing requires artifact_root")
+        observed = _verify_artifacts(
+            checked, Path(artifact_root), bridge_commit_authority
+        )
+        if observed != checked["artifact_verification"]:
+            _fail("declared artifact verification differs from executed verification")
+    elif artifact_root is not None or bridge_commit_authority is not None:
+        _fail("HOLD sealing cannot accept artifact verification authority")
+    return _sealed_snapshot(checked)
 
 
 def build_functional_receipt(
@@ -565,9 +1168,28 @@ def build_functional_receipt(
     paths: Mapping[str, object],
     native_latency_sidecar: Mapping[str, object],
     claim_scope: Mapping[str, object],
+    artifact_root: Optional[Path] = None,
+    bridge_commit_authority: Optional[str] = None,
 ) -> Mapping[str, object]:
     """Build and seal one runner-supplied assay result without computing it."""
 
+    if status == "COMPLETE":
+        if artifact_root is None:
+            _fail("COMPLETE builder requires artifact_root")
+        # Construct the body first with a syntactically valid declaration;
+        # executed evidence replaces it before sealing.
+        verification = _verification_mapping(
+            "VERIFIED",
+            "CALLER_SUPPLIED_AUTHORITY"
+            if bridge_commit_authority is not None else "CURRENT_REPOSITORY_HEAD",
+            1,
+        )
+    elif status == "HOLD":
+        if artifact_root is not None or bridge_commit_authority is not None:
+            _fail("HOLD builder cannot accept artifact verification authority")
+        verification = _verification_mapping("NOT_RUN", "NOT_RUN", 0)
+    else:
+        _fail("functional receipt status differs")
     body = {
         "schema": RECEIPT_SCHEMA,
         "status": status,
@@ -590,18 +1212,38 @@ def build_functional_receipt(
             "retirement_latency_enters_cav_geometry": False,
         },
         "native_latency_sidecar": native_latency_sidecar,
+        "artifact_verification": verification,
         "claim_scope": claim_scope,
     }
-    return seal_functional_receipt(body)
+    _validate_body(body)
+    if status == "COMPLETE":
+        body["artifact_verification"] = _verify_artifacts(
+            body, Path(artifact_root), bridge_commit_authority  # type: ignore[arg-type]
+        )
+    _validate_body(body)
+    return _sealed_snapshot(body)
 
 
-def validate_functional_receipt(value: object) -> Mapping[str, object]:
+def validate_functional_receipt(
+    value: object, *, artifact_root: Optional[Path] = None,
+    bridge_commit_authority: Optional[str] = None,
+) -> Mapping[str, object]:
     """Validate exact fields, semantic closure, and the canonical result seal."""
 
     receipt = _mapping(value, _TOP_FIELDS, "functional receipt")
     body = dict(receipt)
     seal = _mapping(body.pop("result_seal"), _SEAL_FIELDS, "result seal")
     _validate_body(body)
+    if body["status"] == "COMPLETE":
+        if artifact_root is None:
+            _fail("COMPLETE validation requires artifact_root")
+        observed = _verify_artifacts(
+            body, Path(artifact_root), bridge_commit_authority
+        )
+        if observed != body["artifact_verification"]:
+            _fail("sealed artifact verification differs from executed verification")
+    elif artifact_root is not None or bridge_commit_authority is not None:
+        _fail("HOLD validation cannot accept artifact verification authority")
     _constant(
         seal["algorithm"], "SHA256_CANONICAL_JSON_EXCLUDING_RESULT_SEAL",
         "result seal algorithm",
@@ -613,10 +1255,16 @@ def validate_functional_receipt(value: object) -> Mapping[str, object]:
     return receipt
 
 
-def canonical_functional_receipt_bytes(value: object) -> bytes:
+def canonical_functional_receipt_bytes(
+    value: object, *, artifact_root: Optional[Path] = None,
+    bridge_commit_authority: Optional[str] = None,
+) -> bytes:
     """Return canonical ASCII JSON after complete semantic validation."""
 
-    return canonical_json_bytes(validate_functional_receipt(value))
+    return canonical_json_bytes(validate_functional_receipt(
+        value, artifact_root=artifact_root,
+        bridge_commit_authority=bridge_commit_authority,
+    ))
 
 
 __all__ = (
@@ -627,16 +1275,19 @@ __all__ = (
     "FunctionalReceiptError",
     "GRID_CELL_COUNT",
     "GRID_HEIGHT",
+    "GRID_ROW_SCHEMA",
     "GRID_WIDTH",
     "NATIVE_CLOCK_PERIOD_PS",
     "OFFICIAL_UZH_AUTHORITIES",
     "PATH_ORDER",
+    "PATH_RESULT_SCHEMA",
     "PATH_TO_VIEW",
     "PINNED_NATIVE_RECEIPT_PATH",
     "PINNED_NATIVE_RECEIPT_SHA256",
     "POPULATION_COUNT",
     "RECEIPT_SCHEMA",
     "SIDECAR_ORDER",
+    "SIDECAR_ROW_SCHEMA",
     "SIDECAR_SCHEMA",
     "SIDECAR_SEMANTICS",
     "build_functional_receipt",
