@@ -18,6 +18,32 @@ lowercase SHA-256. No local absolute path or UZH source digest is embedded in
 the code. The inherited adapter authenticates the complete file before
 delivering any selected occurrence.
 
+## Same-hierarchy depth-two ablation
+
+The paired mode compares `D2_NO_SHARED_ABLATION` with `D2_BATCH_OV4` in one
+authenticated source scan. The controlled difference is only the four-entry
+shared arrival-batch overflow FIFO. Both variants use the same 2,700 logical
+4x4 leaves, 16 depth-two source FIFOs per leaf, center/periphery row scheduler,
+two ready/valid holding lanes, tile ID, 902-node fan-in-eight hierarchy, two
+always-ready root lanes, clock, selected trace, tag width, and loss equations.
+
+`D2_NO_SHARED_ABLATION` is an architectural scale ablation, not a claim of a
+byte-identical copy of the original 4x4 RTL. Ready/valid holding and tile ID
+are necessary adapters for the scale hierarchy and remain present in both
+variants. Here a full source FIFO receives credit only when its old front is
+loaded into an open holding lane on that same edge: `[A,B]` plus `C` becomes
+`[B,C]`, while the holding lane owns `A`. Retirement of an already-held packet
+alone is not source credit unless it also enables that same-edge lane load.
+With no such load, a new event at a full source is rejected immediately; the
+no-shared variant has no spill state.
+
+The input domain remains the full 240x180 sensor coordinate space with only
+time-window selection. A logical 4x4 leaf is a partition of that full sensor;
+it is not a physical or native 4x4 crop, and paired results contain no field
+that represents one. The shared overflow can absorb finite bursts but is not
+claimed to prevent loss under sustained offered load above hierarchy service
+capacity.
+
 ## Loss accounting
 
 Every source occurrence has exactly one terminal classification:
@@ -105,6 +131,19 @@ python3 -m benchmarks.redred_cluster2_scale240_uzh_assay.run_assay \
   --manifest-out matrix.json --result-out result.json
 ```
 
+Run the paired no-shared versus batch-OV4 ablation (the OV4 side is frozen, so
+`--ov-depth` is intentionally omitted):
+
+```sh
+python3 -m benchmarks.redred_cluster2_scale240_uzh_assay.run_assay \
+  --events path/to/events.txt --source-sha256 SHA256 \
+  --clock-period-ps 10000 --tag-width 16 --ablation-comparison \
+  --window-start 1.000000000 --window-end 1.010000000 \
+  --result-out ablation.json
+```
+
 Use `--full-file` in place of the window only after the supervisor authorizes
 the full 59.8 s run. Output files are created exclusively and never
-overwritten. Standard output is canonical JSON.
+overwritten. Standard output is canonical JSON. Paired output conforms to
+`ablation_comparison.schema.json`; single-variant output continues to conform
+to `loss_accounting.schema.json`.

@@ -24,8 +24,12 @@ from benchmarks.redred_cluster2_scale240.uzh_adapter import (
 
 
 RESULT_SCHEMA = "redred.cluster2_scale240.uzh_loss_assay_result/v1"
+ABLATION_RESULT_SCHEMA = (
+    "redred.cluster2_scale240.uzh_loss_assay_ablation_comparison/v1"
+)
 MANIFEST_SCHEMA = "redred.cluster2_scale240.uzh_loss_assay_manifest/v1"
 STATUS = "PASS_FIXTURE_ASSAY_REFERENCE_ONLY"
+ABLATION_STATUS = "PASS_PAIRED_ABLATION_REFERENCE_ONLY"
 SUPPORTED_CLOCK_PERIODS_PS = (10_000, 20_000, 100_000, 1_000_000)
 SUPPORTED_OV_DEPTHS = (2, 4, 8)
 PRIMARY_DEPTH = 2
@@ -38,6 +42,10 @@ MERGE_INPUT_COUNT = 8
 MERGE_FIFO_DEPTH = 2
 MAX_DRAIN_CYCLES = 1_000_000
 FIXED_TEST_SEED = 0x240180A5
+NO_SHARED_FULL_POP_SEMANTICS = (
+    "ONLY_SAME_EDGE_PRIMARY_TO_HOLDING_LANE_LOAD_GIVES_CREDIT;"
+    "OLD_BACK_IS_PRESERVED_BEFORE_NEW_TAIL"
+)
 _SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
 
 
@@ -79,6 +87,42 @@ class AssayConfig:
             or self.max_drain_cycles <= 0
         ):
             raise AssayError("max_drain_cycles must be a positive integer")
+
+
+@dataclass(frozen=True, slots=True)
+class LeafArchitecture:
+    variant_id: str
+    shared_batch_overflow: bool
+    overflow_depth_batches: int
+    relationship: str
+
+    def __post_init__(self) -> None:
+        if self.shared_batch_overflow:
+            if self.overflow_depth_batches not in SUPPORTED_OV_DEPTHS:
+                raise AssayError("shared-batch architecture depth is not supported")
+        elif self.overflow_depth_batches != 0:
+            raise AssayError("no-shared architecture must have overflow depth zero")
+
+
+def _batch_architecture(depth: int) -> LeafArchitecture:
+    return LeafArchitecture(
+        variant_id=f"D2_BATCH_OV{depth}",
+        shared_batch_overflow=True,
+        overflow_depth_batches=depth,
+        relationship="PRODUCTION_LEAF_REFERENCE_MODEL",
+    )
+
+
+D2_NO_SHARED_ABLATION = LeafArchitecture(
+    variant_id="D2_NO_SHARED_ABLATION",
+    shared_batch_overflow=False,
+    overflow_depth_batches=0,
+    relationship=(
+        "ARCHITECTURAL_ABLATION_WITH_REQUIRED_READY_VALID_HOLDING_AND_TILE_ID_"
+        "NOT_BYTE_IDENTICAL_ORIGINAL_RTL"
+    ),
+)
+D2_BATCH_OV4 = _batch_architecture(4)
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,8 +172,25 @@ class LeafState:
 class LeafArray:
     """Sparse active data with persistent per-leaf scheduler history."""
 
-    def __init__(self, config: AssayConfig, *, direct_sink: bool) -> None:
+    def __init__(
+        self,
+        config: AssayConfig,
+        *,
+        direct_sink: bool,
+        architecture: LeafArchitecture | None = None,
+    ) -> None:
         self.config = config
+        self.architecture = architecture or _batch_architecture(
+            config.ov_depth_batches
+        )
+        if (
+            self.architecture.shared_batch_overflow
+            and self.architecture.overflow_depth_batches
+            != config.ov_depth_batches
+        ):
+            raise AssayError(
+                "shared-batch architecture depth and assay config differ"
+            )
         self.direct_sink = direct_sink
         self.states: dict[int, LeafState] = {}
         self.nonempty: set[int] = set()
@@ -140,6 +201,7 @@ class LeafArray:
         self.spill_candidate_events = 0
         self.batches_created = self.batches_rejected = 0
         self.batches_completed = self.promoted_events = 0
+        self.capacity_rejected_groups = 0
         self.blocked_valid_lane_cycles = self.blocked_packet_event_cycles = 0
         self.max_nonempty_leaves = self.max_primary_per_source = 0
         self.max_primary_per_leaf = self.max_overflow_batches_per_leaf = 0
@@ -238,6 +300,8 @@ class LeafArray:
         ready: tuple[bool, bool],
         arrivals: list[AdaptedEvent],
     ) -> dict[int, bool]:
+        if not self.architecture.shared_batch_overflow and state.overflow:
+            raise AssayError("no-shared ablation contains overflow state")
         if arrivals and len({event.tag for event in arrivals}) != 1:
             raise AssayError("one leaf arrival cycle contains mixed tags")
         for event in arrivals:
@@ -312,8 +376,10 @@ class LeafArray:
                 spill[event.source] = event
 
         accepted_spill = (
-            bool(spill)
-            and len(state.overflow) < self.config.ov_depth_batches
+            self.architecture.shared_batch_overflow
+            and bool(spill)
+            and len(state.overflow)
+            < self.architecture.overflow_depth_batches
         )
         admissions = {
             event.model_event_id: True for event in direct.values()
@@ -366,7 +432,9 @@ class LeafArray:
             self.batches_created += 1
             self.batch_population_histogram[len(spill) - 1] += 1
         elif spill:
-            self.batches_rejected += 1
+            self.capacity_rejected_groups += 1
+            if self.architecture.shared_batch_overflow:
+                self.batches_rejected += 1
             self.rejected_batch_population_histogram[len(spill) - 1] += 1
 
         accepted_count = len(direct) + (
@@ -392,8 +460,13 @@ class LeafArray:
         self._update_high_water(state)
         if any(len(queue) > PRIMARY_DEPTH for queue in state.primary):
             raise AssayError("primary depth exceeded")
-        if len(state.overflow) > self.config.ov_depth_batches:
+        if (
+            len(state.overflow)
+            > self.architecture.overflow_depth_batches
+        ):
             raise AssayError("overflow batch depth exceeded")
+        if not self.architecture.shared_batch_overflow and state.overflow:
+            raise AssayError("no-shared ablation retained overflow state")
         if any(not batch.events for batch in state.overflow):
             raise AssayError("empty overflow batch remained resident")
         return {int(key): value for key, value in admissions.items()}
@@ -433,6 +506,7 @@ class LeafArray:
 
     def metrics(self) -> dict[str, object]:
         return {
+            "architecture_relationship": self.architecture.relationship,
             "accepted_events": self.accepted,
             "batch_population_histogram_1_to_16":
                 self.batch_population_histogram,
@@ -443,8 +517,10 @@ class LeafArray:
                 self.blocked_packet_event_cycles,
             "blocked_valid_lane_cycles":
                 self.blocked_valid_lane_cycles,
+            "capacity_rejected_groups": self.capacity_rejected_groups,
             "direct_sink": self.direct_sink,
             "dropped_events": self.dropped,
+            "full_primary_pop_semantics": NO_SHARED_FULL_POP_SEMANTICS,
             "max_held_events_per_leaf": self.max_held_events_per_leaf,
             "max_nonempty_leaves": self.max_nonempty_leaves,
             "max_overflow_batches_per_leaf":
@@ -455,6 +531,8 @@ class LeafArray:
             "max_primary_events_per_source": self.max_primary_per_source,
             "max_total_events_per_leaf": self.max_total_events_per_leaf,
             "overflow_accepted_events": self.overflow_accepted,
+            "overflow_depth_batches":
+                self.architecture.overflow_depth_batches,
             "primary_accepted_events": self.primary_accepted,
             "promoted_events": self.promoted_events,
             "rejected_batch_population_histogram_1_to_16":
@@ -463,6 +541,9 @@ class LeafArray:
             "source_order_admission_checks": self.accepted_order_checks,
             "source_order_lane_load_checks": self.lane_load_order_checks,
             "spill_candidate_events": self.spill_candidate_events,
+            "shared_batch_overflow":
+                self.architecture.shared_batch_overflow,
+            "variant_id": self.architecture.variant_id,
         }
 
 
@@ -727,10 +808,21 @@ class MergeHierarchy:
 
 
 class EventDrivenAssay:
-    def __init__(self, config: AssayConfig) -> None:
+    def __init__(
+        self,
+        config: AssayConfig,
+        architecture: LeafArchitecture | None = None,
+    ) -> None:
         self.config = config
-        self.actual = LeafArray(config, direct_sink=False)
-        self.shadow = LeafArray(config, direct_sink=True)
+        self.architecture = architecture or _batch_architecture(
+            config.ov_depth_batches
+        )
+        self.actual = LeafArray(
+            config, direct_sink=False, architecture=self.architecture
+        )
+        self.shadow = LeafArray(
+            config, direct_sink=True, architecture=self.architecture
+        )
         self.hierarchy = MergeHierarchy()
         self.pending_cycle: int | None = None
         self.pending_arrivals: list[AdaptedEvent] = []
@@ -979,6 +1071,20 @@ def build_matrix_manifest(
         },
         "manifest_sha256_scope":
             "canonical JSON without manifest_sha256 field",
+        "paired_ablation": {
+            "case_count": len(SUPPORTED_CLOCK_PERIODS_PS),
+            "case_order": "clock_period_ps ascending",
+            "controlled_difference": "SHARED_BATCH_OVERFLOW_ONLY",
+            "full_primary_pop_semantics": NO_SHARED_FULL_POP_SEMANTICS,
+            "scale_adapter_disclosure": (
+                "BOTH_VARIANTS_REQUIRE_READY_VALID_HOLDING_AND_TILE_ID;_"
+                "NO_SHARED_IS_NOT_BYTE_IDENTICAL_ORIGINAL_RTL"
+            ),
+            "variants": [
+                D2_NO_SHARED_ABLATION.variant_id,
+                D2_BATCH_OV4.variant_id,
+            ],
+        },
         "schema": MANIFEST_SCHEMA,
         "source": {
             "caller_locator": caller_locator,
@@ -1153,6 +1259,570 @@ def run_assay(
     return result
 
 
+def _verify_finished_engine(
+    engine: EventDrivenAssay, representable: int
+) -> None:
+    actual_accepted = engine.actual.accepted
+    actual_dropped = engine.actual.dropped
+    if representable != actual_accepted + actual_dropped:
+        raise AssayError("variant leaf admission partition failed")
+    if actual_dropped != (
+        engine.leaf_batch_full + engine.hierarchy_backpressure_loss
+    ):
+        raise AssayError("variant loss attribution partition failed")
+    if actual_accepted != (
+        engine.hierarchy.root_retired_events
+        + engine.actual.resident_events()
+        + engine.hierarchy.resident_event_count
+    ):
+        raise AssayError("variant accepted ownership partition failed")
+    if engine.actual.resident_events() or engine.hierarchy.resident_event_count:
+        raise AssayError("variant finite drain ended with resident events")
+    for label, leaves in (("actual", engine.actual), ("shadow", engine.shadow)):
+        if leaves.batches_created != leaves.batches_completed:
+            raise AssayError(f"{label} variant overflow completion failed")
+        if leaves.overflow_accepted != leaves.promoted_events:
+            raise AssayError(f"{label} variant overflow promotion failed")
+        if leaves.accepted != leaves.accepted_order_checks:
+            raise AssayError(f"{label} variant accepted order coverage failed")
+        if leaves.accepted != leaves.lane_load_order_checks:
+            raise AssayError(f"{label} variant lane-load order coverage failed")
+    if engine.hierarchy.stalled_payloads:
+        raise AssayError("variant stalled payload tracker remained after drain")
+
+
+def _ablation_variant_result(
+    engine: EventDrivenAssay,
+    *,
+    source_occurrences: int,
+    collision_events: int,
+    representable_events: int,
+) -> dict[str, object]:
+    _verify_finished_engine(engine, representable_events)
+    accepted = engine.actual.accepted
+    capacity_full = engine.leaf_batch_full
+    hierarchy_loss = engine.hierarchy_backpressure_loss
+    root_retired = engine.hierarchy.root_retired_events
+    total_loss = collision_events + capacity_full + hierarchy_loss
+    architecture = engine.architecture
+    return {
+        "architecture": {
+            "relationship": architecture.relationship,
+            "shared_batch_overflow": architecture.shared_batch_overflow,
+            "shared_batch_overflow_depth":
+                architecture.overflow_depth_batches,
+            "variant_id": architecture.variant_id,
+        },
+        "conservation": {
+            "accepted_ownership":
+                "accepted=root_retired+end_leaf_resident+end_hierarchy_resident+hierarchy_transport_loss",
+            "all_verified": True,
+            "representable_partition":
+                "representable=accepted+leaf_capacity_full+hierarchy_backpressure_loss",
+            "source_partition": "source=collision+representable",
+        },
+        "counts": {
+            "actual_leaf_accepted_events": accepted,
+            "actual_leaf_dropped_events": engine.actual.dropped,
+            "end_hierarchy_resident_events":
+                engine.hierarchy.resident_event_count,
+            "end_leaf_resident_events": engine.actual.resident_events(),
+            "hierarchy_transport_loss_events": 0,
+            "input_representation_collisions": collision_events,
+            "representable_events": representable_events,
+            "root_retired_events": root_retired,
+            "source_occurrences": source_occurrences,
+        },
+        "event_driven": engine.event_driven_metrics(),
+        "hashes": {
+            "root_retirement_sha256":
+                engine.hierarchy.retirement_hasher.hexdigest(),
+            "terminal_disposition_sha256":
+                engine.disposition_hasher.hexdigest(),
+        },
+        "hierarchy": engine.hierarchy.metrics(),
+        "leaf": {
+            "actual": engine.actual.metrics(),
+            "counterfactual": {
+                "actual_accept_shadow_drop_events":
+                    engine.actual_accept_shadow_drop,
+                "both_accept_events": engine.both_accept,
+                "direct_sink_shadow": engine.shadow.metrics(),
+                "method": "SAME_VARIANT_ALWAYS_READY_DIRECT_SINK_SHADOW",
+            },
+        },
+        "loss": {
+            "HIERARCHY_BACKPRESSURE_LOSS": {
+                "definition": (
+                    "hierarchy-connected leaf rejected and its same-variant "
+                    "always-ready shadow accepted"
+                ),
+                "events": hierarchy_loss,
+            },
+            "INPUT_REPRESENTATION_COLLISION": {
+                "definition": (
+                    "later occurrence of the same physical pixel in one "
+                    "hardware cycle"
+                ),
+                "events": collision_events,
+            },
+            "LEAF_CAPACITY_FULL": {
+                "definition": (
+                    "hierarchy-connected leaf and its same-variant "
+                    "always-ready shadow both rejected"
+                ),
+                "events": capacity_full,
+            },
+        },
+        "rates": {
+            "hierarchy_backpressure_loss_per_representable":
+                _rate(hierarchy_loss, representable_events),
+            "input_collision_per_source":
+                _rate(collision_events, source_occurrences),
+            "leaf_capacity_full_per_representable":
+                _rate(capacity_full, representable_events),
+            "total_loss_per_source":
+                _rate(total_loss, source_occurrences),
+        },
+    }
+
+
+def run_ablation_comparison(
+    adapter_config: AdapterConfig, assay_config: AssayConfig
+) -> dict[str, object]:
+    """Run the frozen D2 no-shared versus batch-OV4 paired assay.
+
+    One authenticated adapter scan fans every representable occurrence into
+    both finite engines.  The compared leaves differ only in shared-batch
+    overflow; both retain the scale-required holding lanes and tile ID.
+    """
+
+    if assay_config.ov_depth_batches != 4:
+        raise AssayError("paired ablation requires ov_depth_batches=4")
+    if adapter_config.clock_period_ps != assay_config.clock_period_ps:
+        raise AssayError("adapter and ablation clock_period_ps differ")
+    if adapter_config.tag_width != assay_config.tag_width:
+        raise AssayError("adapter and ablation tag_width differ")
+
+    engines = {
+        D2_NO_SHARED_ABLATION.variant_id:
+            EventDrivenAssay(assay_config, D2_NO_SHARED_ABLATION),
+        D2_BATCH_OV4.variant_id:
+            EventDrivenAssay(assay_config, D2_BATCH_OV4),
+    }
+
+    def feed_both(event: AdaptedEvent) -> None:
+        for engine in engines.values():
+            engine.feed(event)
+
+    adapter_receipt = scan_events(adapter_config, event_sink=feed_both)
+    for engine in engines.values():
+        engine.finish()
+    adapter_manifest = build_adapter_manifest(adapter_config)
+    adapter_counts = adapter_receipt["metrics"]
+    source_occurrences = int(adapter_counts["source_count"])
+    collision_events = int(
+        adapter_counts["same_pixel_same_cycle_collision_count"]
+    )
+    representable_events = int(adapter_counts["representable_count"])
+    if source_occurrences != collision_events + representable_events:
+        raise AssayError("paired ablation source partition failed")
+
+    variants = {
+        variant_id: _ablation_variant_result(
+            engine,
+            source_occurrences=source_occurrences,
+            collision_events=collision_events,
+            representable_events=representable_events,
+        )
+        for variant_id, engine in engines.items()
+    }
+    no_shared = variants[D2_NO_SHARED_ABLATION.variant_id]
+    batch = variants[D2_BATCH_OV4.variant_id]
+    no_shared_loss = (
+        no_shared["loss"]["LEAF_CAPACITY_FULL"]["events"]
+        + no_shared["loss"]["HIERARCHY_BACKPRESSURE_LOSS"]["events"]
+    )
+    batch_loss = (
+        batch["loss"]["LEAF_CAPACITY_FULL"]["events"]
+        + batch["loss"]["HIERARCHY_BACKPRESSURE_LOSS"]["events"]
+    )
+
+    result: dict[str, object] = {
+        "claims": {
+            "comparison": "PASS_REFERENCE_ONLY",
+            "full_59_8s_trace": "HOLD_SUPERVISOR_DECISION_NOT_RUN",
+            "physical": "NOT_EVALUATED",
+            "production_loss_rate": "NOT_CLAIMED",
+            "rtl": "NOT_EVALUATED",
+        },
+        "common": {
+            "clock_period_ps": assay_config.clock_period_ps,
+            "hierarchy": {
+                "fanin": MERGE_INPUT_COUNT,
+                "fifo_depth_per_output_lane": MERGE_FIFO_DEPTH,
+                "merge_node_count": 902,
+                "root_output_lanes": 2,
+                "root_ready_policy": "BOTH_LANES_ALWAYS_READY",
+                "stage_node_counts": [675, 169, 43, 11, 3, 1],
+            },
+            "input_domain": {
+                "derived_spatial_view": "NONE",
+                "sensor_height": 180,
+                "sensor_width": 240,
+                "spatial_selection":
+                    "FULL_SENSOR_COORDINATES_WITH_TIME_ONLY_SELECTION",
+            },
+            "leaf_shell": {
+                "center_periphery_row_scheduler": "IDENTICAL",
+                "leaf_count": LEAF_COUNT,
+                "logical_leaf_shape": [4, 4],
+                "primary_depth_per_source": PRIMARY_DEPTH,
+                "ready_valid_output_holding_lanes": 2,
+                "sources_per_leaf": SOURCES_PER_LEAF,
+                "tile_id_width": 12,
+            },
+            "loss_equations": {
+                "accepted_ownership":
+                    "accepted=root_retired+end_leaf_resident+end_hierarchy_resident+hierarchy_transport_loss",
+                "representable_partition":
+                    "representable=accepted+leaf_capacity_full+hierarchy_backpressure_loss",
+                "source_partition": "source=collision+representable",
+            },
+            "tag_width": assay_config.tag_width,
+            "trace": {
+                "adapter_classification_sha256":
+                    adapter_receipt["trace"]["classification_trace_sha256"],
+                "adapter_manifest_sha256":
+                    adapter_manifest["manifest_sha256"],
+                "adapter_receipt_sha256": adapter_receipt["receipt_sha256"],
+                "representable_trace_sha256":
+                    adapter_receipt["trace"]["trace_sha256"],
+            },
+        },
+        "comparison": {
+            "controlled_difference": "SHARED_BATCH_OVERFLOW_ONLY",
+            "label": "SAME_HIERARCHY_ARCHITECTURAL_ABLATION",
+            "no_shared_full_primary_pop_semantics":
+                NO_SHARED_FULL_POP_SEMANTICS,
+            "scale_adapter_disclosure": (
+                "READY_VALID_HOLDING_AND_TILE_ID_ARE_REQUIRED_IN_BOTH_VARIANTS;_"
+                "D2_NO_SHARED_ABLATION_IS_NOT_BYTE_IDENTICAL_ORIGINAL_RTL"
+            ),
+        },
+        "delta": {
+            "accepted_events_batch_minus_no_shared":
+                batch["counts"]["actual_leaf_accepted_events"]
+                - no_shared["counts"]["actual_leaf_accepted_events"],
+            "modeled_loss_events_no_shared_minus_batch":
+                no_shared_loss - batch_loss,
+        },
+        "result_sha256_scope":
+            "canonical JSON without result_sha256 field",
+        "schema": ABLATION_RESULT_SCHEMA,
+        "source": {
+            "caller_locator": adapter_config.caller_locator,
+            "required_sha256": adapter_config.required_sha256,
+            "selection_mode":
+                "BOUNDED_TIME_WINDOW"
+                if adapter_config.bounded
+                else "STREAMING_FULL_FILE",
+            "window_end_exclusive": adapter_config.window_end,
+            "window_start_inclusive": adapter_config.window_start,
+        },
+        "status": ABLATION_STATUS,
+        "variants": variants,
+    }
+    validate_ablation_result(result, require_hash=False)
+    result["result_sha256"] = hashlib.sha256(
+        canonical_json_bytes(result)
+    ).hexdigest()
+    validate_ablation_result(result)
+    return result
+
+
+def validate_ablation_result(
+    result: object, *, require_hash: bool = True
+) -> None:
+    if not isinstance(result, dict):
+        raise AssayError("ablation result must be an object")
+    required = {
+        "claims",
+        "common",
+        "comparison",
+        "delta",
+        "result_sha256_scope",
+        "schema",
+        "source",
+        "status",
+        "variants",
+    }
+    if require_hash:
+        required.add("result_sha256")
+    if set(result) != required:
+        raise AssayError("ablation result keys differ")
+    if (
+        result["schema"] != ABLATION_RESULT_SCHEMA
+        or result["status"] != ABLATION_STATUS
+    ):
+        raise AssayError("ablation schema/status mismatch")
+    if result["claims"] != {
+        "comparison": "PASS_REFERENCE_ONLY",
+        "full_59_8s_trace": "HOLD_SUPERVISOR_DECISION_NOT_RUN",
+        "physical": "NOT_EVALUATED",
+        "production_loss_rate": "NOT_CLAIMED",
+        "rtl": "NOT_EVALUATED",
+    }:
+        raise AssayError("ablation claim boundary changed")
+    if result["comparison"] != {
+        "controlled_difference": "SHARED_BATCH_OVERFLOW_ONLY",
+        "label": "SAME_HIERARCHY_ARCHITECTURAL_ABLATION",
+        "no_shared_full_primary_pop_semantics":
+            NO_SHARED_FULL_POP_SEMANTICS,
+        "scale_adapter_disclosure": (
+            "READY_VALID_HOLDING_AND_TILE_ID_ARE_REQUIRED_IN_BOTH_VARIANTS;_"
+            "D2_NO_SHARED_ABLATION_IS_NOT_BYTE_IDENTICAL_ORIGINAL_RTL"
+        ),
+    }:
+        raise AssayError("ablation comparison contract changed")
+    common = result["common"]
+    if not isinstance(common, dict):
+        raise AssayError("ablation common configuration must be an object")
+    hierarchy = common.get("hierarchy")
+    leaf_shell = common.get("leaf_shell")
+    if not isinstance(hierarchy, dict) or not isinstance(leaf_shell, dict):
+        raise AssayError("ablation common topology is malformed")
+    if hierarchy != {
+        "fanin": 8,
+        "fifo_depth_per_output_lane": 2,
+        "merge_node_count": 902,
+        "root_output_lanes": 2,
+        "root_ready_policy": "BOTH_LANES_ALWAYS_READY",
+        "stage_node_counts": [675, 169, 43, 11, 3, 1],
+    } or leaf_shell != {
+        "center_periphery_row_scheduler": "IDENTICAL",
+        "leaf_count": 2700,
+        "logical_leaf_shape": [4, 4],
+        "primary_depth_per_source": 2,
+        "ready_valid_output_holding_lanes": 2,
+        "sources_per_leaf": 16,
+        "tile_id_width": 12,
+    }:
+        raise AssayError("ablation common architecture changed")
+    if common.get("input_domain") != {
+        "derived_spatial_view": "NONE",
+        "sensor_height": 180,
+        "sensor_width": 240,
+        "spatial_selection": "FULL_SENSOR_COORDINATES_WITH_TIME_ONLY_SELECTION",
+    }:
+        raise AssayError("ablation input domain changed")
+    expected_equations = {
+        "accepted_ownership": (
+            "accepted=root_retired+end_leaf_resident+"
+            "end_hierarchy_resident+hierarchy_transport_loss"
+        ),
+        "representable_partition": (
+            "representable=accepted+leaf_capacity_full+"
+            "hierarchy_backpressure_loss"
+        ),
+        "source_partition": "source=collision+representable",
+    }
+    if common.get("loss_equations") != expected_equations:
+        raise AssayError("ablation loss equations changed")
+    clock_period = common.get("clock_period_ps")
+    tag_width = common.get("tag_width")
+    if (
+        isinstance(clock_period, bool)
+        or clock_period not in SUPPORTED_CLOCK_PERIODS_PS
+        or isinstance(tag_width, bool)
+        or not isinstance(tag_width, int)
+        or not 1 <= tag_width <= 64
+    ):
+        raise AssayError("ablation clock/tag configuration is invalid")
+    trace = common.get("trace")
+    if (
+        not isinstance(trace, dict)
+        or set(trace) != {
+            "adapter_classification_sha256",
+            "adapter_manifest_sha256",
+            "adapter_receipt_sha256",
+            "representable_trace_sha256",
+        }
+        or any(
+            not isinstance(digest, str)
+            or _SHA256_RE.fullmatch(digest) is None
+            for digest in trace.values()
+        )
+    ):
+        raise AssayError("ablation common trace identity is invalid")
+    variants = result["variants"]
+    if not isinstance(variants, dict) or set(variants) != {
+        D2_NO_SHARED_ABLATION.variant_id,
+        D2_BATCH_OV4.variant_id,
+    }:
+        raise AssayError("ablation variants differ")
+    source_occurrences = None
+    representable_events = None
+    modeled_losses: dict[str, int] = {}
+    accepted_counts: dict[str, int] = {}
+    for variant_id, expected_architecture in (
+        (D2_NO_SHARED_ABLATION.variant_id, D2_NO_SHARED_ABLATION),
+        (D2_BATCH_OV4.variant_id, D2_BATCH_OV4),
+    ):
+        variant = variants[variant_id]
+        if not isinstance(variant, dict):
+            raise AssayError("ablation variant must be an object")
+        architecture = variant.get("architecture")
+        counts = variant.get("counts")
+        loss = variant.get("loss")
+        if not all(isinstance(value, dict) for value in (architecture, counts, loss)):
+            raise AssayError("ablation variant payload is malformed")
+        if (
+            architecture.get("variant_id") != variant_id
+            or architecture.get("shared_batch_overflow")
+            is not expected_architecture.shared_batch_overflow
+            or architecture.get("shared_batch_overflow_depth")
+            != expected_architecture.overflow_depth_batches
+            or architecture.get("relationship")
+            != expected_architecture.relationship
+        ):
+            raise AssayError("ablation architecture disclosure changed")
+        if variant.get("conservation") != {
+            "accepted_ownership": expected_equations["accepted_ownership"],
+            "all_verified": True,
+            "representable_partition":
+                expected_equations["representable_partition"],
+            "source_partition": expected_equations["source_partition"],
+        }:
+            raise AssayError("ablation variant conservation contract changed")
+        variant_hierarchy = variant.get("hierarchy")
+        if (
+            not isinstance(variant_hierarchy, dict)
+            or variant_hierarchy.get("fanin") != 8
+            or variant_hierarchy.get("fifo_depth_per_lane") != 2
+            or variant_hierarchy.get("merge_node_count") != 902
+            or variant_hierarchy.get("root_ready_policy")
+            != "BOTH_LANES_ALWAYS_READY"
+            or variant_hierarchy.get("stage_node_counts")
+            != [675, 169, 43, 11, 3, 1]
+        ):
+            raise AssayError("ablation variant hierarchy changed")
+        leaf = variant.get("leaf")
+        if not isinstance(leaf, dict):
+            raise AssayError("ablation variant leaf metrics are malformed")
+        for leaf_metrics in (
+            leaf.get("actual"),
+            leaf.get("counterfactual", {}).get("direct_sink_shadow")
+            if isinstance(leaf.get("counterfactual"), dict)
+            else None,
+        ):
+            if (
+                not isinstance(leaf_metrics, dict)
+                or leaf_metrics.get("variant_id") != variant_id
+                or leaf_metrics.get("shared_batch_overflow")
+                is not expected_architecture.shared_batch_overflow
+                or leaf_metrics.get("overflow_depth_batches")
+                != expected_architecture.overflow_depth_batches
+                or leaf_metrics.get("full_primary_pop_semantics")
+                != NO_SHARED_FULL_POP_SEMANTICS
+            ):
+                raise AssayError("ablation leaf architecture metrics changed")
+        numeric = (
+            counts.get("source_occurrences"),
+            counts.get("input_representation_collisions"),
+            counts.get("representable_events"),
+            counts.get("actual_leaf_accepted_events"),
+            counts.get("actual_leaf_dropped_events"),
+            counts.get("root_retired_events"),
+            counts.get("end_leaf_resident_events"),
+            counts.get("end_hierarchy_resident_events"),
+            counts.get("hierarchy_transport_loss_events"),
+            loss.get("LEAF_CAPACITY_FULL", {}).get("events"),
+            loss.get("HIERARCHY_BACKPRESSURE_LOSS", {}).get("events"),
+        )
+        if any(
+            isinstance(value, bool)
+            or not isinstance(value, int)
+            or value < 0
+            for value in numeric
+        ):
+            raise AssayError("ablation counts must be nonnegative integers")
+        source = counts["source_occurrences"]
+        collision = counts["input_representation_collisions"]
+        representable = counts["representable_events"]
+        accepted = counts["actual_leaf_accepted_events"]
+        capacity_full = loss["LEAF_CAPACITY_FULL"]["events"]
+        hierarchy_loss = loss["HIERARCHY_BACKPRESSURE_LOSS"]["events"]
+        if source != collision + representable:
+            raise AssayError("ablation source partition failed")
+        if representable != accepted + capacity_full + hierarchy_loss:
+            raise AssayError("ablation representable partition failed")
+        if counts["actual_leaf_dropped_events"] != capacity_full + hierarchy_loss:
+            raise AssayError("ablation drop partition failed")
+        if accepted != (
+            counts["root_retired_events"]
+            + counts["end_leaf_resident_events"]
+            + counts["end_hierarchy_resident_events"]
+            + counts["hierarchy_transport_loss_events"]
+        ):
+            raise AssayError("ablation accepted ownership failed")
+        if counts["hierarchy_transport_loss_events"] != 0:
+            raise AssayError("ablation hierarchy transport loss")
+        if (
+            counts["end_leaf_resident_events"] != 0
+            or counts["end_hierarchy_resident_events"] != 0
+            or counts["root_retired_events"] != accepted
+        ):
+            raise AssayError("ablation finite drain is incomplete")
+        if loss["INPUT_REPRESENTATION_COLLISION"]["events"] != collision:
+            raise AssayError("ablation collision count differs from loss bucket")
+        total_loss = collision + capacity_full + hierarchy_loss
+        if variant.get("rates") != {
+            "hierarchy_backpressure_loss_per_representable":
+                _rate(hierarchy_loss, representable),
+            "input_collision_per_source": _rate(collision, source),
+            "leaf_capacity_full_per_representable":
+                _rate(capacity_full, representable),
+            "total_loss_per_source": _rate(total_loss, source),
+        }:
+            raise AssayError("ablation rates differ from counts")
+        if source_occurrences is None:
+            source_occurrences = source
+            representable_events = representable
+        elif (
+            source != source_occurrences
+            or representable != representable_events
+        ):
+            raise AssayError("ablation variants did not receive one trace")
+        accepted_counts[variant_id] = accepted
+        modeled_losses[variant_id] = capacity_full + hierarchy_loss
+    delta = result["delta"]
+    if not isinstance(delta, dict) or delta != {
+        "accepted_events_batch_minus_no_shared":
+            accepted_counts[D2_BATCH_OV4.variant_id]
+            - accepted_counts[D2_NO_SHARED_ABLATION.variant_id],
+        "modeled_loss_events_no_shared_minus_batch":
+            modeled_losses[D2_NO_SHARED_ABLATION.variant_id]
+            - modeled_losses[D2_BATCH_OV4.variant_id],
+    }:
+        raise AssayError("ablation delta mismatch")
+    serialized = repr(result).lower()
+    if "native_4x4" in serialized or "native 4x4" in serialized:
+        raise AssayError("ablation result conflates a physical 4x4 source")
+    if result["result_sha256_scope"] != (
+        "canonical JSON without result_sha256 field"
+    ):
+        raise AssayError("ablation result hash scope changed")
+    if require_hash:
+        digest = result.get("result_sha256")
+        if not isinstance(digest, str) or _SHA256_RE.fullmatch(digest) is None:
+            raise AssayError("ablation result_sha256 is invalid")
+        payload = dict(result)
+        del payload["result_sha256"]
+        if hashlib.sha256(canonical_json_bytes(payload)).hexdigest() != digest:
+            raise AssayError("ablation result_sha256 mismatch")
+
+
 def validate_result(
     result: object, *, require_hash: bool = True
 ) -> None:
@@ -1248,16 +1918,28 @@ def canonical_result_json(result: dict[str, object]) -> bytes:
     return canonical_json_bytes(result)
 
 
+def canonical_ablation_result_json(result: dict[str, object]) -> bytes:
+    validate_ablation_result(result)
+    return canonical_json_bytes(result)
+
+
 __all__ = (
+    "ABLATION_RESULT_SCHEMA",
     "AssayConfig",
     "AssayError",
+    "D2_BATCH_OV4",
+    "D2_NO_SHARED_ABLATION",
     "EventDrivenAssay",
+    "LeafArchitecture",
     "MANIFEST_SCHEMA",
     "RESULT_SCHEMA",
     "SUPPORTED_CLOCK_PERIODS_PS",
     "SUPPORTED_OV_DEPTHS",
     "build_matrix_manifest",
+    "canonical_ablation_result_json",
     "canonical_result_json",
+    "run_ablation_comparison",
     "run_assay",
+    "validate_ablation_result",
     "validate_result",
 )
