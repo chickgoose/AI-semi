@@ -19,7 +19,9 @@ from .assay import (
     SUPPORTED_CLOCK_PERIODS_PS,
     SUPPORTED_OV_DEPTHS,
     build_matrix_manifest,
+    canonical_ablation_result_json,
     canonical_result_json,
+    run_ablation_comparison,
     run_assay,
 )
 
@@ -79,6 +81,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--ov-depth", type=int, choices=SUPPORTED_OV_DEPTHS)
     parser.add_argument("--tag-width", type=int, default=16)
+    parser.add_argument(
+        "--ablation-comparison",
+        action="store_true",
+        help=(
+            "run paired D2_NO_SHARED_ABLATION versus frozen D2_BATCH_OV4; "
+            "does not accept --ov-depth"
+        ),
+    )
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument("--full-file", action="store_true")
     selection.add_argument(
@@ -96,11 +106,23 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parser.parse_args(argv)
 
     if arguments.manifest_only:
-        if arguments.window_end is not None or arguments.result_out is not None:
-            parser.error("--manifest-only does not accept --window-end or --result-out")
+        if (
+            arguments.window_end is not None
+            or arguments.result_out is not None
+            or arguments.ablation_comparison
+        ):
+            parser.error(
+                "--manifest-only does not accept --window-end, --result-out, "
+                "or --ablation-comparison"
+            )
     else:
-        if arguments.clock_period_ps is None or arguments.ov_depth is None:
-            parser.error("an assay run requires --clock-period-ps and --ov-depth")
+        if arguments.clock_period_ps is None:
+            parser.error("an assay run requires --clock-period-ps")
+        if arguments.ablation_comparison:
+            if arguments.ov_depth is not None:
+                parser.error("--ablation-comparison does not accept --ov-depth")
+        elif arguments.ov_depth is None:
+            parser.error("a single-variant assay requires --ov-depth")
         if arguments.full_file and arguments.window_end is not None:
             parser.error("--window-end is invalid with --full-file")
         if arguments.window_start is not None and arguments.window_end is None:
@@ -130,15 +152,19 @@ def main(argv: list[str] | None = None) -> int:
             window_start=arguments.window_start,
             window_end=arguments.window_end,
         )
-        result = run_assay(
-            adapter_config,
-            AssayConfig(
-                clock_period_ps=arguments.clock_period_ps,
-                ov_depth_batches=arguments.ov_depth,
-                tag_width=arguments.tag_width,
+        assay_config = AssayConfig(
+            clock_period_ps=arguments.clock_period_ps,
+            ov_depth_batches=(
+                4 if arguments.ablation_comparison else arguments.ov_depth
             ),
+            tag_width=arguments.tag_width,
         )
-        result_payload = canonical_result_json(result)
+        if arguments.ablation_comparison:
+            result = run_ablation_comparison(adapter_config, assay_config)
+            result_payload = canonical_ablation_result_json(result)
+        else:
+            result = run_assay(adapter_config, assay_config)
+            result_payload = canonical_result_json(result)
         if arguments.manifest_out:
             _write_exclusive(arguments.manifest_out, manifest_payload, "manifest")
         if arguments.result_out:
