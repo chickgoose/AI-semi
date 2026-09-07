@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$repo_root"
+
+python3 -B -m unittest discover -s tests/scale240_hierarchy_model -p 'test_*.py' -v
+python3 -B -m tests.scale240_hierarchy_model.run_model --geometry all \
+  --output /tmp/scale240-hierarchy-model-report.json
+echo "SCALE240_HIERARCHY_PYTHON_PASS rtl_status=NOT_EVALUATED physical_status=NOT_EVALUATED"
