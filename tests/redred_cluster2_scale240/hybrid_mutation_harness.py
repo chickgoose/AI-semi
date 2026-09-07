@@ -512,7 +512,26 @@ def run_mutation_campaign() -> tuple[bool, list[str]]:
     if survived:
         lines.append(f"MUTATION_CAMPAIGN_FAIL survived={','.join(survived)}")
         return False, lines
-    lines.append(f"MUTATION_CAMPAIGN_PASS killed={len(MUTANTS)} survived=0")
+    # The private transition model remains an intentionally independent
+    # mutation generator.  A campaign PASS additionally requires both merged
+    # production models to pass all named scenarios and to kill every named
+    # fault at their normalized public-ledger boundary.
+    from tests.redred_cluster2_scale240.production_mutation_adapter import (
+        run_production_bindings,
+    )
+
+    production_passed, production_lines = run_production_bindings(
+        MUTANTS, MUTANT_TARGETS, run_scenarios
+    )
+    lines.extend(production_lines)
+    if not production_passed:
+        lines.append("MUTATION_CAMPAIGN_FAIL production_bindings=FAIL")
+        return False, lines
+    lines.append(
+        f"MUTATION_CAMPAIGN_PASS standalone_killed={len(MUTANTS)} "
+        "normalized_public_behavior=14 "
+        "reset_ledger_derived=2 survived=0"
+    )
     return True, lines
 
 

@@ -149,6 +149,47 @@ Columns in one packet may have different tags because their events may have
 entered the leaf in different cycles. Unselected column tags and polarity bits
 are canonical zero.
 
+## Production-bound mutation gate
+
+The mutation campaign keeps its private transition model independent, but a
+private-model kill is diagnostic only. Campaign PASS additionally requires the
+same seven named semantic scenarios to pass through adapters that invoke both
+merged production APIs directly:
+
+- `buffer_model.run_cycle_model`; and
+- `hybrid_oracle.run_oracle`.
+
+The adapters use production-schedule traces and normalize admission decisions,
+overflow batches, row payloads and per-column tags, retirement order, stall
+evidence, and conservation. `hybrid_oracle` exposes held-lane samples directly;
+for `buffer_model`, the held interval is derived from its retirement ledger and
+its production run must also pass the model's internal stall-stability check.
+The two production receipts must agree before any boundary mutation kill is
+credited. Each exact existing mutant class must still fail its named independent
+scenario, and the homologous fault must fail at each normalized production
+behavior boundary, for sixteen required boundary kills. Replacing a mutant
+with an inert same-named class, or raising a late production assertion, fails
+the gate rather than receiving kill credit. A failure or exception from either
+production callable makes the whole campaign fail even if all private mutants
+are killed.
+
+Run the authoritative Python mutation gate with:
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -B \
+  tests/redred_cluster2_scale240/hybrid_mutation_harness.py --campaign
+```
+
+The two production APIs are whole-run functional models and have no reset
+transition input. For `reset_loss_receipt`, the adapter therefore derives the
+owned-event cancellation count at a declared invocation cutoff from the actual
+production ledgers. This binds loss accounting at the public behavior boundary;
+it is explicitly not evidence that either Python model or RTL executed reset.
+Campaign receipts distinguish six direct scenarios plus one ledger-derived
+reset scenario per backend, and fourteen normalized public-behavior kills plus
+two reset-ledger-derived kills overall.
+The gate remains Python model evidence only and does not claim RTL PASS.
+
 ## Sparse execution and JSON metrics
 
 Workloads are streamed in event-ID order. The model allocates state only for
