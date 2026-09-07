@@ -82,6 +82,45 @@ data cannot be bypassed by a newer arrival.
 
 The workload input models one common tag per leaf arrival cycle. Mixed tags in
 one leaf/cycle are rejected because they cannot form the selected batch format.
+It also rejects more than one occurrence for the same physical source in one
+cycle because the leaf has exactly one `arrival_i[source]` bit.
+
+### Comparison workload v2 and BURST migration
+
+The comparison workload contract is
+`redred.cluster2_scale240.comparison_workload/v2`. BURST v1 incorrectly treated
+a source repetition count as 3 or 12 independent occurrences on one physical
+input bit in one cycle. BURST v2 preserves the original event budget and the
+source repetition counts without reducing or tuning offered traffic:
+
+- each selected tile still contributes exactly 48 events per 32-cycle period;
+- an even burst activates all 16 sources for three consecutive cycles;
+- an odd burst activates nine sources for two cycles, six sources for three
+  cycles, and one hot source for twelve cycles; and
+- every `(cycle, tile, source)` is unique.
+
+This changes timing and therefore admission/loss results. New results must not
+be described as an improvement over v1: v1 was not representable at the leaf
+ingress, so its loss counts are not a valid performance baseline. The event
+counts remain 4,608 for 8x8 and 36,864 for 240x180.
+
+The frozen BURST input hashes changed as follows. Seeds and tile/source
+selection logic are unchanged; only legal temporal serialization changed.
+
+| Geometry | Seed | v1 SHA-256 | v2 SHA-256 |
+| --- | --- | --- | --- |
+| 8x8 | `0000000000000000` | `4539e223ade8fce937042630831e319b85e00e2287d05aa9a5285cb364554961` | `c20588c885973f7859584d9f6cb2006b8ccbf9ff8d4fd58e743c13dcf8f12590` |
+| 8x8 | `0123456789abcdef` | `dc601652890c66f27807d83c2b5e7b94e2e6c69bbf8937a0025afdf1909d3109` | `e41dbd6d940169fb744cba3a9d81804d1cad96b8068d7fb3363c567c2e773212` |
+| 8x8 | `d1b54a32d192ed03` | `4eb60dae595bd60ea4ca83e83d63f5f23ea69c24302a7dd4f43698bca89ff4ab` | `dd2bbd210b790a56e87dfff9509c8f821aae720887a6ba3db13d4178a8322a96` |
+| 8x8 | `fedcba9876543210` | `ab2286170b2a5c2686c507740cf15c9c69c59fb1204bcbde33792e6e840e0baa` | `46b6a1533a37a3ff6f7663fa86106c7eb8c18698c8b0bc4c0fb08c14edd17322` |
+| 240x180 | `0000000000000000` | `bfc46d747106945c0bba942dbbc0436b6b24c91dd9352123ddb5be58f5a76e3a` | `c893fd96912ee0bea78889351139f0fcdb1115da447a75e8c096808d4fd9d8de` |
+| 240x180 | `0123456789abcdef` | `94333635960b782d85c32a4ef3588aece51b0f28189f760dbcf4b31bff70707d` | `5e1b1fa794832a48aa1c6ae8bad756db63fd1dbe7e16298eb33ae8f47ba17729` |
+| 240x180 | `d1b54a32d192ed03` | `968df6c3a6ff528d0d2e0038fec9826add13ba5322aaeabae8f49ef501d36ca8` | `647116573c8e037cac193610fe0ac108232578aee91b450de2ec2c7d2c9c3b08` |
+| 240x180 | `fedcba9876543210` | `49a612185112de87c1364343cc85ec572f6d822578ab007172cd9752c8446b67` | `22c5239537c8dd0fee600614569469d17e937f0fc3889720f18d1abf529d529b` |
+
+Because the input contract and result fields changed, per-configuration result
+documents use `redred.cluster2_scale240.buffer_cycle_result/v3`, and the CLI
+envelope uses `redred.cluster2_scale240.buffer_cycle_comparison/v2`.
 
 ## Cycle boundary
 
