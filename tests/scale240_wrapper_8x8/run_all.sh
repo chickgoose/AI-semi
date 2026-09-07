@@ -53,7 +53,7 @@ esac
 cd "$run_dir"
 case "$simulator" in
   xrun)
-    xrun -64bit -sv -clean -top scale240_wrapper_8x8_tb \
+    xrun -64bit -sv -clean -timescale 1ns/1ps -top scale240_wrapper_8x8_tb \
       "${sources[@]}" \
       -xmlibdirname "$run_dir/xcelium.d" | tee "$run_dir/simulation.log"
     ;;

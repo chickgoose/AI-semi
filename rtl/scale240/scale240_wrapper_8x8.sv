@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 `default_nettype none
 
 // Stage-1 8x8 scale prototype: four 4x4 hybrid-overflow leaves feeding one

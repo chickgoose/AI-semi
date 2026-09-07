@@ -1,3 +1,4 @@
+`timescale 1ns/1ps
 `default_nettype none
 
 // 4x4 scale240 hybrid AER leaf.
