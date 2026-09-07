@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 from collections import Counter
+import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -18,6 +20,8 @@ TB = TEST_DIR / "scale240_full_fabric_sparse_tb.sv"
 RUNNER = TEST_DIR / "run_xcelium_functional.sh"
 FILELIST = TEST_DIR / "xcelium_sources.f"
 GENERATED = ROOT / "rtl" / "scale240" / "scale240_full_fabric_240x180.sv"
+EVIDENCE_DIR = ROOT / "results" / "scale240_full_fabric"
+STRICT_RECEIPT = EVIDENCE_DIR / "xcelium_strict_sparse_20260907.receipt.json"
 OBSERVABLE_MARKER = (
     "SCALE240_FULL_FABRIC_OBSERVABLE_MULTISET_PASS "
     "EXACT_IDENTITY_UNPROVABLE SCOPE_SPARSE_NO_CYCLE_MODEL"
@@ -46,6 +50,47 @@ def incorrect_admit_then_match(preedge, admitted, observed):
 
 
 class SparseFunctionalStructureTest(unittest.TestCase):
+    def test_strict_xcelium_receipt_is_hash_bound_and_scoped(self) -> None:
+        receipt = json.loads(STRICT_RECEIPT.read_text(encoding="utf-8"))
+        transcript = ROOT / receipt["run"]["transcript"]
+        transcript_bytes = transcript.read_bytes()
+
+        self.assertEqual(
+            hashlib.sha256(transcript_bytes).hexdigest(),
+            receipt["run"]["transcript_sha256"],
+        )
+        self.assertEqual(len(transcript_bytes), receipt["run"]["transcript_bytes"])
+        marker = receipt["run"]["tb_marker"]
+        transcript_text = transcript_bytes.decode("utf-8")
+        self.assertEqual(transcript_text.count(marker), 1)
+        self.assertEqual(receipt["run"]["runner_exit_code"], 0)
+        self.assertEqual(
+            receipt["counters"]["generated"],
+            receipt["counters"]["accepted"] + receipt["counters"]["overrun"],
+        )
+        self.assertEqual(
+            receipt["counters"]["accepted"],
+            receipt["counters"]["retired"] + receipt["counters"]["flushed"],
+        )
+        self.assertTrue(receipt["claim"]["observable_multiset_pass"])
+        self.assertEqual(
+            receipt["claim"]["exact_identity"], "UNPROVABLE_FROM_WIRE_SIGNATURE"
+        )
+        for unsupported_claim in (
+            "cycle_exact_pass",
+            "full_workload_pass",
+            "full_uzh_pass",
+            "synthesis_pass",
+            "ppa_pass",
+            "pnr_pass",
+        ):
+            self.assertFalse(receipt["claim"][unsupported_claim])
+
+        for relative, expected in receipt["source_binding"]["source_sha256"].items():
+            self.assertEqual(
+                hashlib.sha256((ROOT / relative).read_bytes()).hexdigest(), expected
+            )
+
     def test_preedge_ordering_regression_rejects_alias_phantom(self) -> None:
         signature = (43199, 0x77, 1)
         self.assertTrue(

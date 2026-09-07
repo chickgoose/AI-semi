@@ -1,0 +1,86 @@
+{
+  "schema": "scale240.strict_sparse_xcelium_receipt.v1",
+  "status": "PASS_OBSERVABLE_MULTISET_SPARSE_ONLY",
+  "timestamp_kst": "2026-09-07T18:18:29+09:00",
+  "source_binding": {
+    "server_source_commit_declared_by_run_preparation": "cf7c7430fbb23d8f8e17805314bf09dc86a2a594",
+    "integration_equivalent_commit": "4b5394271690698c20639be5b414a6c4de30dea2",
+    "server_sandbox_has_git_metadata": false,
+    "binding_method": "PER_FILE_SHA256_AND_GENERATED_ARTIFACT_SHA256",
+    "source_sha256": {
+      "rtl/scale240/generate_scale240_full_fabric.py": "1bf19dbe9ceac44932742d813fc4ba92a1679c4a2e7a75f156a65ec77bbf0494",
+      "rtl/scale240/scale240_full_fabric_manifest.json": "4641d043efe65ca462319029dac7a5b11f14b5a15847d8df278e6646ec7d9e2f",
+      "rtl/scale240/scale240_hybrid_overflow_leaf_4x4.sv": "0ed90dcd98a3a8fa909d9f6fa8f8f02e64a877ddda5b696fe1844ef7d238bf15",
+      "rtl/scale240/scale240_merge2.sv": "341810ef0ee8d8eab886b591dd3a9c98b34dc7cb7780407188dc5243372afd90",
+      "tests/scale240_full_fabric/verify_generated_artifact.py": "6aa00b66489483f8b78536cab487c33164d983f842a4d5d9c855311c0b576540",
+      "tests/scale240_full_fabric_functional/run_xcelium_functional.sh": "08818e5a5f929accf39878b87c8bd17e85adfa6922a53dea19dc6e94fd2086d1",
+      "tests/scale240_full_fabric_functional/scale240_full_fabric_sparse_tb.sv": "9e9b6f9cbdd81eb52f5b97cebbde7f4971d9c27edc4b9fbc5673b7c8bf1052d1",
+      "tests/scale240_full_fabric_functional/xcelium_sources.f": "46440d93ee242b567cb330dcb951e1de8c01b15fcf8ef52d1ae6258e304dae92"
+    }
+  },
+  "generated_artifact": {
+    "name": "scale240_full_fabric_240x180.sv",
+    "sha256": "34331fda7fe68560e68c3ce676aa53fd59bb1f626a54d4ab7d6e0e103202cfd7",
+    "bytes": 9979873,
+    "lines": 182918,
+    "manifest_pass_seen": true
+  },
+  "effective_parameters": {
+    "TAG_W": 16,
+    "OV_DEPTH": 2,
+    "TILE_ID_W": 12,
+    "FANIN": 8
+  },
+  "server": {
+    "hostname": "snu.polaris.09",
+    "os": "Linux 3.10.0-1160.el7.x86_64 x86_64 GNU/Linux",
+    "simulator": "Xcelium xrun 23.09-s013",
+    "resolved_executable": "/tools/cadence/XCELIUMMAIN2309/tools/bin/64bit/xrun"
+  },
+  "run": {
+    "termination": "normal",
+    "runner_exit_code": 0,
+    "elaboration_elapsed": "00:02:26",
+    "simulation_elapsed": "00:00:05",
+    "transcript": "results/scale240_full_fabric/xcelium_strict_sparse_20260907.log",
+    "transcript_sha256": "e7aedcb5db25dd71b7b4f867779a5be045e0a65562cccd8ece6b857a9f8fe860",
+    "transcript_bytes": 292383,
+    "tb_marker_count": 1,
+    "runner_complete_marker_count": 1,
+    "tb_marker": "SCALE240_FULL_FABRIC_OBSERVABLE_MULTISET_PASS EXACT_IDENTITY_UNPROVABLE SCOPE_SPARSE_NO_CYCLE_MODEL generated=79 accepted=51 overrun=28 retired=43 flushed=8 aliases=1 wire_aliases=1 packets=41 lane0=24 lane1=17"
+  },
+  "counters": {
+    "generated": 79,
+    "accepted": 51,
+    "overrun": 28,
+    "retired": 43,
+    "flushed": 8,
+    "aliases": 1,
+    "wire_aliases": 1,
+    "packets": 41,
+    "lane0": 24,
+    "lane1": 17
+  },
+  "diagnostics": {
+    "production_assertions_enabled": true,
+    "warning_capture_complete": false,
+    "cadence_dlcpth_warning_count": 165,
+    "error_or_fatal_marker_count": 0,
+    "warning_disposition": "REVIEWED_NONFATAL_INVALID_OPTIONAL_CDS_LIBRARY_PATHS_IN_COMBINED_TRANSCRIPT;SEPARATE_TEMPORARY_TOOL_LOGS_NOT_RETAINED"
+  },
+  "claim": {
+    "observable_multiset_pass": true,
+    "exact_identity": "UNPROVABLE_FROM_WIRE_SIGNATURE",
+    "scope": "SPARSE_NO_CYCLE_MODEL",
+    "cycle_exact_pass": false,
+    "full_workload_pass": false,
+    "full_uzh_pass": false,
+    "synthesis_pass": false,
+    "ppa_pass": false,
+    "pnr_pass": false
+  },
+  "limitations": [
+    "The retained server sandbox is a copied source tree without .git metadata; source identity is bound by the listed file hashes, not a clean server checkout witness.",
+    "The sparse test checks observable payload multiplicity and accounting, not hidden event identity, cycle-exact arbitration, full UZH traffic, or physical implementation."
+  ]
+}
