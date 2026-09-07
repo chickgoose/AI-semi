@@ -1,0 +1,48 @@
+{
+  "claim_scope": "FULL_240X180_RTL_COMPILE_AND_ELABORATION_ONLY",
+  "design": {
+    "leaf_instances": 2700,
+    "merge_instances": 902,
+    "module_instances": 3603,
+    "root_output_lanes": 2,
+    "sensor_height": 180,
+    "sensor_width": 240
+  },
+  "generated_artifact": {
+    "bytes": 9979873,
+    "lines": 182918,
+    "sha256": "34331fda7fe68560e68c3ce676aa53fd59bb1f626a54d4ab7d6e0e103202cfd7"
+  },
+  "hold": [
+    "full_fabric_functional_simulation",
+    "uzh_end_to_end_loss_rate",
+    "synthesis",
+    "static_timing",
+    "power",
+    "place_and_route",
+    "cross_lane_total_order"
+  ],
+  "manifest_status": "PASS",
+  "runner": "tests/scale240_full_fabric/run_xcelium_smoke.sh",
+  "schema": "scale240.full_fabric.xcelium_elaboration_receipt.v1",
+  "server": {
+    "elapsed": "00:02:07",
+    "hostname": "snu.polaris.09",
+    "tool": "Xcelium xrun 23.09-s013"
+  },
+  "simulator_hierarchy_summary_not_synthesis_area": {
+    "always_blocks": 10806,
+    "module_instances": 3603,
+    "pseudo_assignments": 53938,
+    "register_objects": 289898,
+    "scalar_wires": 119720,
+    "unique_modules": 3,
+    "vectored_wires": 102642
+  },
+  "source_commit": "3520fde343da82931e64b30b5527ce8bd9322ebf",
+  "status": "PASS_XCELIUM_COMPILE_ELABORATION",
+  "timestamp_kst": "2026-09-07T15:39:07+09:00",
+  "warnings": [
+    "Cadence installation cds.lib contained ignored invalid optional-library paths"
+  ]
+}
