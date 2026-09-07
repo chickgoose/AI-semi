@@ -86,6 +86,52 @@ def validate_batch(batch: dict[str, Any], tag_w: int,
         raise ContractValidationError("batch occurrence_tag does not fit TAG_W")
 
 
+def validate_row_packet(packet: dict[str, Any], tag_w: int,
+                        schema: dict[str, Any] | None = None) -> None:
+    schema = schema or load_schema()
+    validate_runtime_parameters({"OV_DEPTH": 1, "TAG_W": tag_w}, schema)
+    errors = list(_defs_validator("row_packet", schema).iter_errors(packet))
+    if errors:
+        raise ContractValidationError(f"row packet: {errors[0].message}")
+
+    col_mask = packet["col_mask"]
+    if packet["pol_mask"] & ~col_mask:
+        raise ContractValidationError("row packet polarity is nonzero outside col_mask")
+    for column, tag in enumerate(packet["tags"]):
+        if tag >= 1 << tag_w:
+            raise ContractValidationError("row packet tag does not fit TAG_W")
+        if not (col_mask >> column) & 1 and tag != 0:
+            raise ContractValidationError("row packet tag is nonzero outside col_mask")
+
+
+def compute_direct_mask(offered_mask: int, primary_occupancy: list[int],
+                        lane_load_mask: int, promote_mask: int,
+                        overflow_contains_pre: int) -> int:
+    """Executable admission equation after lane load and older promotion."""
+    if len(primary_occupancy) != 16 or any(value not in (0, 1, 2)
+                                           for value in primary_occupancy):
+        raise ContractValidationError("primary occupancy must be 16 values in 0..2")
+    for name, value in (("offered_mask", offered_mask),
+                        ("lane_load_mask", lane_load_mask),
+                        ("promote_mask", promote_mask),
+                        ("overflow_contains_pre", overflow_contains_pre)):
+        if type(value) is not int or value < 0 or value > 0xFFFF:
+            raise ContractValidationError(f"{name} must be a 16-bit mask")
+
+    direct_mask = 0
+    for source, occupancy in enumerate(primary_occupancy):
+        loaded = (lane_load_mask >> source) & 1
+        promoted = (promote_mask >> source) & 1
+        after_older_moves = occupancy - loaded + promoted
+        if after_older_moves < 0 or after_older_moves > 2:
+            raise ContractValidationError("lane-load/promotion occupancy is illegal")
+        if ((offered_mask >> source) & 1
+                and ((overflow_contains_pre >> source) & 1) == 0
+                and after_older_moves < 2):
+            direct_mask |= 1 << source
+    return direct_mask
+
+
 def main() -> int:
     try:
         schema = load_schema()
@@ -93,6 +139,11 @@ def main() -> int:
         validate_runtime_parameters({"OV_DEPTH": 1, "TAG_W": 1}, schema)
         validate_batch({"source_mask": 1, "polarity_mask": 1,
                         "occurrence_tag": 0}, 1, schema)
+        validate_row_packet({"tile": 0, "row": 0, "col_mask": 1,
+                             "pol_mask": 1, "tags": [0, 0, 0, 0]},
+                            1, schema)
+        if compute_direct_mask(1, [2] + [0] * 15, 1, 0, 0) != 1:
+            raise ContractValidationError("same-edge lane-load direct credit is absent")
     except ContractValidationError as exc:
         print(f"SCALE240_CLUSTER2_LEAF_OVERFLOW_FAIL: {exc}")
         return 1
