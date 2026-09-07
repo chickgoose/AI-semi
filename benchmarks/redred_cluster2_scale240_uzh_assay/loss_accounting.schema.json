@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "redred.cluster2_scale240.uzh_loss_assay_result/v1",
+  "title": "Scale240 UZH memory-bounded loss assay result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "claims",
+    "parameters",
+    "source",
+    "counts",
+    "loss",
+    "rates",
+    "leaf",
+    "hierarchy",
+    "event_driven",
+    "hashes",
+    "conservation",
+    "result_sha256_scope",
+    "result_sha256"
+  ],
+  "properties": {
+    "schema": {"const": "redred.cluster2_scale240.uzh_loss_assay_result/v1"},
+    "status": {"const": "PASS_FIXTURE_ASSAY_REFERENCE_ONLY"},
+    "claims": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fixture_assay", "full_59_8s_trace", "rtl", "physical", "production_loss_rate"],
+      "properties": {
+        "fixture_assay": {"const": "PASS_REFERENCE_ONLY"},
+        "full_59_8s_trace": {"const": "HOLD_SUPERVISOR_DECISION_NOT_RUN"},
+        "rtl": {"const": "NOT_EVALUATED"},
+        "physical": {"const": "NOT_EVALUATED"},
+        "production_loss_rate": {"const": "NOT_CLAIMED"}
+      }
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["clock_period_ps", "ov_depth_batches", "primary_depth", "tag_width", "root_ready_policy"],
+      "properties": {
+        "clock_period_ps": {"enum": [10000, 20000, 100000, 1000000]},
+        "ov_depth_batches": {"enum": [2, 4, 8]},
+        "primary_depth": {"const": 2},
+        "tag_width": {"type": "integer", "minimum": 1, "maximum": 64},
+        "root_ready_policy": {"const": "BOTH_LANES_ALWAYS_READY"}
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caller_locator", "required_sha256", "adapter_manifest_sha256", "adapter_receipt_sha256", "selection_mode", "window_start_inclusive", "window_end_exclusive"],
+      "properties": {
+        "caller_locator": {"type": "string", "minLength": 1},
+        "required_sha256": {"$ref": "#/$defs/sha256"},
+        "adapter_manifest_sha256": {"$ref": "#/$defs/sha256"},
+        "adapter_receipt_sha256": {"$ref": "#/$defs/sha256"},
+        "selection_mode": {"enum": ["BOUNDED_TIME_WINDOW", "STREAMING_FULL_FILE"]},
+        "window_start_inclusive": {"type": ["string", "null"]},
+        "window_end_exclusive": {"type": ["string", "null"]}
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_occurrences", "input_representation_collisions", "representable_events", "actual_leaf_accepted_events", "actual_leaf_dropped_events", "root_retired_events", "end_leaf_resident_events", "end_hierarchy_resident_events", "hierarchy_transport_loss_events"],
+      "properties": {
+        "source_occurrences": {"$ref": "#/$defs/count"},
+        "input_representation_collisions": {"$ref": "#/$defs/count"},
+        "representable_events": {"$ref": "#/$defs/count"},
+        "actual_leaf_accepted_events": {"$ref": "#/$defs/count"},
+        "actual_leaf_dropped_events": {"$ref": "#/$defs/count"},
+        "root_retired_events": {"$ref": "#/$defs/count"},
+        "end_leaf_resident_events": {"$ref": "#/$defs/count"},
+        "end_hierarchy_resident_events": {"$ref": "#/$defs/count"},
+        "hierarchy_transport_loss_events": {"const": 0}
+      }
+    },
+    "loss": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["INPUT_REPRESENTATION_COLLISION", "LEAF_BATCH_FULL", "HIERARCHY_BACKPRESSURE_LOSS"],
+      "properties": {
+        "INPUT_REPRESENTATION_COLLISION": {"$ref": "#/$defs/lossBucket"},
+        "LEAF_BATCH_FULL": {"$ref": "#/$defs/lossBucket"},
+        "HIERARCHY_BACKPRESSURE_LOSS": {"$ref": "#/$defs/lossBucket"}
+      }
+    },
+    "rates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input_collision_per_source", "leaf_batch_full_per_representable", "hierarchy_backpressure_loss_per_representable", "total_loss_per_source"],
+      "properties": {
+        "input_collision_per_source": {"$ref": "#/$defs/rate"},
+        "leaf_batch_full_per_representable": {"$ref": "#/$defs/rate"},
+        "hierarchy_backpressure_loss_per_representable": {"$ref": "#/$defs/rate"},
+        "total_loss_per_source": {"$ref": "#/$defs/rate"}
+      }
+    },
+    "leaf": {"type": "object"},
+    "hierarchy": {"type": "object"},
+    "event_driven": {"type": "object"},
+    "hashes": {"type": "object"},
+    "conservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_partition", "representable_partition", "accepted_ownership", "all_verified"],
+      "properties": {
+        "source_partition": {"const": "source=collision+representable"},
+        "representable_partition": {"const": "representable=actual_accepted+leaf_batch_full+hierarchy_backpressure_loss"},
+        "accepted_ownership": {"const": "actual_accepted=root_retired+end_leaf_resident+end_hierarchy_resident+hierarchy_transport_loss"},
+        "all_verified": {"const": true}
+      }
+    },
+    "result_sha256_scope": {"const": "canonical JSON without result_sha256 field"},
+    "result_sha256": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {
+    "count": {"type": "integer", "minimum": 0},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "lossBucket": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["events", "definition"],
+      "properties": {
+        "events": {"$ref": "#/$defs/count"},
+        "definition": {"type": "string", "minLength": 1}
+      }
+    },
+    "rate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["numerator", "denominator"],
+      "properties": {
+        "numerator": {"$ref": "#/$defs/count"},
+        "denominator": {"$ref": "#/$defs/count"}
+      }
+    }
+  }
+}
