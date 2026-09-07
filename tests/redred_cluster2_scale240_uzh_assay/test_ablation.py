@@ -195,6 +195,56 @@ class PairedAblationTest(unittest.TestCase):
             )
             self.assertEqual(variant["hierarchy"]["stage_node_counts"], [675, 169, 43, 11, 3, 1])
 
+    def test_paired_retirement_hashes_guard_identical_hierarchy_wiring(self) -> None:
+        expected = {
+            "burst": {
+                D2_NO_SHARED_ABLATION.variant_id:
+                    "1aebc536a246d8578e1eff66cc59269b099d1cadfa145c5c47af7aa51d31f0b6",
+                D2_BATCH_OV4.variant_id:
+                    "a1f7341df450ff2a32dc7540a4d8de88b318374965e18ef47fcb0dbf3e2fc72b",
+            },
+            "overload": {
+                D2_NO_SHARED_ABLATION.variant_id:
+                    "9c41046c1d19098e36a0a347429bc3052e087e8796a6b7f400eb592d567cec44",
+                D2_BATCH_OV4.variant_id:
+                    "db40b683f2f964007fd2f34c5153a94b9f71fd15aa0e58a7bdfbcea4d822786c",
+            },
+        }
+        for workload, receipt in (
+            ("burst", self.burst),
+            ("overload", self.overload),
+        ):
+            for variant_id, digest in expected[workload].items():
+                observed = receipt["variants"][variant_id]["hashes"][
+                    "root_retirement_sha256"
+                ]
+                with self.subTest(workload=workload, variant=variant_id):
+                    self.assertEqual(observed, digest)
+
+    def test_paired_service_receipts_guard_common_root_ready_policy(self) -> None:
+        expected = {
+            "burst": {
+                D2_NO_SHARED_ABLATION.variant_id: (23, 0),
+                D2_BATCH_OV4.variant_id: (30, 0),
+            },
+            "overload": {
+                D2_NO_SHARED_ABLATION.variant_id: (60, 742),
+                D2_BATCH_OV4.variant_id: (120, 1702),
+            },
+        }
+        for workload, receipt in (
+            ("burst", self.burst),
+            ("overload", self.overload),
+        ):
+            for variant_id, service in expected[workload].items():
+                variant = receipt["variants"][variant_id]
+                observed = (
+                    variant["event_driven"]["cycles_stepped"],
+                    variant["hierarchy"]["input_blocked_valid_cycles"],
+                )
+                with self.subTest(workload=workload, variant=variant_id):
+                    self.assertEqual(observed, service)
+
     def test_result_discloses_scale_shell_and_never_claims_crop(self) -> None:
         encoded = canonical_ablation_result_json(self.burst).decode("ascii").lower()
         self.assertNotIn("native_4x4", encoded)
