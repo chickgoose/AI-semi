@@ -79,22 +79,64 @@ class Scale240LeafOverflowContractTests(unittest.TestCase):
 
     def test_batch_mask_and_common_tag_contract_is_frozen(self) -> None:
         self.assert_architecture_rejected(
-            lambda value: value["batch_format"].__setitem__(
+            lambda value: value["formats"]["internal_overflow_batch"].__setitem__(
                 "source_mask_width", 15))
         self.assert_architecture_rejected(
-            lambda value: value["batch_format"].__setitem__(
+            lambda value: value["formats"]["internal_overflow_batch"].__setitem__(
                 "common_tag_for_all_set_sources", False))
         self.assert_architecture_rejected(
-            lambda value: value["batch_format"].__setitem__(
+            lambda value: value["formats"]["internal_overflow_batch"].__setitem__(
                 "tag_is_unique_identity", True))
 
-    def test_ready_valid_stall_and_pop_are_frozen(self) -> None:
+    def test_external_row_packet_is_not_internal_batch_format(self) -> None:
+        self.assert_architecture_rejected(
+            lambda value: value["formats"]["external_leaf_egress"].__setitem__(
+                "lanes", 1))
+        self.assert_architecture_rejected(
+            lambda value: value["formats"]["external_leaf_egress"].__setitem__(
+                "different_selected_column_tags_allowed", False))
+        self.assert_architecture_rejected(
+            lambda value: value["formats"]["external_leaf_egress"].__setitem__(
+                "internal_overflow_format_exposed", True))
+
+    def test_lane_load_credit_and_holding_ownership_are_frozen(self) -> None:
+        self.assert_architecture_rejected(
+            lambda value: value["admission"].__setitem__(
+                "same_edge_lane_load_gives_direct_primary_credit", False))
+        self.assert_architecture_rejected(
+            lambda value: value["admission"].__setitem__(
+                "full_primary_lane_load_then_direct_result", "PRIMARY_B_SPILL_C"))
+        self.assert_architecture_rejected(
+            lambda value: value["ownership"].__setitem__(
+                "held_lane_events_are_conservation_state", False))
+
+    def test_full_primary_lane_load_accepts_c_but_overflow_barrier_spills(self) -> None:
+        full_source_zero = [2] + [0] * 15
+        direct = validator.compute_direct_mask(
+            offered_mask=1,
+            primary_occupancy=full_source_zero,
+            lane_load_mask=1,
+            promote_mask=0,
+            overflow_contains_pre=0,
+        )
+        self.assertEqual(direct, 1)  # lane owns A; primary retains B then C
+
+        blocked = validator.compute_direct_mask(
+            offered_mask=1,
+            primary_occupancy=full_source_zero,
+            lane_load_mask=1,
+            promote_mask=1,
+            overflow_contains_pre=1,
+        )
+        self.assertEqual(blocked, 0)  # older overflow promotes; new C spills
+
+    def test_ready_valid_stall_and_retire_are_frozen(self) -> None:
         self.assert_architecture_rejected(
             lambda value: value["ready_valid"].__setitem__(
-                "pop_without_transfer", True))
+                "retire_without_transfer", True))
         self.assert_architecture_rejected(
             lambda value: value["ready_valid"].__setitem__(
-                "stable_while_stalled", ["OUT_VALID"]))
+                "stable_while_stalled", ["LANE_VALID"]))
 
     def test_losslessness_and_authority_claims_fail_closed(self) -> None:
         for key in (
@@ -145,6 +187,31 @@ class Scale240LeafOverflowContractTests(unittest.TestCase):
         for batch, tag_w in invalid:
             with self.assertRaises(validator.ContractValidationError):
                 validator.validate_batch(batch, tag_w, self.schema)
+
+    def test_external_row_packet_allows_different_selected_tags(self) -> None:
+        validator.validate_row_packet(
+            {"tile": 2699, "row": 3, "col_mask": 0b0011,
+             "pol_mask": 0b0010, "tags": [1, 2, 0, 0]},
+            tag_w=2,
+            schema=self.schema,
+        )
+        invalid = (
+            {"tile": 2700, "row": 0, "col_mask": 1,
+             "pol_mask": 0, "tags": [0, 0, 0, 0]},
+            {"tile": 0, "row": 4, "col_mask": 1,
+             "pol_mask": 0, "tags": [0, 0, 0, 0]},
+            {"tile": 0, "row": 0, "col_mask": 0,
+             "pol_mask": 0, "tags": [0, 0, 0, 0]},
+            {"tile": 0, "row": 0, "col_mask": 1,
+             "pol_mask": 2, "tags": [0, 0, 0, 0]},
+            {"tile": 0, "row": 0, "col_mask": 1,
+             "pol_mask": 0, "tags": [0, 1, 0, 0]},
+            {"tile": 0, "row": 0, "col_mask": 1,
+             "pol_mask": 0, "tags": [4, 0, 0, 0]},
+        )
+        for packet in invalid:
+            with self.assertRaises(validator.ContractValidationError):
+                validator.validate_row_packet(packet, 2, self.schema)
 
 
 if __name__ == "__main__":

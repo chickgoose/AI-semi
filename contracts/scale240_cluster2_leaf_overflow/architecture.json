@@ -25,40 +25,61 @@
       "unit": "BITS"
     }
   },
-  "batch_format": {
-    "source_mask_width": 16,
-    "polarity_mask_width": 16,
-    "occurrence_tag_width": "TAG_W",
-    "one_event_per_set_source": true,
-    "common_tag_for_all_set_sources": true,
-    "unused_polarity_bits_zero": true,
-    "nonempty_when_valid_or_occupied": true,
-    "mixed_tag_merge_allowed": false,
-    "tag_is_unique_identity": false,
-    "tag_ordering": "FIFO_POSITION_NOT_NUMERIC_TAG"
+  "formats": {
+    "internal_overflow_batch": {
+      "source_mask_width": 16,
+      "polarity_mask_width": 16,
+      "occurrence_tag_width": "TAG_W",
+      "one_event_per_set_source": true,
+      "common_tag_for_all_set_sources": true,
+      "unused_polarity_bits_zero": true,
+      "nonempty_when_occupied": true,
+      "mixed_tag_merge_allowed": false,
+      "tag_is_unique_identity": false,
+      "tag_ordering": "FIFO_POSITION_NOT_NUMERIC_TAG"
+    },
+    "external_leaf_egress": {
+      "lanes": 2,
+      "packet": "ROW_PACKET",
+      "tile_width": 12,
+      "tile_mapping": "LEAF_Y_TIMES_60_PLUS_LEAF_X",
+      "row_width": 2,
+      "col_mask_width": 4,
+      "pol_mask_width": 4,
+      "per_column_tag_count": 4,
+      "per_column_tag_width": "TAG_W",
+      "different_selected_column_tags_allowed": true,
+      "unused_column_payload_zero": true,
+      "internal_overflow_format_exposed": false
+    }
   },
   "storage": {
     "primary": "PER_SOURCE_FIFO_OF_POLARITY_AND_TAG",
     "overflow": "ONE_SHARED_STRICT_BATCH_FIFO_PER_4X4_LEAF",
     "overflow_capacity_unit": "BATCH_ENTRIES",
     "overflow_head_drain": "PARTIAL_PROMOTION_RESIDUAL_MASK_HEAD_ONLY",
+    "output_holding_lanes": 2,
+    "holding_lane_owns_after": "LANE_LOAD",
     "later_batch_bypass": false,
     "same_source_primary_bypass": false,
     "new_tail_same_edge_fallthrough": false
   },
   "edge_order": [
-    "EGRESS_TRANSFER_PRIMARY_POP",
+    "EXTERNAL_LANE_VALID_READY_RETIRE",
+    "PRIMARY_TO_OPEN_HOLDING_LANE_LOAD",
     "OLDEST_OVERFLOW_HEAD_PARTIAL_PROMOTION",
-    "PREEDGE_DIRECT_OR_SPILL_CLASSIFICATION",
+    "POST_LANE_LOAD_DIRECT_OR_SPILL_WITH_PREEDGE_OVERFLOW_BARRIER",
     "ATOMIC_SPILL_ENQUEUE_OR_WHOLE_SPILL_DROP",
     "ATOMIC_STATE_AND_COUNTER_COMMIT"
   ],
   "admission": {
     "input_kind": "ONE_CYCLE_NONRETRYABLE_BATCH",
     "malformed_input": "FAIL_CLOSED_NO_ACCEPT_NO_DROP_PROTOCOL_ERROR",
-    "direct_uses_preedge_primary_occupancy": true,
+    "direct_capacity_state": "AFTER_LANE_LOAD_AND_OLDER_OVERFLOW_PROMOTION",
     "direct_requires_source_absent_from_all_preedge_overflow_entries": true,
-    "same_edge_primary_pop_gives_direct_credit": false,
+    "same_edge_lane_load_gives_direct_primary_credit": true,
+    "full_primary_lane_load_then_direct_result": "HOLDING_A_PRIMARY_B_C",
+    "older_overflow_promotes_before_new_arrival_spills": true,
     "spill_enqueue_atomic": true,
     "direct_subset_survives_spill_drop": true,
     "complete_head_dequeue_gives_same_edge_overflow_slot": true,
@@ -70,25 +91,44 @@
     "promotion_is_new_acceptance": false
   },
   "ready_valid": {
-    "scope": "ATOMIC_LEAF_EGRESS_BATCH",
-    "transfer": "OUT_VALID_AND_OUT_READY",
+    "scope": "TWO_INDEPENDENT_EXTERNAL_ROW_PACKET_HOLDING_LANES",
+    "transfer": "LANE_VALID_AND_LANE_READY",
+    "lane_open": "NOT_LANE_VALID_OR_LANE_READY",
     "stable_while_stalled": [
-      "OUT_VALID",
-      "SOURCE_MASK",
-      "POLARITY_MASK",
-      "OCCURRENCE_TAG",
+      "LANE_VALID",
+      "TILE",
+      "ROW",
+      "COL_MASK",
+      "POL_MASK",
+      "PER_COLUMN_TAGS",
       "SELECTION_STATE"
     ],
-    "pop_without_transfer": false,
-    "fairness_advance_without_transfer": false,
-    "different_tags_in_one_batch": false
+    "retire_without_transfer": false,
+    "holding_overwrite_while_stalled": false,
+    "primary_pop_event": "LANE_LOAD",
+    "same_edge_retire_and_refill_allowed": true,
+    "fairness_advance_without_lane_load": false,
+    "different_column_tags_allowed": true
   },
   "ordering": {
     "per_source": "ACCEPTANCE_ORDER_FIFO",
     "promotion_destination": "PRIMARY_TAIL",
     "overflow_batch_order": "STRICT_HEAD_BEFORE_LATER_BATCHES",
+    "source_loaded_into_at_most_one_lane_per_edge": true,
+    "source_with_held_event_can_load_again_before_retire": false,
     "tag_numeric_order_used": false,
     "tag_wrap_and_reuse_allowed": true
+  },
+  "ownership": {
+    "primary_pop_transfers_to": "OUTPUT_HOLDING_LANE_ON_LANE_LOAD",
+    "external_retirement_event": "LANE_VALID_AND_LANE_READY",
+    "held_lane_events_are_conservation_state": true,
+    "conservation_terms": [
+      "LEAF_EGRESS_RETIRED_EVENTS",
+      "PRIMARY_OCCUPANCY_EVENTS",
+      "OVERFLOW_SOURCE_MASK_EVENTS",
+      "HELD_LANE_COL_MASK_EVENTS"
+    ]
   },
   "reset_drain": {
     "reset_semantics": "DESTRUCTIVE_FLUSH",
@@ -110,8 +150,10 @@
       "accepted_events",
       "dropped_overflow_full_events",
       "overflow_events_promoted",
-      "leaf_output_transferred_events",
-      "overflow_event_high_water"
+      "output_lane_loaded_events",
+      "leaf_egress_retired_events",
+      "overflow_event_high_water",
+      "held_lane_high_water_events"
     ],
     "batch_counters": [
       "dropped_batches",
@@ -133,9 +175,11 @@
       "overflow_batches_enqueued",
       "overflow_batches_dequeued",
       "overflow_events_promoted",
-      "leaf_output_transferred_events",
+      "output_lane_loaded_events",
+      "leaf_egress_retired_events",
       "overflow_batch_high_water",
       "overflow_event_high_water",
+      "held_lane_high_water_events",
       "protocol_error_sticky",
       "counter_overflow_sticky"
     ]
