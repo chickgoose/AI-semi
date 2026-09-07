@@ -463,8 +463,11 @@ module scale240_hybrid_overflow_leaf_4x4 #(
         endcase
       end
 
-      if (ov_head_valid && (replay_mask != 16'b0) && !ov_head_pop)
+      if (ov_head_valid && (replay_mask != 16'b0) && !ov_head_pop) begin
         ov_source_mem[ov_rd_ptr] <= ov_head_remaining;
+        // Keep residual payload canonical after a partial replay.
+        ov_polarity_mem[ov_rd_ptr] <= ov_head_polarities & ov_head_remaining;
+      end
 
       if (ov_push) begin
         ov_source_mem[ov_wr_ptr] <= spill_mask;
@@ -584,6 +587,9 @@ module scale240_hybrid_overflow_leaf_4x4 #(
       end
       assert ((primary_pop & ~primary_pending) == 16'b0)
         else $fatal(1, "primary pop selected an empty source");
+      if (ov_head_valid)
+        assert ((ov_head_polarities & ~ov_head_sources) == 16'b0)
+          else $fatal(1, "overflow head polarity is noncanonical");
       assert ((lane0_polarity_mask_o & ~lane0_col_mask_o) == 4'b0)
         else $fatal(1, "lane0 polarity is not column-qualified");
       assert ((lane1_polarity_mask_o & ~lane1_col_mask_o) == 4'b0)
