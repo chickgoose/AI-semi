@@ -52,7 +52,7 @@ fi
 snapshot="scale240_full_fabric_sparse_functional"
 (
   cd "$run_dir"
-  "$xrun_bin" -64bit -sv -clean -define SYNTHESIS -timescale 1ns/1ps \
+  "$xrun_bin" -64bit -sv -clean -timescale 1ns/1ps \
     -top scale240_full_fabric_sparse_tb \
     -snapshot "$snapshot" -elaborate \
     -xmlibdirname "$run_dir/xcelium.d" \
@@ -62,5 +62,6 @@ snapshot="scale240_full_fabric_sparse_functional"
     -l "$run_dir/simulation.log"
 )
 
-grep -q '^SCALE240_FULL_FABRIC_SPARSE_RTL_PASS ' "$run_dir/simulation.log"
-echo "SCALE240_FULL_FABRIC_FUNCTIONAL_RUNNER_PASS snapshot=$snapshot"
+grep -q '^SCALE240_FULL_FABRIC_OBSERVABLE_MULTISET_PASS EXACT_IDENTITY_UNPROVABLE SCOPE_SPARSE_NO_CYCLE_MODEL ' \
+  "$run_dir/simulation.log"
+echo "SCALE240_FULL_FABRIC_SPARSE_OBSERVABLE_RUN_COMPLETE snapshot=$snapshot"
