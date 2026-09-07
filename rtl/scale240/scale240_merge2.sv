@@ -3,7 +3,7 @@ module scale240_merge2 #(
   parameter int PAYLOAD_WIDTH = 22
 ) (
   input  logic                                         clk_i,
-  input  logic                                         rst_ni,
+  input  logic                                         rst_i,
   input  logic [INPUT_COUNT-1:0]                       in_valid_i,
   output logic [INPUT_COUNT-1:0]                       in_ready_o,
   input  logic [INPUT_COUNT-1:0][PAYLOAD_WIDTH-1:0]    in_payload_i,
@@ -62,7 +62,7 @@ module scale240_merge2 #(
     selected_index = 0;
     found = 1'b0;
 
-    if (rst_ni) begin
+    if (!rst_i) begin
       for (lane_i = 0; lane_i < 2; lane_i = lane_i + 1) begin
         if (fifo_count_q[lane_i] < 2) begin
           found = 1'b0;
@@ -93,8 +93,8 @@ module scale240_merge2 #(
     end
   end
 
-  always_ff @(posedge clk_i or negedge rst_ni) begin
-    if (!rst_ni) begin
+  always_ff @(posedge clk_i) begin
+    if (rst_i) begin
       rr_ptr_q <= '0;
       for (int lane = 0; lane < 2; lane = lane + 1) begin
         read_ptr_q[lane] <= 1'b0;
@@ -145,8 +145,8 @@ module scale240_merge2 #(
       $fatal(1, "scale240_merge2 requires PAYLOAD_WIDTH >= 1");
   end
 
-  always_ff @(posedge clk_i or negedge rst_ni) begin
-    if (!rst_ni) begin
+  always_ff @(posedge clk_i) begin
+    if (rst_i) begin
       stalled_q <= '0;
       stalled_payload_q <= '0;
     end else begin

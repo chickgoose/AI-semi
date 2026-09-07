@@ -203,12 +203,13 @@ and packet fairness, not global or per-input retirement ordering. If ordering
 is required, it must be supplied by an atomic two-lane boundary, a sequence and
 reorder layer, or an end-to-end source-inflight rule.
 
-`rst_ni` is an asynchronous active-low flush. It clears the arbitration cursor
-and all four FIFO valids; buffered packets are canceled rather than delivered.
-Conservation/no-loss claims therefore apply within a reset epoch. A system
-needing lossless reset must quiesce and drain before asserting reset. ASIC
-integration must deassert the asynchronous reset through a timing-clean,
-synchronized reset-release scheme.
+`rst_i` is a synchronous active-high flush, matching the frozen scale contract
+and leaf interface. It is sampled only on `clk_i` rising edges and requires no
+reset-polarity inverter or asynchronous-release synchronizer wrapper. A sampled
+assertion clears the arbitration cursor and all four FIFO valids; buffered
+packets are canceled rather than delivered. Conservation/no-loss claims
+therefore apply within a reset epoch. A system needing lossless reset must
+quiesce and drain before asserting reset.
 
 This module does not instantiate Cluster2 leaves or claim a complete 240x180
 fabric. The released leaf still requires a transfer-qualified egress change

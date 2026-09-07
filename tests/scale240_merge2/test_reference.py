@@ -26,7 +26,16 @@ class Merge2Model:
         valid: List[bool],
         payload: List[int],
         ready: Tuple[bool, bool],
+        rst_i: bool = False,
     ) -> Tuple[List[bool], Tuple[Optional[int], Optional[int]]]:
+        # One call represents one rising edge. Sampling synchronous active-high
+        # rst_i flushes all occupancy and returns the post-reset interface.
+        if rst_i:
+            self.cursor = 0
+            for queue in self.fifos:
+                queue.clear()
+            return [False] * self.inputs, (None, None)
+
         outputs = tuple(queue[0] if queue else None for queue in self.fifos)
         selected: Set[int] = set()
         input_ready = [False] * self.inputs
@@ -60,6 +69,24 @@ class Merge2Model:
 
 
 class Merge2ReferenceTest(unittest.TestCase):
+    def test_synchronous_active_high_reset(self) -> None:
+        model = Merge2Model(8)
+        accepted, _ = model.step([True] * 8, list(range(8)), (False, False))
+        self.assertEqual(
+            tuple(i for i, take in enumerate(accepted) if take), (0, 1)
+        )
+
+        accepted, outputs = model.step(
+            [True] * 8, list(range(8)), (False, False), rst_i=True
+        )
+        self.assertFalse(any(accepted))
+        self.assertEqual(outputs, (None, None))
+
+        accepted, _ = model.step([True] * 8, list(range(8)), (True, True))
+        self.assertEqual(
+            tuple(i for i, take in enumerate(accepted) if take), (0, 1)
+        )
+
     def test_deterministic_saturated_round_robin(self) -> None:
         model = Merge2Model(8)
         expected = [(0, 1), (2, 3), (4, 5), (6, 7)] * 4
