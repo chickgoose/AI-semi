@@ -407,7 +407,7 @@ class FullFabricGeneratorTest(unittest.TestCase):
         canonical = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode("utf-8")
         self.assertEqual(self.manifest_bytes, canonical)
         self.assertEqual(manifest["schema"], "scale240.full_fabric_manifest.v1")
-        self.assertEqual(manifest["base_commit"], "450b92358451db5ada8ba325726368c02783efb8")
+        self.assertEqual(manifest["base_commit"], "e40b21d886a25151101f9e9e02b07cb0b4194ebb")
         self.assertEqual(manifest["geometry"]["pixel_count"], PIXEL_COUNT)
         self.assertEqual(manifest["geometry"]["leaf_count"], LEAF_COUNT)
         self.assertEqual(manifest["topology"]["source_counts"], LEVEL_SOURCE_COUNTS)
