@@ -1,0 +1,154 @@
+{
+  "schema": "ai-semi.scale240.cluster2-leaf-overflow/v1",
+  "contract_id": "SCALE240_CLUSTER2_D2_PER_LEAF_BATCH_OVERFLOW",
+  "status": "NORMATIVE_ARCHITECTURE_ONLY",
+  "geometry": {
+    "sensor_width": 240,
+    "sensor_height": 180,
+    "leaf_width": 4,
+    "leaf_height": 4,
+    "sources_per_leaf": 16,
+    "leaf_columns": 60,
+    "leaf_rows": 45,
+    "leaf_count": 2700
+  },
+  "parameters": {
+    "primary_depth": 2,
+    "overflow_depth": {
+      "name": "OV_DEPTH",
+      "minimum": 1,
+      "unit": "BATCH_ENTRIES"
+    },
+    "occurrence_tag_width": {
+      "name": "TAG_W",
+      "minimum": 1,
+      "unit": "BITS"
+    }
+  },
+  "batch_format": {
+    "source_mask_width": 16,
+    "polarity_mask_width": 16,
+    "occurrence_tag_width": "TAG_W",
+    "one_event_per_set_source": true,
+    "common_tag_for_all_set_sources": true,
+    "unused_polarity_bits_zero": true,
+    "nonempty_when_valid_or_occupied": true,
+    "mixed_tag_merge_allowed": false,
+    "tag_is_unique_identity": false,
+    "tag_ordering": "FIFO_POSITION_NOT_NUMERIC_TAG"
+  },
+  "storage": {
+    "primary": "PER_SOURCE_FIFO_OF_POLARITY_AND_TAG",
+    "overflow": "ONE_SHARED_STRICT_BATCH_FIFO_PER_4X4_LEAF",
+    "overflow_capacity_unit": "BATCH_ENTRIES",
+    "overflow_head_drain": "PARTIAL_PROMOTION_RESIDUAL_MASK_HEAD_ONLY",
+    "later_batch_bypass": false,
+    "same_source_primary_bypass": false,
+    "new_tail_same_edge_fallthrough": false
+  },
+  "edge_order": [
+    "EGRESS_TRANSFER_PRIMARY_POP",
+    "OLDEST_OVERFLOW_HEAD_PARTIAL_PROMOTION",
+    "PREEDGE_DIRECT_OR_SPILL_CLASSIFICATION",
+    "ATOMIC_SPILL_ENQUEUE_OR_WHOLE_SPILL_DROP",
+    "ATOMIC_STATE_AND_COUNTER_COMMIT"
+  ],
+  "admission": {
+    "input_kind": "ONE_CYCLE_NONRETRYABLE_BATCH",
+    "malformed_input": "FAIL_CLOSED_NO_ACCEPT_NO_DROP_PROTOCOL_ERROR",
+    "direct_uses_preedge_primary_occupancy": true,
+    "direct_requires_source_absent_from_all_preedge_overflow_entries": true,
+    "same_edge_primary_pop_gives_direct_credit": false,
+    "spill_enqueue_atomic": true,
+    "direct_subset_survives_spill_drop": true,
+    "complete_head_dequeue_gives_same_edge_overflow_slot": true,
+    "partial_head_promotion_gives_same_edge_overflow_slot": false,
+    "accepted_points": [
+      "PRIMARY_DIRECT_ENQUEUE",
+      "OVERFLOW_TAIL_BATCH_ENQUEUE"
+    ],
+    "promotion_is_new_acceptance": false
+  },
+  "ready_valid": {
+    "scope": "ATOMIC_LEAF_EGRESS_BATCH",
+    "transfer": "OUT_VALID_AND_OUT_READY",
+    "stable_while_stalled": [
+      "OUT_VALID",
+      "SOURCE_MASK",
+      "POLARITY_MASK",
+      "OCCURRENCE_TAG",
+      "SELECTION_STATE"
+    ],
+    "pop_without_transfer": false,
+    "fairness_advance_without_transfer": false,
+    "different_tags_in_one_batch": false
+  },
+  "ordering": {
+    "per_source": "ACCEPTANCE_ORDER_FIFO",
+    "promotion_destination": "PRIMARY_TAIL",
+    "overflow_batch_order": "STRICT_HEAD_BEFORE_LATER_BATCHES",
+    "tag_numeric_order_used": false,
+    "tag_wrap_and_reuse_allowed": true
+  },
+  "reset_drain": {
+    "reset_semantics": "DESTRUCTIVE_FLUSH",
+    "lossless_sequence": "QUIESCE_THEN_DRAIN_THEN_RESET",
+    "drain_requires_eventual_downstream_ready": true,
+    "drain_idle_requires_primary_empty": true,
+    "drain_idle_requires_overflow_empty": true,
+    "drain_idle_requires_no_held_egress": true,
+    "midtraffic_reset_preserves_events": false,
+    "midtraffic_reset_lossless_claim_allowed": false
+  },
+  "counters": {
+    "reset_scope": "PER_RESET_EPOCH",
+    "silent_wrap_allowed": false,
+    "event_counters": [
+      "offered_events",
+      "accepted_primary_events",
+      "accepted_spill_events",
+      "accepted_events",
+      "dropped_overflow_full_events",
+      "overflow_events_promoted",
+      "leaf_output_transferred_events",
+      "overflow_event_high_water"
+    ],
+    "batch_counters": [
+      "dropped_batches",
+      "overflow_batches_enqueued",
+      "overflow_batches_dequeued",
+      "overflow_batch_high_water"
+    ],
+    "sticky_bits": [
+      "protocol_error_sticky",
+      "counter_overflow_sticky"
+    ],
+    "required": [
+      "offered_events",
+      "accepted_primary_events",
+      "accepted_spill_events",
+      "accepted_events",
+      "dropped_overflow_full_events",
+      "dropped_batches",
+      "overflow_batches_enqueued",
+      "overflow_batches_dequeued",
+      "overflow_events_promoted",
+      "leaf_output_transferred_events",
+      "overflow_batch_high_water",
+      "overflow_event_high_water",
+      "protocol_error_sticky",
+      "counter_overflow_sticky"
+    ]
+  },
+  "claim_boundaries": {
+    "accepted_event_exact_once_under_legal_assumptions": true,
+    "full_scale_lossless": false,
+    "arbitrary_traffic_lossless": false,
+    "sustained_root_overload_lossless": false,
+    "private_depth4_equivalent": false,
+    "global_fairness_verified": false,
+    "scaled_rtl_verified": false,
+    "ppa_or_physical_signoff": false,
+    "submission_authority_modified": false
+  }
+}
