@@ -1,4 +1,14 @@
-"""Topology-neutral coordinate reference for 240x180 Cluster2 tiling."""
+"""Coordinate, workload, and Python-oracle tools for Cluster2 scale studies."""
+
+from .hybrid_oracle import (
+    DEFAULT_SHARED_BATCH_DEPTH,
+    PRIMARY_DEPTH,
+    SUPPORTED_SHARED_BATCH_DEPTHS,
+    Admission,
+    OracleResult,
+    OracleViolation,
+    run_oracle,
+)
 
 from .reference import (
     SENSOR_HEIGHT,
@@ -13,17 +23,48 @@ from .reference import (
     pixel_to_tile_local,
     tile_local_to_pixel,
 )
+from .workloads import (
+    DEFAULT_CYCLES,
+    FROZEN_SEEDS,
+    Event,
+    Geometry,
+    SplitMix64,
+    Workload,
+    WorkloadSpec,
+    default_spec,
+    iter_events,
+    sink_ready,
+    workload_receipt,
+)
 
 __all__ = (
+    "DEFAULT_CYCLES",
+    "DEFAULT_SHARED_BATCH_DEPTH",
+    "FROZEN_SEEDS",
+    "PRIMARY_DEPTH",
     "SENSOR_HEIGHT",
     "SENSOR_WIDTH",
     "TILE_HEIGHT",
     "TILE_SIZE",
     "TILE_WIDTH",
+    "SUPPORTED_SHARED_BATCH_DEPTHS",
+    "Admission",
+    "Event",
+    "Geometry",
+    "OracleResult",
+    "OracleViolation",
     "PolarizedPixel",
     "RowBitmapRecord",
     "TileLocalCoordinate",
+    "SplitMix64",
+    "Workload",
+    "WorkloadSpec",
+    "default_spec",
     "expand_row_bitmap",
+    "iter_events",
     "pixel_to_tile_local",
+    "run_oracle",
+    "sink_ready",
     "tile_local_to_pixel",
+    "workload_receipt",
 )
