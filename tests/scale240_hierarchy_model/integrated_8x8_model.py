@@ -86,6 +86,7 @@ class LeafStepReceipt:
     primary_accept_mask: int
     overflow_accept_mask: int
     overrun_mask: int
+    overrun_cause: str | None
     transferred_packets: tuple[PacketEnvelope, ...]
     loaded_packets: tuple[PacketEnvelope, ...]
 
@@ -131,7 +132,7 @@ class ProductionLeaf:
     )
 
     def __post_init__(self) -> None:
-        _require(self.tile_id in (0, 1, 60, 61), "leaf is outside the 8x8 window")
+        _require(0 <= self.tile_id < 2700, "leaf tile_id must be in [0,2700)")
         _require(isinstance(self.ov_depth, int) and not isinstance(self.ov_depth, bool),
                  "ov_depth must be an integer")
         _require(1 <= self.ov_depth <= 65535,
@@ -363,6 +364,11 @@ class ProductionLeaf:
         overflow_can_push = len(self.overflow) < self.ov_depth or head_pop
         overflow_accept_sources = spill_sources if spill_sources and overflow_can_push else set()
         overrun_sources = spill_sources if spill_sources and not overflow_can_push else set()
+        overrun_cause = (
+            "SHARED_OVERFLOW_FULL_WITHOUT_COMPLETE_HEAD_POP"
+            if overrun_sources
+            else None
+        )
 
         primary_accept_mask = sum(1 << source for source in primary_accept_sources)
         overflow_accept_mask = sum(1 << source for source in overflow_accept_sources)
@@ -461,6 +467,7 @@ class ProductionLeaf:
             primary_accept_mask=primary_accept_mask,
             overflow_accept_mask=overflow_accept_mask,
             overrun_mask=overrun_mask,
+            overrun_cause=overrun_cause,
             transferred_packets=transferred,
             loaded_packets=tuple(new_packets),
         )

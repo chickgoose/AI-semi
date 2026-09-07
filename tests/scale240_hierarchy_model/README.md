@@ -91,3 +91,39 @@ python3 -B -m tests.scale240_hierarchy_model.run_integrated_8x8 \
 Its status is `PYTHON_INTEGRATED_REFERENCE_MODEL_PASS`, explicitly scoped as
 `PYTHON_INTEGRATED_REFERENCE_MODEL_ONLY`; RTL and physical statuses remain
 `NOT_EVALUATED`.
+
+## Exact 240x180 finite hierarchy
+
+`integrated_scale240_model.py` generalizes the finite occurrence boundary to
+the exact fan-in-8 manifest: 2,700 logical finite leaves, 5,400 leaf lanes,
+and 902 merge nodes across levels `[675,169,43,11,3,1]`. The inactive padding
+ports per level are `[0,2,6,2,2,2]`.
+
+Reset-state leaves and merge nodes consume no Python object state. A leaf or
+node is materialized only after traffic reaches it, while its logical ports
+and route still come from the complete topology. Touched state is retained so
+round-robin history remains exact. There is no pre-leaf queue, workload
+schedule, generated-event history, or retired-event history. Identity maps
+contain only currently resident events and packets, so the data-plane oracle
+is bounded by finite leaf and merge capacity rather than stimulus duration.
+
+Four streaming deterministic workloads are included:
+
+- `boundary`: sensor corners and tile-row boundaries;
+- `padding`: the final tile's path through every padded last node;
+- `hotspot`: 32 contiguous central leaves under asymmetric root stalls; and
+- `sustained_overload`: all 16 sources on 64 spatially spread leaves while
+  both root lanes are stalled throughout the 64-cycle stimulus.
+
+Every receipt reports exact accepted and overrun counts by loss cause,
+per-level logical capacity and maximum occupancy, materialized state, padding
+coverage, independent root-lane retirement, event/packet latency, propagated
+backpressure, and final conservation. Run it directly with:
+
+```text
+python3 -B -m tests.scale240_hierarchy_model.run_integrated_scale240 \
+  --output /tmp/scale240-integrated-full-report.json
+```
+
+This remains a Python reference result. It does not parse UZH input and does
+not compile, simulate, or modify production RTL or adapters.
