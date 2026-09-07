@@ -1,3 +1,6 @@
+`timescale 1ns/1ps
+`default_nettype none
+
 module scale240_merge2 #(
   parameter int INPUT_COUNT   = 8,
   parameter int PAYLOAD_WIDTH = 22
@@ -170,3 +173,5 @@ module scale240_merge2 #(
   end
 `endif
 endmodule
+
+`default_nettype wire

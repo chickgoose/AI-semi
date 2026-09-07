@@ -8,15 +8,17 @@ conservation, complete drain, and the synchronous active-high `rst_i`
 contract. No reset-polarity inverter or asynchronous-release synchronizer is
 required at the leaf/scale boundary.
 
-Run the RTL test with Icarus Verilog/`vvp` or Verilator:
+Run the RTL test with Icarus Verilog/`vvp`, Verilator, or Xcelium:
 
 ```sh
 tests/scale240_merge2/run_all.sh
 ```
 
-`IVERILOG`, `VVP`, and `VERILATOR` may override the executable names. Icarus is
-preferred when both are available. Build products use a temporary directory
-outside the repository.
+`IVERILOG`, `VVP`, `VERILATOR`, and `XRUN` may override executable names.
+`SCALE240_SIMULATOR=iverilog|verilator|xrun` selects a tool explicitly; `auto`
+uses that order. If none is available, the runner exits 77 and reports
+`HOLD_SIMULATOR`. Build products use a temporary directory outside the
+repository.
 
 The executable Python transition model covers synchronous active-high reset,
 deterministic RR, prolonged and independent stalls, conservation, and input
