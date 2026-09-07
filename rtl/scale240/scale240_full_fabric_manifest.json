@@ -1,0 +1,127 @@
+{
+  "base_commit": "450b92358451db5ada8ba325726368c02783efb8",
+  "configuration": {
+    "children_per_merge": 4,
+    "fanin": 8,
+    "lanes_per_child": 2,
+    "module_name": "scale240_full_fabric_240x180",
+    "ov_depth_default": 4,
+    "stats_enable": 0,
+    "tag_width_default": 32,
+    "tile_id_width_default": 12
+  },
+  "generated_artifact": {
+    "bytes": 9979873,
+    "committed": false,
+    "line_endings": "LF",
+    "lines": 182918,
+    "name": "scale240_full_fabric_240x180.sv",
+    "sha256": "34331fda7fe68560e68c3ce676aa53fd59bb1f626a54d4ab7d6e0e103202cfd7"
+  },
+  "geometry": {
+    "leaf_count": 2700,
+    "pixel_count": 43200,
+    "sensor_height": 180,
+    "sensor_width": 240,
+    "tile_columns": 60,
+    "tile_height": 4,
+    "tile_rows": 45,
+    "tile_width": 4
+  },
+  "mapping": {
+    "global_pixel": "y*240+x",
+    "local_source": "(y%4)*4+(x%4)",
+    "pixel_map_record": "P,pixel,tile_id,local_source\\n",
+    "pixel_map_sha256": "dd3163c6b7fdfb041f5987a55678f93e214318cc8a8a9fc9df267f04a5a324cc",
+    "tile_id": "(y/4)*60+(x/4)"
+  },
+  "packet": {
+    "fields_low_to_high": [
+      "polarity_mask[3:0]",
+      "column_mask[7:4]",
+      "local_row[9:8]",
+      "tile_id[TILE_ID_W+9:10]",
+      "column_tag[c] at TILE_ID_W+10+c*TAG_W"
+    ],
+    "opaque_above_leaf": true,
+    "packet_width_default": 150,
+    "packet_width_formula": "TILE_ID_W+4*TAG_W+10"
+  },
+  "schema": "scale240.full_fabric_manifest.v1",
+  "sources": [
+    {
+      "path": "rtl/scale240/generate_scale240_full_fabric.py",
+      "sha256": "1bf19dbe9ceac44932742d813fc4ba92a1679c4a2e7a75f156a65ec77bbf0494"
+    },
+    {
+      "path": "rtl/scale240/scale240_hybrid_overflow_leaf_4x4.sv",
+      "sha256": "eb5d5195d7bc8ce53bcc052fad050ca233c993e946fb856c6229752210981295"
+    },
+    {
+      "path": "rtl/scale240/scale240_merge2.sv",
+      "sha256": "9b6da369af2c650120e865856bacef17f2725fc4d1525056ea3eb9d1e09a8b81"
+    }
+  ],
+  "topology": {
+    "active_lane_counts": [
+      5400,
+      1350,
+      338,
+      86,
+      22,
+      6
+    ],
+    "active_lane_total": 7202,
+    "edge_map_record": "active=E,level,node,input,source_level,source,lane\\n; pad=Z,level,node,input\\n",
+    "edge_map_sha256": "aad6f1c0dadaedade9e32a468343c6b0982587165e16949a90668214df658b33",
+    "merge_fifo_packet_capacity": 3608,
+    "merge_node_counts": [
+      675,
+      169,
+      43,
+      11,
+      3,
+      1
+    ],
+    "merge_node_total": 902,
+    "padding_lane_counts": [
+      0,
+      2,
+      6,
+      2,
+      2,
+      2
+    ],
+    "padding_lane_total": 14,
+    "parent_rule": "parent=source/4,input=2*(source%4)+lane",
+    "ready_policy": "registered occupancy; no same-edge full-pop input credit",
+    "reset": "synchronous active-high rst_i",
+    "root_output_lanes": 2,
+    "source_counts": [
+      2700,
+      675,
+      169,
+      43,
+      11,
+      3
+    ]
+  },
+  "verification": {
+    "hold": [
+      "full_scale_hdl_elaboration",
+      "functional_simulation",
+      "synthesis_and_pnr",
+      "timing_power_and_congestion",
+      "cdc_rdc_and_physical_reset_tree",
+      "global_rate_equal_fairness",
+      "cross_lane_retirement_order",
+      "full_240x180_go"
+    ],
+    "pass": [
+      "deterministic_generation",
+      "exact_structural_mapping",
+      "manifest_hashes"
+    ],
+    "scope": "Stage-0 deterministic structural artifact only; no submission authority"
+  }
+}
