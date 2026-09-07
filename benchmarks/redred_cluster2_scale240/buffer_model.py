@@ -14,10 +14,18 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Deque, Iterable, Iterator
 
-from .workloads import Geometry, Occurrence, Workload, generate_workload, service_rows
+from .workloads import (
+    INGRESS_CONTRACT,
+    WORKLOAD_SCHEMA,
+    Geometry,
+    Occurrence,
+    Workload,
+    generate_workload,
+    service_rows,
+)
 
 
-RESULT_SCHEMA = "redred.cluster2_scale240.buffer_cycle_result/v2"
+RESULT_SCHEMA = "redred.cluster2_scale240.buffer_cycle_result/v3"
 CLAIM_SCOPE = "CANDIDATE_NEUTRAL_REFERENCE_MODEL_ONLY"
 ARCHITECTURE = "PER_4X4_LEAF_ARRIVAL_CYCLE_BATCH_FIFO"
 TILE_SIZE = 4
@@ -95,8 +103,11 @@ class TileState:
     def held_events(self) -> int:
         return sum(len(packet.events) for packet in self.lanes if packet is not None)
 
-    def source_is_batched(self, source: int) -> bool:
-        return any(source in batch.events for batch in self.overflow)
+    def overflow_source_mask(self) -> int:
+        mask = 0
+        for batch in self.overflow:
+            mask |= batch.source_mask
+        return mask
 
 
 def canonical_json_bytes(value: object) -> bytes:
@@ -217,11 +228,7 @@ def run_cycle_model(
     max_batch_slots = max_batch_events = max_active_tiles = max_held_events = 0
     latency_histogram: Counter[int] = Counter()
     latency_sum = 0
-    loss_causes = {
-        "BATCH_OVERFLOW_FULL": 0,
-        "BATCH_SOURCE_COLLISION": 0,
-        "LOCAL_FIFO_FULL": 0,
-    }
+    loss_causes = {"BATCH_OVERFLOW_FULL": 0, "LOCAL_FIFO_FULL": 0}
     last_retired: dict[tuple[int, int], int] = {}
     decisions: list[dict[str, object]] = []
     decision_indexes: dict[int, int] = {}
@@ -321,9 +328,23 @@ def run_cycle_model(
         nonlocal head_blocked_cycles, latency_sum, max_active_tiles
         nonlocal lane_load_events, lane_stall_cycles
 
+        # All admission decisions below are derived from this pre-edge view.
+        # In particular, promotion on this edge cannot erase the older-overflow
+        # barrier for a new occurrence from the same source.
+        overflow_sources_pre = {
+            tile_id: tile.overflow_source_mask() for tile_id, tile in states.items()
+        }
+
         tags_by_tile: dict[int, int] = {}
+        sources_seen: set[tuple[int, int]] = set()
         for event in arrivals:
-            tile_id, _ = locate(event)
+            tile_id, source = locate(event)
+            source_key = (tile_id, source)
+            if source_key in sources_seen:
+                raise ModelError(
+                    "at most one occurrence per physical source per cycle is representable"
+                )
+            sources_seen.add(source_key)
             prior_tag = tags_by_tile.setdefault(tile_id, event.tag)
             if event.tag != prior_tag:
                 raise ModelError("one tile arrival cycle contains more than one common tag")
@@ -432,16 +453,16 @@ def run_cycle_model(
             queue = tile.local[source]
             admission: str
             loss_cause: str | None = None
-            if len(queue) < selected_variant.local_depth and not tile.source_is_batched(source):
+            source_had_older_overflow = bool(
+                overflow_sources_pre.get(tile_id, 0) & (1 << source)
+            )
+            if len(queue) < selected_variant.local_depth and not source_had_older_overflow:
                 queue.append(event)
                 accepted_local += 1
                 admission = "LOCAL"
             elif selected_variant is Variant.D2_BATCH:
                 batch = current_batches.get(tile_id)
-                if batch is not None and source in batch.events:
-                    admission = "OVERRUN"
-                    loss_cause = "BATCH_SOURCE_COLLISION"
-                elif batch is None and len(tile.overflow) >= selected_ov_depth:
+                if batch is None and len(tile.overflow) >= selected_ov_depth:
                     admission = "OVERRUN"
                     loss_cause = "BATCH_OVERFLOW_FULL"
                 else:
@@ -589,6 +610,7 @@ def run_cycle_model(
             "source_mask[15:0],polarity_mask[15:0],common_tag"
             if selected_variant is Variant.D2_BATCH else None
         ),
+        "ingress_contract": INGRESS_CONTRACT,
         "metrics": metrics,
         "model_invariants": "PASS",
         "ov_depth_batches": selected_ov_depth if selected_variant is Variant.D2_BATCH else None,
@@ -602,6 +624,7 @@ def run_cycle_model(
         "tag_width": tag_width,
         "variant": selected_variant.value,
         "workload": selected_workload.value,
+        "workload_schema": WORKLOAD_SCHEMA,
     }
     if capture_ledgers:
         result["decision_ledger"] = decisions

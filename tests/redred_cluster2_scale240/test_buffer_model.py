@@ -1,9 +1,11 @@
 import unittest
+from unittest import mock
 
 from benchmarks.redred_cluster2_scale240.buffer_model import (
     CLAIM_SCOPE,
     ModelError,
     ReadyPattern,
+    TileState,
     Variant,
     result_json,
     run_cycle_model,
@@ -11,6 +13,10 @@ from benchmarks.redred_cluster2_scale240.buffer_model import (
 )
 from benchmarks.redred_cluster2_scale240.workloads import (
     FROZEN_SEEDS,
+    BURST_EVENTS_PER_TILE,
+    BURST_PERIOD_CYCLES,
+    INGRESS_CONTRACT,
+    WORKLOAD_SCHEMA,
     Geometry,
     Occurrence,
     SplitMix64,
@@ -20,6 +26,28 @@ from benchmarks.redred_cluster2_scale240.workloads import (
 
 
 SEED = 0x0123456789ABCDEF
+
+OLDER_OVERFLOW_TRACE = (
+    (0, 0), (0, 4), (1, 0), (1, 4), (2, 4), (3, 0),
+    (4, 0), (4, 4), (4, 12), (5, 4), (7, 0), (8, 12),
+    (9, 0), (9, 12), (10, 4), (10, 12), (11, 0),
+    (12, 0), (12, 4), (12, 12), (13, 0), (13, 12),
+    (14, 12), (18, 12),
+)
+
+
+def older_overflow_events() -> list[Occurrence]:
+    return [
+        Occurrence(
+            event_id,
+            cycle,
+            source % 4,
+            source // 4,
+            event_id & 1,
+            tag=cycle,
+        )
+        for event_id, (cycle, source) in enumerate(OLDER_OVERFLOW_TRACE)
+    ]
 
 
 class WorkloadGenerationTest(unittest.TestCase):
@@ -43,6 +71,10 @@ class WorkloadGenerationTest(unittest.TestCase):
                 self.assertEqual(
                     [(event.occurrence_cycle, event.event_id) for event in first],
                     sorted((event.occurrence_cycle, event.event_id) for event in first),
+                )
+                self.assertEqual(
+                    len({(event.occurrence_cycle, event.x, event.y) for event in first}),
+                    len(first),
                 )
 
     def test_all_frozen_seeds_repeat_with_identical_input_hashes(self) -> None:
@@ -73,50 +105,74 @@ class WorkloadGenerationTest(unittest.TestCase):
                     count = sum(1 for _ in generate_workload(geometry, workload, SEED))
                     self.assertEqual(count, expected[(geometry.width, workload)])
 
+    def test_burst_v2_preserves_event_budget_and_source_repetition_counts(self) -> None:
+        for geometry in (Geometry.small(), Geometry.scale240()):
+            events = list(generate_workload(geometry, Workload.BURST, SEED))
+            counts: dict[tuple[int, int], dict[int, int]] = {}
+            for event in events:
+                tile_id = (event.y // 4) * geometry.tile_width + event.x // 4
+                burst = event.occurrence_cycle // BURST_PERIOD_CYCLES
+                by_source = counts.setdefault((burst, tile_id), {})
+                source = (event.y % 4) * 4 + event.x % 4
+                by_source[source] = by_source.get(source, 0) + 1
+            for (burst, _tile_id), by_source in counts.items():
+                self.assertEqual(sum(by_source.values()), BURST_EVENTS_PER_TILE)
+                self.assertEqual(set(by_source), set(range(16)))
+                expected = [3] * 16 if burst % 2 == 0 else [2] * 9 + [3] * 6 + [12]
+                self.assertEqual(sorted(by_source.values()), expected)
+
+    def test_burst_v2_input_hashes_are_frozen_for_both_geometries(self) -> None:
+        expected = {
+            (8, 0x0000000000000000): "c20588c885973f7859584d9f6cb2006b8ccbf9ff8d4fd58e743c13dcf8f12590",
+            (8, 0x0123456789ABCDEF): "e41dbd6d940169fb744cba3a9d81804d1cad96b8068d7fb3363c567c2e773212",
+            (8, 0xD1B54A32D192ED03): "dd2bbd210b790a56e87dfff9509c8f821aae720887a6ba3db13d4178a8322a96",
+            (8, 0xFEDCBA9876543210): "46b6a1533a37a3ff6f7663fa86106c7eb8c18698c8b0bc4c0fb08c14edd17322",
+            (240, 0x0000000000000000): "c893fd96912ee0bea78889351139f0fcdb1115da447a75e8c096808d4fd9d8de",
+            (240, 0x0123456789ABCDEF): "5e1b1fa794832a48aa1c6ae8bad756db63fd1dbe7e16298eb33ae8f47ba17729",
+            (240, 0xD1B54A32D192ED03): "647116573c8e037cac193610fe0ac108232578aee91b450de2ec2c7d2c9c3b08",
+            (240, 0xFEDCBA9876543210): "22c5239537c8dd0fee600614569469d17e937f0fc3889720f18d1abf529d529b",
+        }
+        for geometry in (Geometry.small(), Geometry.scale240()):
+            for seed in FROZEN_SEEDS:
+                with self.subTest(width=geometry.width, seed=f"0x{seed:016x}"):
+                    result = run_generated(
+                        geometry, Workload.BURST, seed, Variant.D2_BATCH,
+                        ov_depth=8,
+                    )
+                    self.assertEqual(
+                        result["input_sha256"], expected[(geometry.width, seed)]
+                    )
+
 
 class CycleSemanticsTest(unittest.TestCase):
-    def test_same_cycle_source_collision_and_local_full_loss_cause(self) -> None:
-        events = [Occurrence(index, 0, 0, 0, index & 1) for index in range(3)]
-        result = run_cycle_model(
-            events, Geometry.small(), Workload.BURST, SEED, Variant.D2,
-            capture_ledgers=True,
-        )
-        metrics = result["metrics"]
-        self.assertEqual(metrics["generated"], 3)
-        self.assertEqual(metrics["accepted"], 2)
-        self.assertEqual(metrics["dropped"], 1)
-        self.assertEqual(metrics["loss_causes"]["LOCAL_FIFO_FULL"], 1)
-        ledger = result["decision_ledger"]
-        self.assertEqual([row["admission"] for row in ledger], ["LOCAL", "LOCAL", "OVERRUN"])
-        self.assertGreater(ledger[0]["retire_cycle"], 0)
-        self.assertGreater(ledger[1]["retire_cycle"], ledger[0]["retire_cycle"])
+    def test_duplicate_cycle_source_is_rejected_at_physical_ingress(self) -> None:
+        events = [Occurrence(index, 0, 0, 0, index & 1) for index in range(2)]
+        for variant, ov_depth in ((Variant.D2, None), (Variant.D2_BATCH, 4)):
+            with self.subTest(variant=variant.value):
+                with self.assertRaisesRegex(ModelError, "one occurrence per physical source"):
+                    run_cycle_model(
+                        events, Geometry.small(), Workload.BURST, SEED, variant,
+                        ov_depth=ov_depth,
+                    )
 
-    def test_one_batch_per_cycle_and_one_event_per_source(self) -> None:
-        events = [Occurrence(index, 0, 0, 0, index & 1) for index in range(40)]
+    def test_representable_burst_batches_have_unique_sources(self) -> None:
         result = run_cycle_model(
-            events, Geometry.small(), Workload.BURST, SEED, Variant.D2_BATCH,
+            generate_workload(Geometry.small(), Workload.BURST, SEED),
+            Geometry.small(), Workload.BURST, SEED, Variant.D2_BATCH,
             ov_depth=16,
             capture_ledgers=True,
         )
         metrics = result["metrics"]
-        self.assertEqual(metrics["accepted_local"], 2)
-        self.assertEqual(metrics["spilled"], 1)
-        self.assertEqual(metrics["accepted"], 3)
-        self.assertEqual(metrics["dropped"], 37)
-        self.assertEqual(metrics["loss_causes"]["BATCH_SOURCE_COLLISION"], 37)
-        self.assertEqual(metrics["max_occupancy"]["batch_slots_per_tile"], 1)
-        self.assertEqual(metrics["max_occupancy"]["batch_events_per_tile"], 1)
-        accepted = [row for row in result["decision_ledger"] if row["admission"] != "OVERRUN"]
-        self.assertEqual([row["event_id"] for row in accepted], [0, 1, 2])
-        self.assertEqual(
-            [row["retire_cycle"] for row in accepted],
-            sorted(row["retire_cycle"] for row in accepted),
-        )
-        self.assertEqual(len(result["overflow_batch_ledger"]), 1)
-        batch = result["overflow_batch_ledger"][0]
-        self.assertEqual(batch["source_mask"], 1)
-        self.assertEqual(batch["polarity_mask"], 0)
-        self.assertEqual(batch["common_tag"], 0)
+        self.assertEqual(metrics["generated"], 4608)
+        self.assertEqual(metrics["accepted"], metrics["retired"])
+        self.assertGreater(metrics["spilled"], 0)
+        self.assertNotIn("BATCH_SOURCE_COLLISION", metrics["loss_causes"])
+        self.assertTrue(result["overflow_batch_ledger"])
+        for batch in result["overflow_batch_ledger"]:
+            self.assertEqual(
+                batch["source_mask"].bit_count(),
+                len(batch["event_ids_by_source"]),
+            )
         self.assertEqual(metrics["pending_after_drain"], 0)
 
     def test_batch_depth_is_explicit_and_restricted(self) -> None:
@@ -166,7 +222,7 @@ class CycleSemanticsTest(unittest.TestCase):
     def test_direct_primary_credit_preserves_b_and_c_after_loading_a(self) -> None:
         events = [
             Occurrence(0, 0, 0, 0, 0, tag=10),
-            Occurrence(1, 0, 0, 0, 1, tag=10),
+            Occurrence(1, 1, 0, 0, 1, tag=11),
             Occurrence(2, 2, 0, 0, 0, tag=12),
         ]
         result = run_cycle_model(
@@ -182,29 +238,29 @@ class CycleSemanticsTest(unittest.TestCase):
         )
 
     def test_older_batch_promotes_before_new_arrival_spills(self) -> None:
-        events = [
-            Occurrence(0, 0, 0, 0, 0, tag=10),
-            Occurrence(1, 0, 0, 0, 1, tag=10),
-            Occurrence(2, 0, 0, 0, 0, tag=10),
-            Occurrence(3, 2, 0, 0, 1, tag=12),
-        ]
         result = run_cycle_model(
-            events, Geometry.small(), Workload.SAME_PIXEL_RETRIGGER, SEED,
-            Variant.D2_BATCH, ov_depth=4, capture_ledgers=True,
+            older_overflow_events(), Geometry.small(), Workload.SAME_PIXEL_RETRIGGER,
+            SEED, Variant.D2_BATCH, ov_depth=4,
+            ready_pattern=ReadyPattern.STAGGERED_3_OF_4,
+            capture_ledgers=True,
         )
         ledger = result["decision_ledger"]
+        self.assertEqual(ledger[22]["admission"], "BATCH")
+        self.assertEqual(ledger[22]["retire_cycle"], 20)
+        self.assertEqual(ledger[23]["admission"], "BATCH")
+        self.assertEqual(ledger[23]["retire_cycle"], 23)
         self.assertEqual(
-            [row["admission"] for row in ledger],
-            ["LOCAL", "LOCAL", "BATCH", "BATCH"],
-        )
-        self.assertEqual(
-            [row["event_id"] for row in sorted(ledger, key=lambda row: row["retire_cycle"])],
-            [0, 1, 2, 3],
+            [
+                row["event_id"]
+                for row in sorted(ledger, key=lambda row: row["retire_cycle"])
+                if (row["x"], row["y"]) == (0, 3)
+            ],
+            [8, 11, 13, 15, 19, 21, 22, 23],
         )
         batches = result["overflow_batch_ledger"]
-        self.assertEqual([row["arrival_cycle"] for row in batches], [0, 2])
-        self.assertEqual(batches[0]["completion_cycle"], 2)
-        self.assertEqual(batches[1]["drain_steps"][0]["cycle"], 4)
+        self.assertEqual([row["arrival_cycle"] for row in batches][-2:], [14, 18])
+        self.assertEqual(batches[-2]["completion_cycle"], 18)
+        self.assertEqual(batches[-1]["drain_steps"][0]["cycle"], 19)
 
     def test_held_lane_stalls_stably_and_egress_keeps_per_column_tags(self) -> None:
         events = [
@@ -252,6 +308,48 @@ class CycleSemanticsTest(unittest.TestCase):
             )
 
 
+class F1F2MutationGuardTest(unittest.TestCase):
+    def test_post_promotion_barrier_mutant_changes_the_regression_decision(self) -> None:
+        arguments = (
+            older_overflow_events(), Geometry.small(),
+            Workload.SAME_PIXEL_RETRIGGER, SEED, Variant.D2_BATCH,
+        )
+        corrected = run_cycle_model(
+            *arguments, ov_depth=4,
+            ready_pattern=ReadyPattern.STAGGERED_3_OF_4,
+            capture_ledgers=True,
+        )
+        with mock.patch.object(TileState, "overflow_source_mask", return_value=0):
+            mutant = run_cycle_model(
+                *arguments, ov_depth=4,
+                ready_pattern=ReadyPattern.STAGGERED_3_OF_4,
+                capture_ledgers=True,
+            )
+        self.assertEqual(corrected["decision_ledger"][23]["admission"], "BATCH")
+        self.assertEqual(mutant["decision_ledger"][23]["admission"], "LOCAL")
+
+    def test_collapsed_single_edge_burst_mutant_is_rejected(self) -> None:
+        first_burst = [
+            event
+            for event in generate_workload(Geometry.small(), Workload.BURST, SEED)
+            if event.occurrence_cycle < BURST_PERIOD_CYCLES
+        ]
+        self.assertEqual(
+            [event.event_id for event in first_burst], list(range(len(first_burst)))
+        )
+        collapsed = [
+            Occurrence(
+                event.event_id, 0, event.x, event.y, event.polarity, tag=0
+            )
+            for event in first_burst
+        ]
+        with self.assertRaisesRegex(ModelError, "one occurrence per physical source"):
+            run_cycle_model(
+                collapsed, Geometry.small(), Workload.BURST, SEED, Variant.D2_BATCH,
+                ov_depth=8,
+            )
+
+
 class DirectedComparisonTest(unittest.TestCase):
     def test_exact_8x8_directed_counts_for_every_variant(self) -> None:
         configurations = [
@@ -272,12 +370,12 @@ class DirectedComparisonTest(unittest.TestCase):
                 (1536, 1536, 0, 0),
             ],
             Workload.BURST: [
-                (4608, 3072, 0, 1536),
-                (4608, 4224, 0, 384),
-                (4608, 4176, 1104, 432),
-                (4608, 4176, 1104, 432),
-                (4608, 4176, 1104, 432),
-                (4608, 4176, 1104, 432),
+                (4608, 4394, 0, 214),
+                (4608, 4490, 0, 118),
+                (4608, 4490, 288, 118),
+                (4608, 4586, 384, 22),
+                (4608, 4608, 406, 0),
+                (4608, 4608, 406, 0),
             ],
             Workload.SAME_PIXEL_RETRIGGER: [
                 (1024, 608, 0, 416),
@@ -316,6 +414,12 @@ class DirectedComparisonTest(unittest.TestCase):
                     self.assertEqual(metrics["retired"], metrics["accepted"])
                     self.assertEqual(metrics["pending_after_drain"], 0)
                     self.assertEqual(result["claim_scope"], CLAIM_SCOPE)
+                    self.assertEqual(result["ingress_contract"], INGRESS_CONTRACT)
+                    self.assertEqual(result["workload_schema"], WORKLOAD_SCHEMA)
+                    self.assertEqual(
+                        result["schema"],
+                        "redred.cluster2_scale240.buffer_cycle_result/v3",
+                    )
                     self.assertEqual(result["rtl_status"], "NOT_EVALUATED")
                     self.assertEqual(result["physical_status"], "NOT_EVALUATED")
                     input_hashes.setdefault(workload, result["input_sha256"])
@@ -334,7 +438,7 @@ class DirectedComparisonTest(unittest.TestCase):
     def test_scale240_streaming_metrics_without_dense_tile_state(self) -> None:
         expected = {
             Workload.HOTSPOT: (6144, 6144, 0),
-            Workload.BURST: (36864, 33408, 3456),
+            Workload.BURST: (36864, 36864, 0),
             Workload.SAME_PIXEL_RETRIGGER: (8192, 8192, 0),
             Workload.SUSTAINED_OVERLOAD: (393216, 197760, 195456),
         }

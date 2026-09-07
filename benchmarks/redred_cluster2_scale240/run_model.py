@@ -78,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
         "physical_status": "NOT_EVALUATED",
         "results": results,
         "rtl_status": "NOT_EVALUATED",
-        "schema": "redred.cluster2_scale240.buffer_cycle_comparison/v1",
+        "schema": "redred.cluster2_scale240.buffer_cycle_comparison/v2",
     }
     output["result_sha256"] = hashlib.sha256(canonical_json_bytes(output)).hexdigest()
     sys.stdout.buffer.write(canonical_json_bytes(output))

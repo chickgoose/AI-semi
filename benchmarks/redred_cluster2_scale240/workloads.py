@@ -9,6 +9,10 @@ from typing import Iterator
 
 MASK64 = (1 << 64) - 1
 TILE_SIZE = 4
+WORKLOAD_SCHEMA = "redred.cluster2_scale240.comparison_workload/v2"
+INGRESS_CONTRACT = "AT_MOST_ONE_OCCURRENCE_PER_PHYSICAL_SOURCE_PER_CYCLE"
+BURST_PERIOD_CYCLES = 32
+BURST_EVENTS_PER_TILE = 48
 FROZEN_SEEDS = (
     0x0000000000000000,
     0x0123456789ABCDEF,
@@ -198,11 +202,23 @@ def _hotspot(
 def _burst(
     geometry: Geometry, seed: int, prng: SplitMix64
 ) -> Iterator[Occurrence]:
+    """Emit the original 48 events/tile as legal multi-cycle ingress bursts.
+
+    The v1 generator treated a per-source repetition count as if several
+    occurrences could share one physical source bit on one edge.  V2 preserves
+    every selected tile and every 2/3/12 source repetition count, but expresses
+    intensity as the number of simultaneously active sources and burst
+    duration.  The longest source occupies 12 of each 32 available cycles.
+    """
+
     event_id = 0
     active_count = min(geometry.tile_count, 8)
-    for burst_index, cycle in enumerate(range(0, geometry.stimulus_cycles, 32)):
+    for burst_index, burst_cycle in enumerate(
+        range(0, geometry.stimulus_cycles, BURST_PERIOD_CYCLES)
+    ):
         tile_ids = _select_unique_tiles(prng, geometry.tile_count, active_count)
         uniform = (burst_index & 1) == 0
+        counts_by_tile: dict[int, list[int]] = {}
         for tile_id in tile_ids:
             if uniform:
                 counts = [3] * 16
@@ -220,10 +236,20 @@ def _burst(
                     12 if source == hot_source else 3 if source in three_event_sources else 2
                     for source in range(16)
                 ]
-            for source, repetitions in enumerate(counts):
-                for _ in range(repetitions):
-                    yield _event(event_id, cycle, geometry, tile_id, source, seed)
-                    event_id += 1
+            if sum(counts) != BURST_EVENTS_PER_TILE:
+                raise AssertionError("burst event budget changed")
+            counts_by_tile[tile_id] = counts
+
+        duration = max(max(counts) for counts in counts_by_tile.values())
+        if duration > BURST_PERIOD_CYCLES:
+            raise AssertionError("burst serialization exceeds its period")
+        for offset in range(duration):
+            cycle = burst_cycle + offset
+            for tile_id in tile_ids:
+                for source, repetitions in enumerate(counts_by_tile[tile_id]):
+                    if offset < repetitions:
+                        yield _event(event_id, cycle, geometry, tile_id, source, seed)
+                        event_id += 1
 
 
 def _same_pixel_retrigger(
