@@ -123,3 +123,44 @@ The canonical JSON reports generated, accepted, locally accepted, spilled,
 dropped, externally retired, latency quantiles, occupancy high-water marks,
 batch activity, lane activity, and loss causes. Every result explicitly reports
 `rtl_status=NOT_EVALUATED` and `physical_status=NOT_EVALUATED`.
+
+## Deterministic merge-topology plan
+
+`topology.py` emits a machine-readable connectivity plan for the exact
+240x180 sensor: 60x45 row-major 4x4 leaves, two streams per leaf, and a fixed
+eight-input `scale240_merge2` hierarchy. Every node exposes all eight ports;
+tail groups use explicit inactive ports with the wiring contract
+`valid=0,payload=0`. A twelve-input hierarchy is available only when selected
+explicitly with `--input-count 12`.
+
+```bash
+python3 -m benchmarks.redred_cluster2_scale240.topology \
+  --input-count 8 --payload-width 22 \
+  --output /tmp/scale240-topology.json
+```
+
+The ordering is deterministic row-major stream chunking, not a claim that each
+merge group is a rectangular spatial tile. The manifest enumerates every leaf,
+pixel, lane stream, merge port, inactive pad, node output, and leaf-lane node
+ancestry. Since `scale240_merge2` dynamically chooses either output lane, the
+unique path is a chain of merge nodes ending at the root lane pair; it is not a
+static promise that a leaf always exits on one particular root lane.
+
+Raw state accounting follows the declarations in `scale240_merge2`: four
+payload words, eight FIFO pointer/count bits, and one round-robin pointer per
+node. It excludes leaf storage, assertion-only history, combinational logic,
+wiring, and physical overhead. These counts are raw source-declaration bits,
+not synthesized, mapped, placed-and-routed, timing, frequency, power, or PPA
+evidence. The manifest is topology/wiring metadata only and is not a complete
+RTL integration or RTL pass.
+
+The default payload width of 22 is the merge primitive's minimum untagged row
+bundle. If the current leaf's four per-column tags are carried with its default
+12-bit tile ID, the caller must explicitly use `PAYLOAD_WIDTH=22+4*TAG_W`; the
+planner keeps this width parameterized and does not silently discard tag bits.
+
+Run the topology tests with:
+
+```bash
+python3 -m unittest discover -s tests/scale240_topology -p 'test_*.py' -v
+```
