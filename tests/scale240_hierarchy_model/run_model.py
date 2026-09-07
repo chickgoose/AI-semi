@@ -19,8 +19,14 @@ from .hierarchy_model import (
 CLI_SCHEMA = "ai-semi.scale240.hierarchy-cycle-model-run/v1"
 
 
-def build_report(geometries: Sequence[str]) -> dict[str, object]:
-    scenarios = [run_named_scenario(geometry) for geometry in geometries]
+def build_report(
+    geometries: Sequence[str], fan_ins: Sequence[int]
+) -> dict[str, object]:
+    scenarios = [
+        run_named_scenario(geometry, fan_in)
+        for fan_in in fan_ins
+        for geometry in geometries
+    ]
     return {
         "schema": CLI_SCHEMA,
         "status": RESULT_STATUS,
@@ -28,6 +34,7 @@ def build_report(geometries: Sequence[str]) -> dict[str, object]:
         "rtl_status": RTL_STATUS,
         "physical_status": PHYSICAL_STATUS,
         "scenario_count": len(scenarios),
+        "fan_ins": list(fan_ins),
         "scenarios": scenarios,
     }
 
@@ -44,6 +51,12 @@ def _parser() -> argparse.ArgumentParser:
         default="all",
         help="topology scenario to execute",
     )
+    parser.add_argument(
+        "--fan-in",
+        choices=("8", "12", "all"),
+        default="all",
+        help="merge fan-in to execute; all runs both supported values",
+    )
     parser.add_argument("--output", type=Path, help="write JSON report to this path")
     return parser
 
@@ -55,7 +68,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if arguments.geometry == "all"
         else (arguments.geometry,)
     )
-    encoded = canonical_json(build_report(geometries))
+    fan_ins = (8, 12) if arguments.fan_in == "all" else (int(arguments.fan_in),)
+    encoded = canonical_json(build_report(geometries, fan_ins))
     if arguments.output is None:
         print(encoded, end="")
     else:

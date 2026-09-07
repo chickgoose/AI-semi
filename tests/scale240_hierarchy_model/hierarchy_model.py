@@ -26,7 +26,8 @@ RESULT_SCHEMA = "ai-semi.scale240.hierarchy-cycle-model/v1"
 RESULT_STATUS = "PYTHON_REFERENCE_MODEL_PASS"
 RTL_STATUS = "NOT_EVALUATED"
 PHYSICAL_STATUS = "NOT_EVALUATED"
-FAN_IN = 8
+SUPPORTED_FAN_INS = (8, 12)
+DEFAULT_FAN_IN = 8
 OUTPUT_LANES = 2
 FIFO_DEPTH = 2
 
@@ -138,19 +139,21 @@ class NodeSpec:
     output_stream_ids: tuple[str, str]
 
     def __post_init__(self) -> None:
-        _require(len(self.input_stream_ids) == FAN_IN, "node fan-in must be eight")
+        _require(bool(self.input_stream_ids), "node needs at least one input port")
         _require(len(set(self.output_stream_ids)) == 2, "node outputs must be unique")
 
 
 @dataclass(frozen=True, slots=True)
 class HierarchyTopology:
     name: str
+    fan_in: int
     stages: tuple[tuple[NodeSpec, ...], ...]
     leaf_stream_ids: tuple[str, ...]
     stream_tile_ids: Mapping[str, int]
     root_stream_ids: tuple[str, str]
 
     def __post_init__(self) -> None:
+        _require(self.fan_in in SUPPORTED_FAN_INS, "fan-in must be 8 or 12")
         _require(bool(self.stages), "topology needs at least one stage")
         _require(len(self.leaf_stream_ids) == len(set(self.leaf_stream_ids)),
                  "leaf streams must be unique")
@@ -164,6 +167,8 @@ class HierarchyTopology:
             produced: list[str] = []
             for node in stage:
                 _require(node.stage_index == stage_index, "node stage mismatch")
+                _require(len(node.input_stream_ids) == self.fan_in,
+                         "node port count does not match topology fan-in")
                 _require(node.node_id not in all_nodes, "duplicate node ID")
                 all_nodes.add(node.node_id)
                 live = [stream for stream in node.input_stream_ids if stream is not None]
@@ -188,7 +193,8 @@ class HierarchyTopology:
         return len(self.stages)
 
     @classmethod
-    def wrapper_8x8(cls) -> "HierarchyTopology":
+    def wrapper_8x8(cls, fan_in: int = DEFAULT_FAN_IN) -> "HierarchyTopology":
+        _require(fan_in in SUPPORTED_FAN_INS, "fan-in must be 8 or 12")
         # A spatial 8x8 window is leaves (0,0), (1,0), (0,1), and (1,1)
         # in the public 60-column tile numbering.
         tile_ids = (0, 1, 60, 61)
@@ -198,18 +204,20 @@ class HierarchyTopology:
             for lane in range(2)
         )
         outputs = ("m_s00_n0000_o0", "m_s00_n0000_o1")
-        node = NodeSpec("m_s00_n0000", 0, streams, outputs)
+        ports = streams + (None,) * (fan_in - len(streams))
+        node = NodeSpec("m_s00_n0000", 0, ports, outputs)
         mapping = {
             f"leaf_t{tile_id:04d}_l{lane}": tile_id
             for tile_id in tile_ids
             for lane in range(2)
         }
-        return cls("8x8", ((node,),), streams, mapping, outputs)
+        return cls("8x8", fan_in, ((node,),), streams, mapping, outputs)
 
     @classmethod
-    def scale240(cls) -> "HierarchyTopology":
+    def scale240(cls, fan_in: int = DEFAULT_FAN_IN) -> "HierarchyTopology":
+        _require(fan_in in SUPPORTED_FAN_INS, "fan-in must be 8 or 12")
         manifest = build_manifest(
-            TopologyParameters(merge_input_count=FAN_IN, payload_width=22)
+            TopologyParameters(merge_input_count=fan_in, payload_width=22)
         )
         stages: list[tuple[NodeSpec, ...]] = []
         for stage in manifest["stages"]:
@@ -238,6 +246,7 @@ class HierarchyTopology:
         }
         return cls(
             "240x180",
+            fan_in,
             tuple(stages),
             leaf_stream_ids,
             stream_tile_ids,
@@ -268,9 +277,11 @@ class MergeNode:
         return tuple(queue[0] if queue else None for queue in self.fifos)
 
     def decide(self, inputs: Sequence[PacketEnvelope | None]) -> NodeDecision:
-        _require(len(inputs) == FAN_IN, "node decision input width mismatch")
+        input_count = len(self.spec.input_stream_ids)
+        _require(len(inputs) == input_count, "node decision input width mismatch")
         selected: set[int] = set()
-        ready = [False] * FAN_IN
+        selected_order: list[int] = []
+        ready = [False] * input_count
         pushes: list[PacketEnvelope | None] = [None, None]
         scan_start = self.rr_pointer
         next_rr = self.rr_pointer
@@ -280,16 +291,19 @@ class MergeNode:
             # registered-occupancy boundary in scale240_merge2.
             if len(self.fifos[lane]) >= FIFO_DEPTH:
                 continue
-            for offset in range(FAN_IN):
-                candidate = (scan_start + offset) % FAN_IN
+            for offset in range(input_count):
+                candidate = (scan_start + offset) % input_count
                 if inputs[candidate] is not None and candidate not in selected:
                     selected.add(candidate)
+                    selected_order.append(candidate)
                     ready[candidate] = True
                     pushes[lane] = inputs[candidate]
-                    scan_start = (candidate + 1) % FAN_IN
+                    scan_start = (candidate + 1) % input_count
                     next_rr = scan_start
                     break
-        return NodeDecision(tuple(ready), tuple(pushes), next_rr, tuple(selected))
+        return NodeDecision(
+            tuple(ready), tuple(pushes), next_rr, tuple(selected_order)
+        )
 
     def commit(
         self,
@@ -353,6 +367,15 @@ class HierarchyCycleModel:
         self.delivered: dict[int, PacketEnvelope] = {}
         self._stalled_heads: dict[str, PacketEnvelope] = {}
         self._source_next_offer_sequence: dict[str, int] = defaultdict(int)
+        self._stream_expected: dict[str, Deque[PacketEnvelope]] = {
+            stream: deque() for stream in topology.leaf_stream_ids
+        }
+        for stage in topology.stages:
+            for spec in stage:
+                for stream in spec.output_stream_ids:
+                    self._stream_expected[stream] = deque()
+        self.stream_order_checks = 0
+        self.inactive_padding_checks = 0
         self.stall_stability_checks = 0
         self.leaf_valid_cycles = 0
         self.leaf_blocked_cycles = 0
@@ -360,6 +383,8 @@ class HierarchyCycleModel:
         self.max_leaf_pending = 0
         self.root_lane_deliveries = [0, 0]
         self.root_stalled_lane_cycles = [0, 0]
+        self.stage_occupancy_high_water = [0] * topology.stage_count
+        self.stage_node_occupancy_high_water = [0] * topology.stage_count
 
     def offer(self, packet: PacketEnvelope) -> None:
         if not isinstance(packet, PacketEnvelope):
@@ -385,6 +410,16 @@ class HierarchyCycleModel:
                 self.generated_event_ids.add(event_id)
         self.generated[packet.packet_id] = packet
         self.leaf_pending[packet.source_stream_id].append(packet)
+        self._stream_expected[packet.source_stream_id].append(packet)
+
+    def _record_stream_transfer(
+        self, stream: str, packet: PacketEnvelope
+    ) -> None:
+        expected = self._stream_expected[stream]
+        _require(bool(expected), f"stream transferred without an enqueue: {stream}")
+        _require(expected.popleft() == packet,
+                 f"per-stream FIFO order changed: {stream}")
+        self.stream_order_checks += 1
 
     def _all_stream_heads(self) -> dict[str, PacketEnvelope | None]:
         heads: dict[str, PacketEnvelope | None] = {
@@ -414,6 +449,20 @@ class HierarchyCycleModel:
         resident_events = sum(packet.payload.event_count for packet in owned)
         _require(resident_events == len(self.generated_event_ids),
                  "event conservation mismatch")
+        for stream, queue in self.leaf_pending.items():
+            _require(
+                tuple(queue) == tuple(self._stream_expected[stream]),
+                f"leaf stream order oracle mismatch: {stream}",
+            )
+        for stage in self.topology.stages:
+            for spec in stage:
+                node = self.nodes[spec.node_id]
+                for lane, stream in enumerate(spec.output_stream_ids):
+                    _require(
+                        tuple(node.fifos[lane])
+                        == tuple(self._stream_expected[stream]),
+                        f"merge output stream order oracle mismatch: {stream}",
+                    )
 
     def step(self, root_ready: tuple[bool, bool]) -> CycleTrace:
         if (not isinstance(root_ready, tuple) or len(root_ready) != 2 or
@@ -441,6 +490,10 @@ class HierarchyCycleModel:
                 for port, stream in enumerate(spec.input_stream_ids):
                     if stream is not None:
                         ready_by_stream[stream] = decision.input_ready[port]
+                    else:
+                        _require(not decision.input_ready[port],
+                                 "inactive padding port asserted ready")
+                        self.inactive_padding_checks += 1
         for lane, stream in enumerate(self.topology.root_stream_ids):
             ready_by_stream[stream] = root_ready[lane]
 
@@ -472,6 +525,7 @@ class HierarchyCycleModel:
             self.leaf_valid_cycles += 1
             if ready_by_stream[stream]:
                 packet = queue.popleft()
+                self._record_stream_transfer(stream, packet)
                 _require(packet.packet_id not in self.leaf_admit_cycle,
                          "leaf packet admitted twice")
                 self.leaf_admit_cycle[packet.packet_id] = self.cycle
@@ -486,9 +540,31 @@ class HierarchyCycleModel:
                 output_ready = tuple(
                     ready_by_stream[stream] for stream in spec.output_stream_ids
                 )
-                self.nodes[spec.node_id].commit(
+                node = self.nodes[spec.node_id]
+                old_heads = node.output_heads()
+                for lane, stream in enumerate(spec.output_stream_ids):
+                    if old_heads[lane] is not None and output_ready[lane]:
+                        self._record_stream_transfer(stream, old_heads[lane])
+                node.commit(
                     decisions[spec.node_id], output_ready
                 )
+                for lane, stream in enumerate(spec.output_stream_ids):
+                    pushed = decisions[spec.node_id].pushes[lane]
+                    if pushed is not None:
+                        self._stream_expected[stream].append(pushed)
+
+        for stage_index, stage in enumerate(self.topology.stages):
+            occupancies = [
+                sum(len(queue) for queue in self.nodes[spec.node_id].fifos)
+                for spec in stage
+            ]
+            self.stage_occupancy_high_water[stage_index] = max(
+                self.stage_occupancy_high_water[stage_index], sum(occupancies)
+            )
+            self.stage_node_occupancy_high_water[stage_index] = max(
+                self.stage_node_occupancy_high_water[stage_index],
+                max(occupancies, default=0),
+            )
 
         self._stalled_heads = new_stalled
         self.max_leaf_pending = max(
@@ -530,6 +606,8 @@ class HierarchyCycleModel:
         }
         _require(delivered_events == self.generated_event_ids,
                  "root event set differs from generated event set")
+        _require(all(not queue for queue in self._stream_expected.values()),
+                 "stream ordering oracle did not drain")
 
         leaf_wait = [
             self.leaf_admit_cycle[packet_id] - packet.offered_cycle
@@ -560,6 +638,28 @@ class HierarchyCycleModel:
         _require(drain_cycles <= drain_bound, "drain exceeded declared bound")
         packet_count = len(self.generated)
         event_count = len(self.generated_event_ids)
+        per_level_occupancy = [
+            {
+                "stage_index": stage_index,
+                "node_count": len(stage),
+                "capacity_packets": len(stage) * OUTPUT_LANES * FIFO_DEPTH,
+                "maximum_resident_packets": (
+                    self.stage_occupancy_high_water[stage_index]
+                ),
+                "maximum_single_node_packets": (
+                    self.stage_node_occupancy_high_water[stage_index]
+                ),
+            }
+            for stage_index, stage in enumerate(self.topology.stages)
+        ]
+        inactive_padding = [
+            sum(
+                stream is None
+                for spec in stage
+                for stream in spec.input_stream_ids
+            )
+            for stage in self.topology.stages
+        ]
         return {
             "schema": RESULT_SCHEMA,
             "status": RESULT_STATUS,
@@ -578,13 +678,14 @@ class HierarchyCycleModel:
             },
             "topology": {
                 "name": self.topology.name,
-                "fan_in": FAN_IN,
+                "fan_in": self.topology.fan_in,
                 "output_lanes_per_node": OUTPUT_LANES,
                 "fifo_depth_per_output_lane": FIFO_DEPTH,
                 "leaf_stream_count": len(self.topology.leaf_stream_ids),
                 "stage_count": self.topology.stage_count,
                 "node_count": self.topology.node_count,
                 "root_stream_count": 2,
+                "inactive_padding_per_stage": inactive_padding,
                 "credit_policy": "REGISTERED_OCCUPANCY_NO_SAME_EDGE_POP_CREDIT",
                 "arbitration": "DETERMINISTIC_CYCLIC_RR_TWO_ADMISSIONS_MAX",
             },
@@ -625,9 +726,20 @@ class HierarchyCycleModel:
                     "p95": _percentile(hierarchy_latency, 95, 100),
                     "maximum": max(hierarchy_latency, default=0),
                 },
-                "cross_lane_source_sequence_inversions": cross_lane_reorders,
-                "cross_lane_order_contract": "NOT_CLAIMED_INDEPENDENT_ROOT_LANES",
             },
+            "ordering": {
+                "per_physical_stream_fifo_order_verified": True,
+                "physical_stream_transfer_checks": self.stream_order_checks,
+                "origin_stream_order_preserved_across_root_lanes": (
+                    cross_lane_reorders == 0
+                ),
+                "cross_lane_source_sequence_inversions": cross_lane_reorders,
+                "root_total_order_guaranteed": False,
+                "root_total_order_contract": (
+                    "NOT_GUARANTEED_INDEPENDENT_DUAL_ROOT_LANES"
+                ),
+            },
+            "per_level_occupancy": per_level_occupancy,
             "leaf_backpressure": {
                 "offered_leaf_stream_count": len(self._source_next_offer_sequence),
                 "offered_stream_fraction": (
@@ -649,6 +761,10 @@ class HierarchyCycleModel:
                 "stall_stability_comparisons": self.stall_stability_checks,
                 "ownership_checked_each_cycle": True,
                 "registered_credit_checked_each_cycle": True,
+                "inactive_padding_never_valid": True,
+                "inactive_padding_port_cycle_checks": (
+                    self.inactive_padding_checks
+                ),
             },
         }
 
@@ -732,6 +848,7 @@ def run_schedule(
     *,
     stimulus_cycles: int,
     root_ready: Callable[[int], tuple[bool, bool]] = bursty_root_ready,
+    root_ready_name: str = "INDEPENDENT_DUAL_LANE_BURSTY",
 ) -> dict[str, object]:
     """Run finite stimulus, force an always-ready drain, and return metrics."""
 
@@ -763,16 +880,21 @@ def run_schedule(
         if model.cycle >= stimulus_cycles and model.idle():
             break
     _require(model.idle(), "hierarchy failed to drain within its declared bound")
-    return model.result(stimulus_cycles, drain_bound)
+    result = model.result(stimulus_cycles, drain_bound)
+    result["root"]["ready_pattern"] = root_ready_name
+    return result
 
 
-def run_named_scenario(name: str) -> dict[str, object]:
+def run_named_scenario(
+    name: str, fan_in: int = DEFAULT_FAN_IN
+) -> dict[str, object]:
+    _require(fan_in in SUPPORTED_FAN_INS, "fan-in must be 8 or 12")
     if name == "8x8":
-        topology = HierarchyTopology.wrapper_8x8()
+        topology = HierarchyTopology.wrapper_8x8(fan_in)
         stimulus_cycles = 16
         active_streams = 8
     elif name == "240x180":
-        topology = HierarchyTopology.scale240()
+        topology = HierarchyTopology.scale240(fan_in)
         stimulus_cycles = 32
         active_streams = 32
     else:
@@ -791,7 +913,7 @@ def run_named_scenario(name: str) -> dict[str, object]:
 
 __all__ = [
     "CycleTrace",
-    "FAN_IN",
+    "DEFAULT_FAN_IN",
     "FIFO_DEPTH",
     "HierarchyCycleModel",
     "HierarchyModelError",
@@ -806,6 +928,7 @@ __all__ = [
     "RESULT_SCHEMA",
     "RESULT_STATUS",
     "RTL_STATUS",
+    "SUPPORTED_FAN_INS",
     "bursty_root_ready",
     "make_sparse_schedule",
     "run_named_scenario",
