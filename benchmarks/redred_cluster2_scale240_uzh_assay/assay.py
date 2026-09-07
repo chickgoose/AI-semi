@@ -47,6 +47,32 @@ NO_SHARED_FULL_POP_SEMANTICS = (
     "OLD_BACK_IS_PRESERVED_BEFORE_NEW_TAIL"
 )
 _SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
+_DISPOSITION_HASH_PARTS = {
+    (True, True): (
+        "ACCEPTED_BOTH",
+        b'{"actual_accepted":true,"disposition":"ACCEPTED_BOTH",'
+        b'"model_event_id":',
+        b',"shadow_accepted":true,"source_event_id":',
+    ),
+    (False, False): (
+        "LEAF_BATCH_FULL",
+        b'{"actual_accepted":false,"disposition":"LEAF_BATCH_FULL",'
+        b'"model_event_id":',
+        b',"shadow_accepted":false,"source_event_id":',
+    ),
+    (False, True): (
+        "HIERARCHY_BACKPRESSURE_LOSS",
+        b'{"actual_accepted":false,"disposition":"HIERARCHY_BACKPRESSURE_LOSS",'
+        b'"model_event_id":',
+        b',"shadow_accepted":true,"source_event_id":',
+    ),
+    (True, False): (
+        "ACTUAL_ACCEPT_SHADOW_DROP_DIAGNOSTIC",
+        b'{"actual_accepted":true,"disposition":"ACTUAL_ACCEPT_SHADOW_DROP_DIAGNOSTIC",'
+        b'"model_event_id":',
+        b',"shadow_accepted":false,"source_event_id":',
+    ),
+}
 
 
 class AssayError(ValueError):
@@ -153,6 +179,8 @@ class LeafState:
     lanes: list[Packet | None] = field(default_factory=lambda: [None, None])
     center_last_row: int = 1
     periph_last_row: int = 1
+    accounted_resident_events: int = 0
+    accounting_initialized: bool = False
 
     def empty(self) -> bool:
         return (
@@ -178,6 +206,7 @@ class LeafArray:
         *,
         direct_sink: bool,
         architecture: LeafArchitecture | None = None,
+        reference_hot_path: bool = False,
     ) -> None:
         self.config = config
         self.architecture = architecture or _batch_architecture(
@@ -192,8 +221,10 @@ class LeafArray:
                 "shared-batch architecture depth and assay config differ"
             )
         self.direct_sink = direct_sink
+        self.reference_hot_path = reference_hot_path
         self.states: dict[int, LeafState] = {}
         self.nonempty: set[int] = set()
+        self.resident_event_count = 0
         self.packet_sequence = 0
         self.accepted = self.dropped = 0
         self.primary_accepted = self.overflow_accepted = 0
@@ -218,9 +249,19 @@ class LeafArray:
         return not self.nonempty
 
     def resident_events(self) -> int:
+        if self.reference_hot_path:
+            return self.scanned_resident_events()
+        return self.resident_event_count
+
+    def scanned_resident_events(self) -> int:
         return sum(
             self.states[tile].resident_events() for tile in self.nonempty
         )
+
+    def audit_resident_accounting(self) -> None:
+        scanned = self.scanned_resident_events()
+        if scanned != self.resident_event_count:
+            raise AssayError("leaf resident-event accounting diverged")
 
     def _update_high_water(self, state: LeafState) -> None:
         primary_lengths = [len(queue) for queue in state.primary]
@@ -229,6 +270,9 @@ class LeafArray:
         held = sum(
             packet.event_count for packet in state.lanes if packet is not None
         )
+        state_resident = primary_total + overflow_events + held
+        if state_resident != state.accounted_resident_events:
+            raise AssayError("leaf-state resident-event accounting diverged")
         self.max_primary_per_source = max(
             self.max_primary_per_source, max(primary_lengths)
         )
@@ -243,27 +287,28 @@ class LeafArray:
             self.max_held_events_per_leaf, held
         )
         self.max_total_events_per_leaf = max(
-            self.max_total_events_per_leaf,
-            primary_total + overflow_events + held,
+            self.max_total_events_per_leaf, state_resident
         )
 
     @staticmethod
     def _rows(
         state: LeafState, ready: tuple[bool, bool]
     ) -> tuple[int | None, int | None]:
-        blocked = {
-            packet.row
-            for lane, packet in enumerate(state.lanes)
-            if packet is not None and not ready[lane]
-        }
-        requested = [
-            any(
-                state.primary[row * 4 + column]
-                for column in range(4)
-            )
-            and row not in blocked
-            for row in range(4)
-        ]
+        lane0 = state.lanes[0]
+        lane1 = state.lanes[1]
+        blocked0 = lane0.row if lane0 is not None and not ready[0] else -1
+        blocked1 = lane1.row if lane1 is not None and not ready[1] else -1
+        primary = state.primary
+        requested = (
+            bool(primary[0] or primary[1] or primary[2] or primary[3])
+            and blocked0 != 0 and blocked1 != 0,
+            bool(primary[4] or primary[5] or primary[6] or primary[7])
+            and blocked0 != 1 and blocked1 != 1,
+            bool(primary[8] or primary[9] or primary[10] or primary[11])
+            and blocked0 != 2 and blocked1 != 2,
+            bool(primary[12] or primary[13] or primary[14] or primary[15])
+            and blocked0 != 3 and blocked1 != 3,
+        )
         center_idle = not (requested[1] or requested[2])
         periph_idle = not (requested[0] or requested[3])
         steal_to_periph = center_idle and requested[0] and requested[3]
@@ -300,6 +345,11 @@ class LeafArray:
         ready: tuple[bool, bool],
         arrivals: list[AdaptedEvent],
     ) -> dict[int, bool]:
+        if not state.accounting_initialized:
+            initial_resident = state.resident_events()
+            state.accounted_resident_events = initial_resident
+            state.accounting_initialized = True
+            self.resident_event_count += initial_resident
         if not self.architecture.shared_batch_overflow and state.overflow:
             raise AssayError("no-shared ablation contains overflow state")
         if arrivals and len({event.tag for event in arrivals}) != 1:
@@ -318,7 +368,7 @@ class LeafArray:
 
         candidate_rows = self._rows(state, ready)
         loads: list[tuple[int, tuple[int, ...], Packet]] = []
-        popped_sources: set[int] = set()
+        popped_sources_mask = 0
         for lane, row in enumerate(candidate_rows):
             if not (state.lanes[lane] is None or ready[lane]) or row is None:
                 continue
@@ -337,22 +387,22 @@ class LeafArray:
             )
             self.packet_sequence += 1
             loads.append((lane, sources, packet))
-            popped_sources.update(sources)
+            for source in sources:
+                popped_sources_mask |= 1 << source
 
-        batched_before = {
-            source for batch in state.overflow for source in batch.events
-        }
-        can_push = {
-            source
-            for source in range(SOURCES_PER_LEAF)
-            if len(state.primary[source]) < PRIMARY_DEPTH
-            or source in popped_sources
-        }
+        batched_before_mask = 0
+        for batch in state.overflow:
+            for source in batch.events:
+                batched_before_mask |= 1 << source
+        can_push_mask = 0
+        for source, queue in enumerate(state.primary):
+            if len(queue) < PRIMARY_DEPTH or popped_sources_mask & (1 << source):
+                can_push_mask |= 1 << source
         replay: dict[int, AdaptedEvent] = {}
         if state.overflow:
             head = state.overflow[0]
             for source in sorted(tuple(head.events)):
-                if source in can_push:
+                if can_push_mask & (1 << source):
                     replay[source] = head.events.pop(source)
             self.promoted_events += len(replay)
             if not head.events:
@@ -367,9 +417,9 @@ class LeafArray:
                     "adapter emitted more than one representable source per leaf cycle"
                 )
             if (
-                event.source not in batched_before
+                not batched_before_mask & (1 << event.source)
                 and event.source not in replay
-                and event.source in can_push
+                and can_push_mask & (1 << event.source)
             ):
                 direct[event.source] = event
             else:
@@ -390,11 +440,15 @@ class LeafArray:
         if None in admissions:
             raise AssayError("representable arrival lacks model event ID")
 
+        retired_from_leaf = 0
         for lane, old in enumerate(state.lanes):
-            if old is not None and ready[lane] and self.direct_sink:
-                self.direct_retired += old.event_count
-        for source in popped_sources:
-            state.primary[source].popleft()
+            if old is not None and ready[lane]:
+                retired_from_leaf += old.event_count
+                if self.direct_sink:
+                    self.direct_retired += old.event_count
+        for _, sources, _ in loads:
+            for source in sources:
+                state.primary[source].popleft()
         for _, _, packet in loads:
             for event in packet.events:
                 key = (event.tile_id, event.source)
@@ -449,6 +503,14 @@ class LeafArray:
         self.overflow_accepted += (
             len(spill) if accepted_spill else 0
         )
+        resident_delta = accepted_count - retired_from_leaf
+        state.accounted_resident_events += resident_delta
+        self.resident_event_count += resident_delta
+        if (
+            state.accounted_resident_events < 0
+            or self.resident_event_count < 0
+        ):
+            raise AssayError("negative leaf resident-event accounting")
         self.spill_candidate_events += len(spill)
         for event in (*direct.values(), *(spill.values() if accepted_spill else ())):
             key = (event.tile_id, event.source)
@@ -812,16 +874,25 @@ class EventDrivenAssay:
         self,
         config: AssayConfig,
         architecture: LeafArchitecture | None = None,
+        *,
+        _reference_hot_path: bool = False,
     ) -> None:
         self.config = config
         self.architecture = architecture or _batch_architecture(
             config.ov_depth_batches
         )
+        self._reference_hot_path = _reference_hot_path
         self.actual = LeafArray(
-            config, direct_sink=False, architecture=self.architecture
+            config,
+            direct_sink=False,
+            architecture=self.architecture,
+            reference_hot_path=_reference_hot_path,
         )
         self.shadow = LeafArray(
-            config, direct_sink=True, architecture=self.architecture
+            config,
+            direct_sink=True,
+            architecture=self.architecture,
+            reference_hot_path=_reference_hot_path,
         )
         self.hierarchy = MergeHierarchy()
         self.pending_cycle: int | None = None
@@ -871,25 +942,34 @@ class EventDrivenAssay:
             if event_id is None:
                 raise AssertionError("representable event lacks model ID")
             actual_ok, shadow_ok = actual[event_id], shadow[event_id]
+            disposition, hash_prefix, hash_middle = _DISPOSITION_HASH_PARTS[
+                (actual_ok, shadow_ok)
+            ]
             if actual_ok and shadow_ok:
-                disposition = "ACCEPTED_BOTH"
                 self.both_accept += 1
             elif not actual_ok and not shadow_ok:
-                disposition = "LEAF_BATCH_FULL"
                 self.leaf_batch_full += 1
             elif not actual_ok and shadow_ok:
-                disposition = "HIERARCHY_BACKPRESSURE_LOSS"
                 self.hierarchy_backpressure_loss += 1
             else:
-                disposition = "ACTUAL_ACCEPT_SHADOW_DROP_DIAGNOSTIC"
                 self.actual_accept_shadow_drop += 1
-            self.disposition_hasher.update(canonical_json_bytes({
-                "actual_accepted": actual_ok,
-                "disposition": disposition,
-                "model_event_id": event_id,
-                "shadow_accepted": shadow_ok,
-                "source_event_id": event.source_event_id,
-            }))
+            if self._reference_hot_path:
+                disposition_payload = canonical_json_bytes({
+                    "actual_accepted": actual_ok,
+                    "disposition": disposition,
+                    "model_event_id": event_id,
+                    "shadow_accepted": shadow_ok,
+                    "source_event_id": event.source_event_id,
+                })
+            else:
+                disposition_payload = b"".join((
+                    hash_prefix,
+                    str(event_id).encode("ascii"),
+                    hash_middle,
+                    str(event.source_event_id).encode("ascii"),
+                    b"}\n",
+                ))
+            self.disposition_hasher.update(disposition_payload)
 
         self.cycles_stepped += 1
         if self.actual.accepted != (
@@ -981,6 +1061,8 @@ class EventDrivenAssay:
             self._step(self.next_cycle, [])
             self.next_cycle += 1
             self.drain_cycles += 1
+        self.actual.audit_resident_accounting()
+        self.shadow.audit_resident_accounting()
 
     def event_driven_metrics(self) -> dict[str, object]:
         return {
@@ -1099,14 +1181,19 @@ def build_matrix_manifest(
 
 
 def run_assay(
-    adapter_config: AdapterConfig, assay_config: AssayConfig
+    adapter_config: AdapterConfig,
+    assay_config: AssayConfig,
+    *,
+    _reference_hot_path: bool = False,
 ) -> dict[str, object]:
     if adapter_config.clock_period_ps != assay_config.clock_period_ps:
         raise AssayError("adapter and assay clock_period_ps differ")
     if adapter_config.tag_width != assay_config.tag_width:
         raise AssayError("adapter and assay tag_width differ")
 
-    engine = EventDrivenAssay(assay_config)
+    engine = EventDrivenAssay(
+        assay_config, _reference_hot_path=_reference_hot_path
+    )
     adapter_receipt = scan_events(
         adapter_config, event_sink=engine.feed
     )
@@ -1388,7 +1475,10 @@ def _ablation_variant_result(
 
 
 def run_ablation_comparison(
-    adapter_config: AdapterConfig, assay_config: AssayConfig
+    adapter_config: AdapterConfig,
+    assay_config: AssayConfig,
+    *,
+    _reference_hot_path: bool = False,
 ) -> dict[str, object]:
     """Run the frozen D2 no-shared versus batch-OV4 paired assay.
 
@@ -1406,9 +1496,17 @@ def run_ablation_comparison(
 
     engines = {
         D2_NO_SHARED_ABLATION.variant_id:
-            EventDrivenAssay(assay_config, D2_NO_SHARED_ABLATION),
+            EventDrivenAssay(
+                assay_config,
+                D2_NO_SHARED_ABLATION,
+                _reference_hot_path=_reference_hot_path,
+            ),
         D2_BATCH_OV4.variant_id:
-            EventDrivenAssay(assay_config, D2_BATCH_OV4),
+            EventDrivenAssay(
+                assay_config,
+                D2_BATCH_OV4,
+                _reference_hot_path=_reference_hot_path,
+            ),
     }
 
     def feed_both(event: AdaptedEvent) -> None:

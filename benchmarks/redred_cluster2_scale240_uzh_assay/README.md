@@ -4,6 +4,10 @@ This package is a deterministic, standard-library Python reference assay. It
 does not modify or invoke production RTL and makes no RTL, timing, area, power,
 or physical-design claim.
 
+For reproducible hot-path profiling, byte-equivalence boundaries, and local
+before/after measurements, see [`PERFORMANCE.md`](PERFORMANCE.md). The profiling
+driver always retains complete source SHA-256 verification in its timed run.
+
 ## Frozen matrix and claims
 
 The preregistered matrix is the Cartesian product of clock periods
