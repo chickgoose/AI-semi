@@ -135,6 +135,11 @@ two. Events that cannot enter primary form one atomic shared overflow batch for
 that edge. A batch stores a 16-bit source mask, 16-bit polarity mask, and one
 common tag.
 
+The legal shared-batch depth is `1 <= OV_DEPTH <= 65535`; this bound matches the
+16-bit `overflow_level_o` interface. Depth need not be a power of two. Values
+outside this range are an illegal elaboration configuration, not a request to
+truncate occupancy.
+
 Only the head overflow batch replays. Every head source with primary capacity
 replays on the edge, so a head can be consumed partially. Per-source overflow
 counts prevent later direct arrivals from bypassing an older spilled event;
@@ -156,10 +161,20 @@ From the repository root:
 tests/scale240_overflow_leaf/run.sh
 ```
 
-The runner uses Icarus, Verilator, or Xcelium when available and exits 77 with
-an explicit SKIP otherwise. The self-checking test covers full-plus-pop,
-16-source spill batching, partial replay, stable independent lane stalls,
-shared-FIFO drops, reset flush, and source-local tag/polarity order.
+The runner honors `SCALE240_SIMULATOR=auto|xrun|verilator|iverilog`. An explicit
+selection never falls back to another tool; `auto` prefers Xcelium, then
+Verilator, then Icarus. The full test runs `OV_DEPTH=1,2,3,5` and covers primary
+full-plus-pop, shared-overflow full-plus-complete-head-pop-plus-new-push,
+old-only/new-only/both-source count transitions, multiple pointer wraps,
+partial-head-at-full drop containment, stable lane stalls, reset flush, and
+source-local tag/polarity order. An independent batch-residency oracle checks
+the per-source nonzero projection on every sampled cycle.
+
+Icarus requires the RTL SVA block to be excluded. Its run is labeled
+`HOLD_REDUCED_ASSERTIONS` and exits 77 even if the self-checking TB passes; it is
+never reported as full RTL qualification. With no simulator, the deterministic
+Python ring/count model runs and the script exits 77 with `HOLD_SIMULATOR`.
+
 ## Bounded-fan-in merge node
 
 `scale240_merge2` is a synthesizable ready/valid aggregation primitive for an

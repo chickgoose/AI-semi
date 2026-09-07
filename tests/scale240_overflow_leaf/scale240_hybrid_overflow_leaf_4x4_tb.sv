@@ -1,12 +1,14 @@
 `timescale 1ns/1ps
 `default_nettype none
 
-module scale240_hybrid_overflow_leaf_4x4_tb;
+module scale240_hybrid_overflow_leaf_4x4_tb #(
+  parameter integer OV_DEPTH = 2
+);
   localparam integer TAG_W = 12;
-  localparam integer OV_DEPTH = 2;
   localparam integer TILE_ID_W = 12;
   localparam [TILE_ID_W-1:0] TILE_ID = 12'd2699;
-  localparam integer MAX_EXPECTED = 128;
+  localparam integer MAX_EXPECTED = 512;
+  localparam integer WRAP_ROUNDS = (2*OV_DEPTH) + 3;
 
   logic clk;
   logic rst;
@@ -48,13 +50,40 @@ module scale240_hybrid_overflow_leaf_4x4_tb;
   integer expected_tail [0:15];
   integer expected_total;
   integer observed_total;
+  integer expected_drop_total;
   integer cycle_number;
   integer source_index;
+  integer hardening_round;
+  integer fill_index;
+  logic [TAG_W-1:0] next_test_tag;
+  logic [15:0] first_head_mask;
+  logic [15:0] head_complement;
+  logic [15:0] old_only_bit;
+  logic [15:0] both_bit;
+  logic [15:0] new_only_bit;
+  logic [15:0] replacement_mask;
+  logic [15:0] partial_arrival_mask;
+  logic [15:0] expected_partial_replay;
+
+  logic [15:0] oracle_ov_mask [0:OV_DEPTH-1];
+  logic [15:0] oracle_ov_polarity [0:OV_DEPTH-1];
+  logic [TAG_W-1:0] oracle_ov_tag [0:OV_DEPTH-1];
+  integer oracle_ov_count;
+  integer oracle_source_count [0:15];
+  integer oracle_rd_wraps;
+  integer oracle_wr_wraps;
+  integer saved_rd_wraps;
+  integer saved_wr_wraps;
+  integer old_only_before;
+  integer new_only_before;
+  integer both_before;
 
   logic [15:0] sampled_accepted;
   logic [15:0] sampled_primary_accept;
   logic [15:0] sampled_overflow_accept;
   logic [15:0] sampled_overrun;
+  logic [15:0] sampled_replay_mask;
+  logic sampled_ov_head_pop;
 
   logic lane0_was_stalled;
   logic [1:0] lane0_stall_row;
@@ -118,14 +147,49 @@ module scale240_hybrid_overflow_leaf_4x4_tb;
     lane_tag = tags[(column*TAG_W) +: TAG_W];
   endfunction
 
+  function automatic [4:0] popcount16(input logic [15:0] value);
+    integer index;
+    begin
+      popcount16 = 5'd0;
+      for (index = 0; index < 16; index = index + 1)
+        popcount16 = popcount16 + value[index];
+    end
+  endfunction
+
+  function automatic [15:0] lowest_onehot(input logic [15:0] value);
+    begin
+      lowest_onehot = value & (~value + 16'b1);
+    end
+  endfunction
+
+  function automatic integer onehot_index(input logic [15:0] value);
+    integer index;
+    begin
+      onehot_index = 0;
+      for (index = 0; index < 16; index = index + 1)
+        if (value[index])
+          onehot_index = index;
+    end
+  endfunction
+
   task automatic clear_scoreboard;
     integer index;
     begin
       expected_total = 0;
       observed_total = 0;
+      expected_drop_total = 0;
+      oracle_ov_count = 0;
+      oracle_rd_wraps = 0;
+      oracle_wr_wraps = 0;
       for (index = 0; index < 16; index = index + 1) begin
         expected_head[index] = 0;
         expected_tail[index] = 0;
+        oracle_source_count[index] = 0;
+      end
+      for (index = 0; index < OV_DEPTH; index = index + 1) begin
+        oracle_ov_mask[index] = 16'b0;
+        oracle_ov_polarity[index] = 16'b0;
+        oracle_ov_tag[index] = {TAG_W{1'b0}};
       end
     end
   endtask
@@ -191,6 +255,102 @@ module scale240_hybrid_overflow_leaf_4x4_tb;
     end
   endtask
 
+  // Independent logical FIFO/count oracle. The DUT's replay mask is treated as
+  // the observed partial-head drain request; all batch residency, source counts,
+  // head payload, and nonzero projection are reconstructed independently.
+  task automatic sample_and_advance_overflow_oracle;
+    logic [15:0] expected_projection;
+    logic [15:0] replay;
+    logic [15:0] remaining;
+    logic expected_head_pop;
+    integer index;
+    integer source;
+    begin
+      expected_projection = 16'b0;
+      for (source = 0; source < 16; source = source + 1)
+        expected_projection[source] = (oracle_source_count[source] != 0);
+
+      if (overflow_level !== 16'(oracle_ov_count))
+        $fatal(1, "overflow level oracle mismatch depth=%0d cycle=%0d got=%0d expected=%0d",
+          OV_DEPTH, cycle_number, overflow_level, oracle_ov_count);
+      if (overflow_pending_sources !== expected_projection)
+        $fatal(1, "overflow projection mismatch depth=%0d cycle=%0d got=%h expected=%h",
+          OV_DEPTH, cycle_number, overflow_pending_sources, expected_projection);
+
+      replay = dut.replay_mask;
+      sampled_replay_mask = replay;
+      sampled_ov_head_pop = dut.ov_head_pop;
+      expected_head_pop = 1'b0;
+
+      if (oracle_ov_count == 0) begin
+        if (replay != 16'b0 || dut.ov_head_valid || dut.ov_head_pop)
+          $fatal(1, "empty overflow oracle observed replay depth=%0d cycle=%0d",
+            OV_DEPTH, cycle_number);
+      end else begin
+        if (!dut.ov_head_valid || dut.ov_head_sources !== oracle_ov_mask[0])
+          $fatal(1, "overflow head-mask mismatch depth=%0d cycle=%0d got=%h expected=%h",
+            OV_DEPTH, cycle_number, dut.ov_head_sources, oracle_ov_mask[0]);
+        if ((dut.ov_head_polarities & oracle_ov_mask[0]) !==
+            oracle_ov_polarity[0])
+          $fatal(1, "overflow head-polarity mismatch depth=%0d cycle=%0d",
+            OV_DEPTH, cycle_number);
+        if (dut.ov_head_tag !== oracle_ov_tag[0])
+          $fatal(1, "overflow head-tag mismatch depth=%0d cycle=%0d got=%h expected=%h",
+            OV_DEPTH, cycle_number, dut.ov_head_tag, oracle_ov_tag[0]);
+        if ((replay & ~oracle_ov_mask[0]) != 16'b0)
+          $fatal(1, "overflow replay escaped head depth=%0d cycle=%0d", OV_DEPTH,
+            cycle_number);
+        remaining = oracle_ov_mask[0] & ~replay;
+        expected_head_pop = (replay != 16'b0) && (remaining == 16'b0);
+        if (dut.ov_head_pop !== expected_head_pop)
+          $fatal(1, "overflow head-pop mismatch depth=%0d cycle=%0d", OV_DEPTH,
+            cycle_number);
+      end
+
+      if (expected_head_pop &&
+          ($unsigned(dut.ov_rd_ptr) == (OV_DEPTH - 1)))
+        oracle_rd_wraps = oracle_rd_wraps + 1;
+      if ((sampled_overflow_accept != 16'b0) &&
+          ($unsigned(dut.ov_wr_ptr) == (OV_DEPTH - 1)))
+        oracle_wr_wraps = oracle_wr_wraps + 1;
+
+      for (source = 0; source < 16; source = source + 1) begin
+        if (replay[source])
+          oracle_source_count[source] = oracle_source_count[source] - 1;
+        if (sampled_overflow_accept[source])
+          oracle_source_count[source] = oracle_source_count[source] + 1;
+        if (oracle_source_count[source] < 0 ||
+            oracle_source_count[source] > OV_DEPTH)
+          $fatal(1, "resident source-count bound failure depth=%0d source=%0d count=%0d",
+            OV_DEPTH, source, oracle_source_count[source]);
+      end
+
+      if (expected_head_pop) begin
+        for (index = 0; index < OV_DEPTH-1; index = index + 1) begin
+          oracle_ov_mask[index] = oracle_ov_mask[index+1];
+          oracle_ov_polarity[index] = oracle_ov_polarity[index+1];
+          oracle_ov_tag[index] = oracle_ov_tag[index+1];
+        end
+        oracle_ov_count = oracle_ov_count - 1;
+      end else if (replay != 16'b0) begin
+        oracle_ov_mask[0] = oracle_ov_mask[0] & ~replay;
+        oracle_ov_polarity[0] =
+          oracle_ov_polarity[0] & oracle_ov_mask[0];
+      end
+
+      if (sampled_overflow_accept != 16'b0) begin
+        if (oracle_ov_count >= OV_DEPTH)
+          $fatal(1, "oracle push without batch capacity depth=%0d cycle=%0d",
+            OV_DEPTH, cycle_number);
+        oracle_ov_mask[oracle_ov_count] = sampled_overflow_accept;
+        oracle_ov_polarity[oracle_ov_count] =
+          polarity & sampled_overflow_accept;
+        oracle_ov_tag[oracle_ov_count] = occurrence_tag;
+        oracle_ov_count = oracle_ov_count + 1;
+      end
+    end
+  endtask
+
   task automatic sample_edge_contract;
     integer index;
     begin
@@ -231,6 +391,9 @@ module scale240_hybrid_overflow_leaf_4x4_tb;
         if (sampled_accepted[index])
           enqueue_expected(index, polarity[index], occurrence_tag);
       end
+      expected_drop_total = expected_drop_total + popcount16(sampled_overrun);
+
+      sample_and_advance_overflow_oracle();
 
       lane0_was_stalled = lane0_valid && !lane0_ready;
       lane0_stall_row = lane0_row;
@@ -264,6 +427,11 @@ module scale240_hybrid_overflow_leaf_4x4_tb;
       @(posedge clk);
       #1;
       cycle_number = cycle_number + 1;
+      if (accepted_count != expected_total || retired_count != observed_total ||
+          drop_count != expected_drop_total)
+        $fatal(1, "statistics/oracle mismatch depth=%0d cycle=%0d accepted=%0d/%0d retired=%0d/%0d drop=%0d/%0d",
+          OV_DEPTH, cycle_number, accepted_count, expected_total,
+          retired_count, observed_total, drop_count, expected_drop_total);
     end
   endtask
 
@@ -342,47 +510,110 @@ module scale240_hybrid_overflow_leaf_4x4_tb;
     if (accepted_count != 4 || retired_count != 4 || drop_count != 0)
       $fatal(1, "full-plus-pop statistics mismatch");
 
-    // Start the batch-overflow, partial-replay, and drop test from clean state.
+    // Repeatedly fill and drain without reset. Each round advances both ring
+    // pointers by OV_DEPTH+1 positions, forcing multiple wraps at every tested
+    // depth while retaining a single per-source ordering scoreboard.
     apply_reset();
-    tick(16'hffff, 16'ha55a, 12'h010, 1'b0, 1'b0);
-    tick(16'h0000, 16'h0000, 12'h000, 1'b0, 1'b0);
-    tick(16'hffff, 16'h5aa5, 12'h011, 1'b0, 1'b0);
+    next_test_tag = 12'h010;
+    for (hardening_round = 0; hardening_round < WRAP_ROUNDS;
+         hardening_round = hardening_round + 1) begin
+      // Fill all primary FIFOs while the first selected row pair is held in the
+      // two output lanes. The row pair not held becomes the first spill batch.
+      tick(16'hffff, 16'ha55a ^ hardening_round, next_test_tag,
+        1'b0, 1'b0);
+      next_test_tag = next_test_tag + TAG_W'(1);
+      tick(16'h0000, 16'h0000, 12'h000, 1'b0, 1'b0);
+      tick(16'hffff, 16'h5aa5 ^ hardening_round, next_test_tag,
+        1'b0, 1'b0);
+      next_test_tag = next_test_tag + TAG_W'(1);
+      tick(16'hffff, 16'h0ff0 ^ hardening_round, next_test_tag,
+        1'b0, 1'b0);
+      next_test_tag = next_test_tag + TAG_W'(1);
 
-    // Rows 2/3 are full while rows 0/1 take a second primary entry.  Their
-    // eight spill sources become the first shared batch.
-    tick(16'hffff, 16'h0ff0, 12'h012, 1'b0, 1'b0);
-    if (sampled_overflow_accept != 16'hff00 || overflow_level != 1)
-      $fatal(1, "first spill batch mismatch mask=%h level=%0d",
-        sampled_overflow_accept, overflow_level);
+      first_head_mask = sampled_overflow_accept;
+      if (popcount16(first_head_mask) != 5'd8 || overflow_level != 16'd1)
+        $fatal(1, "first spill batch mismatch depth=%0d round=%0d mask=%h level=%0d",
+          OV_DEPTH, hardening_round, first_head_mask, overflow_level);
 
-    // All primary FIFOs are now full, so all 16 simultaneous sources must be
-    // accepted atomically as one second batch.
-    tick(16'hffff, 16'h9696, 12'h013, 1'b0, 1'b0);
-    if (sampled_overflow_accept != 16'hffff || sampled_overrun != 16'h0000 ||
-        overflow_level != OV_DEPTH)
-      $fatal(1, "simultaneous 16-source spill was not batch-atomic");
+      // Fill all remaining shared slots with all-source batches.
+      for (fill_index = 1; fill_index < OV_DEPTH;
+           fill_index = fill_index + 1) begin
+        tick(16'hffff, 16'h9696 ^ fill_index ^ hardening_round,
+          next_test_tag, 1'b0, 1'b0);
+        next_test_tag = next_test_tag + TAG_W'(1);
+        if (sampled_overflow_accept != 16'hffff ||
+            sampled_overrun != 16'h0000)
+          $fatal(1, "shared fill mismatch depth=%0d round=%0d slot=%0d",
+            OV_DEPTH, hardening_round, fill_index);
+      end
+      if (overflow_level != 16'(OV_DEPTH))
+        $fatal(1, "shared FIFO did not reach full depth=%0d round=%0d level=%0d",
+          OV_DEPTH, hardening_round, overflow_level);
 
-    // No primary pop and no shared slot: every spill is an explicit drop.
-    tick(16'hffff, 16'hffff, 12'h014, 1'b0, 1'b0);
-    if (sampled_overrun != 16'hffff || !drop_seen || drop_count != 16)
-      $fatal(1, "full shared FIFO did not report 16-source drop");
+      // Construct the three source-count classes for a full+complete-pop+push:
+      // old_only is removed, new_only is added, and both has net count zero.
+      old_only_bit = lowest_onehot(first_head_mask);
+      both_bit = lowest_onehot(first_head_mask & ~old_only_bit);
+      head_complement = ~first_head_mask;
+      new_only_bit = lowest_onehot(head_complement);
+      replacement_mask = both_bit | new_only_bit;
+      if ((old_only_bit == 16'b0) || (both_bit == 16'b0) ||
+          (new_only_bit == 16'b0))
+        $fatal(1, "could not form old/new/both source classes");
 
-    // Releasing only lane0 pops row 2 and replays only that half of the first
-    // overflow batch.  The batch remains at the head.
-    tick(16'h0000, 16'h0000, 12'h000, 1'b1, 1'b0);
-    if (overflow_level != OV_DEPTH || primary_level != 32)
-      $fatal(1, "partial head replay did not retain batch/occupancy");
+      old_only_before = oracle_source_count[onehot_index(old_only_bit)];
+      new_only_before = oracle_source_count[onehot_index(new_only_bit)];
+      both_before = oracle_source_count[onehot_index(both_bit)];
 
-    // Releasing lane1 then opens row 3, finishes the first batch, and advances
-    // the shared FIFO to the all-source batch.
-    tick(16'h0000, 16'h0000, 12'h000, 1'b0, 1'b1);
-    if (overflow_level != 1)
-      $fatal(1, "partial replay completion did not pop head batch");
+      tick(replacement_mask, new_only_bit, next_test_tag, 1'b1, 1'b1);
+      next_test_tag = next_test_tag + TAG_W'(1);
+      if (sampled_replay_mask != first_head_mask || !sampled_ov_head_pop ||
+          sampled_overflow_accept != replacement_mask ||
+          sampled_overrun != 16'b0 || overflow_level != 16'(OV_DEPTH))
+        $fatal(1, "full pop/push mismatch depth=%0d round=%0d replay=%h push=%h overrun=%h level=%0d",
+          OV_DEPTH, hardening_round, sampled_replay_mask,
+          sampled_overflow_accept, sampled_overrun, overflow_level);
+      if (oracle_source_count[onehot_index(old_only_bit)] != old_only_before - 1 ||
+          oracle_source_count[onehot_index(new_only_bit)] != new_only_before + 1 ||
+          oracle_source_count[onehot_index(both_bit)] != both_before)
+        $fatal(1, "old/new/both resident-count delta mismatch depth=%0d round=%0d",
+          OV_DEPTH, hardening_round);
 
-    drain_all();
-    if (accepted_count != 64 || retired_count != 64 || drop_count != 16)
-      $fatal(1, "batch test statistics mismatch accepted=%0d retired=%0d drop=%0d",
-        accepted_count, retired_count, drop_count);
+      // The next lane replacement exposes only half of the next head. At full
+      // occupancy this partial replay must not free a batch slot. A simultaneous
+      // same-source arrival must overrun and must not overwrite the head/tail.
+      if (OV_DEPTH == 1) begin
+        expected_partial_replay = new_only_bit;
+        partial_arrival_mask = both_bit;
+      end else begin
+        expected_partial_replay = head_complement;
+        partial_arrival_mask = old_only_bit;
+      end
+      tick(partial_arrival_mask, partial_arrival_mask, next_test_tag,
+        1'b1, 1'b1);
+      next_test_tag = next_test_tag + TAG_W'(1);
+      if (sampled_replay_mask != expected_partial_replay ||
+          sampled_ov_head_pop || sampled_overflow_accept != 16'b0 ||
+          sampled_overrun != partial_arrival_mask ||
+          overflow_level != 16'(OV_DEPTH) || !drop_seen)
+        $fatal(1, "partial-at-full overwrite/drop mismatch depth=%0d round=%0d replay=%h accept=%h overrun=%h",
+          OV_DEPTH, hardening_round, sampled_replay_mask,
+          sampled_overflow_accept, sampled_overrun);
+
+      drain_all();
+      if (oracle_ov_count != 0 || overflow_pending_sources != 16'b0)
+        $fatal(1, "overflow oracle did not drain depth=%0d round=%0d",
+          OV_DEPTH, hardening_round);
+    end
+
+    if (oracle_rd_wraps < 2 || oracle_wr_wraps < 2)
+      $fatal(1, "insufficient pointer wraps depth=%0d rd=%0d wr=%0d",
+        OV_DEPTH, oracle_rd_wraps, oracle_wr_wraps);
+    if (expected_drop_total != WRAP_ROUNDS)
+      $fatal(1, "partial-full drop accounting mismatch depth=%0d got=%0d expected=%0d",
+        OV_DEPTH, expected_drop_total, WRAP_ROUNDS);
+    saved_rd_wraps = oracle_rd_wraps;
+    saved_wr_wraps = oracle_wr_wraps;
 
     // Reset is a declared flush.  Verify a pending event and held output do not
     // survive it, then verify the leaf accepts and retires cleanly afterward.
@@ -394,7 +625,8 @@ module scale240_hybrid_overflow_leaf_4x4_tb;
     if (accepted_count != 2 || retired_count != 2 || drop_count != 0)
       $fatal(1, "post-reset traffic mismatch");
 
-    $display("SCALE240_HYBRID_OVERFLOW_LEAF_PASS cycles=%0d", cycle_number);
+    $display("SCALE240_HYBRID_OVERFLOW_LEAF_PASS depth=%0d cycles=%0d rd_wraps=%0d wr_wraps=%0d",
+      OV_DEPTH, cycle_number, saved_rd_wraps, saved_wr_wraps);
     $finish;
   end
 endmodule

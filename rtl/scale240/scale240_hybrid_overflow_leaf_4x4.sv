@@ -24,7 +24,7 @@
 //   wrapper should set TILE_ID = tile_y*60 + tile_x.
 module scale240_hybrid_overflow_leaf_4x4 #(
   parameter integer TAG_W = 32,
-  parameter integer OV_DEPTH = 4,
+  parameter integer OV_DEPTH = 4, // Legal range: 1..65535 shared batches.
   parameter integer TILE_ID_W = 12,
   parameter [TILE_ID_W-1:0] TILE_ID = {TILE_ID_W{1'b0}},
   parameter integer STAT_W = 32,
@@ -149,10 +149,10 @@ module scale240_hybrid_overflow_leaf_4x4 #(
     input [OV_PTR_W-1:0] ptr
   );
     begin
-      if (ptr == OV_DEPTH-1)
+      if (ptr == OV_PTR_W'(OV_DEPTH - 1))
         ov_next_ptr = {OV_PTR_W{1'b0}};
       else
-        ov_next_ptr = ptr + 1'b1;
+        ov_next_ptr = ptr + OV_PTR_W'(1);
     end
   endfunction
 
@@ -212,7 +212,7 @@ module scale240_hybrid_overflow_leaf_4x4 #(
       ov_head_polarities = ov_polarity_mem[ov_rd_ptr];
       ov_head_tag = ov_tag_mem[ov_rd_ptr];
     end
-    overflow_level_o = {{(16-OV_COUNT_W){1'b0}}, ov_count};
+    overflow_level_o = 16'(ov_count);
 
     for (comb_row = 0; comb_row < 4; comb_row = comb_row + 1) begin
       row_cols[comb_row] = 4'b0;
@@ -355,7 +355,7 @@ module scale240_hybrid_overflow_leaf_4x4 #(
     end
 
     spill_mask = rst_i ? 16'b0 : (arrival_i & ~primary_accept_o);
-    ov_can_push = (ov_count < OV_DEPTH) || ov_head_pop;
+    ov_can_push = (ov_count < OV_COUNT_W'(OV_DEPTH)) || ov_head_pop;
     ov_push = (spill_mask != 16'b0) && ov_can_push;
     overflow_accept_o = ov_push ? spill_mask : 16'b0;
     overrun_o = ((spill_mask != 16'b0) && !ov_can_push) ? spill_mask : 16'b0;
@@ -455,8 +455,10 @@ module scale240_hybrid_overflow_leaf_4x4 #(
         endcase
 
         case ({ov_push && spill_mask[seq_i], replay_mask[seq_i]})
-          2'b10: ov_source_count[seq_i] <= ov_source_count[seq_i] + 1'b1;
-          2'b01: ov_source_count[seq_i] <= ov_source_count[seq_i] - 1'b1;
+          2'b10: ov_source_count[seq_i] <=
+            ov_source_count[seq_i] + OV_SRC_COUNT_W'(1);
+          2'b01: ov_source_count[seq_i] <=
+            ov_source_count[seq_i] - OV_SRC_COUNT_W'(1);
           default: ov_source_count[seq_i] <= ov_source_count[seq_i];
         endcase
       end
@@ -474,8 +476,8 @@ module scale240_hybrid_overflow_leaf_4x4 #(
         ov_rd_ptr <= ov_next_ptr(ov_rd_ptr);
 
       case ({ov_push, ov_head_pop})
-        2'b10: ov_count <= ov_count + 1'b1;
-        2'b01: ov_count <= ov_count - 1'b1;
+        2'b10: ov_count <= ov_count + OV_COUNT_W'(1);
+        2'b01: ov_count <= ov_count - OV_COUNT_W'(1);
         default: ov_count <= ov_count;
       endcase
 
@@ -566,7 +568,7 @@ module scale240_hybrid_overflow_leaf_4x4 #(
 
   always_ff @(posedge clk_i) begin
     if (!rst_i) begin
-      assert (ov_count <= OV_DEPTH)
+      assert (ov_count <= OV_COUNT_W'(OV_DEPTH))
         else $fatal(1, "overflow batch count exceeded depth");
       assert ((accepted_o & overrun_o) == 16'b0)
         else $fatal(1, "accepted and overrun overlap");
@@ -577,7 +579,7 @@ module scale240_hybrid_overflow_leaf_4x4 #(
       for (assert_i = 0; assert_i < 16; assert_i = assert_i + 1) begin
         assert (primary_count[assert_i] <= 2)
           else $fatal(1, "primary count entered illegal state source=%0d", assert_i);
-        assert (ov_source_count[assert_i] <= OV_DEPTH)
+        assert (ov_source_count[assert_i] <= OV_SRC_COUNT_W'(OV_DEPTH))
           else $fatal(1, "overflow source count exceeded depth source=%0d", assert_i);
       end
       assert ((primary_pop & ~primary_pending) == 16'b0)
