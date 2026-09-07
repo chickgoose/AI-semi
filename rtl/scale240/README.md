@@ -1,4 +1,6 @@
-# Scale240 shared batch-overflow primitive
+# Scale240 RTL components
+
+## Shared batch-overflow primitive
 
 `scale240_shared_batch_overflow.sv` is a synthesizable shared overflow FIFO for
 the 16 source positions of one vector batch. It stores batch order rather than
@@ -6,7 +8,7 @@ creating 16 independent source queues. This makes source-local temporal order a
 direct consequence of FIFO order: no event from a later batch is observable
 until every remaining event in the current head batch has drained.
 
-## Interface
+### Interface
 
 The interface uses one `clk_i` domain and synchronous active-high `rst_i`.
 
@@ -31,7 +33,7 @@ The interface uses one `clk_i` domain and synchronous active-high `rst_i`.
 
 `TAG_W >= 1` and `OV_DEPTH >= 1`. `OV_DEPTH` need not be a power of two.
 
-## Enqueue semantics
+### Enqueue semantics
 
 An input transfer occurs on a rising edge when:
 
@@ -51,7 +53,7 @@ cycle without an artificial bubble, including `OV_DEPTH=1`. A blocked valid
 enqueue is backpressure, not a drop; `enqueue_blocked_o` is diagnostic only.
 An upstream source that cannot hold the offer must account for its own overrun.
 
-## Partial head drain
+### Partial head drain
 
 When `head_valid_o && head_ready_i`, the primitive removes:
 
@@ -70,7 +72,7 @@ While the head is not drained, its remaining mask, polarity, and tag do not
 change. Tail enqueue cannot change the observable head. When empty, all head
 payload outputs and `drain_fire_mask_o` are zero.
 
-## Ordering and tag boundary
+### Ordering and tag boundary
 
 Each mask bit represents at most one occurrence in a batch. `batch_tag_i` is
 common to all asserted sources. Sources with different occurrence tags must be
@@ -78,7 +80,7 @@ split into different batches (or use a wider, per-source-tag primitive). Since
 only the oldest batch can drain, occurrences for any source preserve enqueue
 batch order even when different masks are partially drained in different ways.
 
-## Verification
+### Verification
 
 Run:
 
@@ -100,3 +102,61 @@ not RTL qualification. If no HDL simulator is installed, `run_all.sh` prints
 `HOLD_SIMULATOR` and exits with status 77 after the model check instead of
 claiming an RTL pass. Set `SCALE240_SIMULATOR=xrun` on the integration server to
 force the intended Xcelium run.
+## Hybrid overflow leaf
+
+`scale240_hybrid_overflow_leaf_4x4.sv` is a new implementation beside the
+pinned polarity-v1 authority. It does not modify or replace
+`rtl/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity.v`.
+
+### Interface contract
+
+- `arrival_i[source]` is one occurrence per asserted source per rising edge;
+  it is not a held request. All events on an edge share `occurrence_tag_i`.
+- `accepted_o`, `primary_accept_o`, `overflow_accept_o`, and `overrun_o` are
+  same-edge admission outcomes. `accepted_o | overrun_o == arrival_i`, and the
+  sets are disjoint. `overrun_o` is a drop report, not backpressure or retry.
+- Each output lane is an atomic ready/valid row bundle. A transfer consumes all
+  columns selected by `laneN_col_mask_o`. Payload remains stable during stall.
+- `laneN_tags_o[col*TAG_W +: TAG_W]` and
+  `laneN_polarity_mask_o[col]` belong to that selected column. Unselected
+  polarity and tag fields are zero.
+- `TILE_ID` is static. A 60x45 wrapper sets
+  `TILE_ID = tile_y*60 + tile_x` and can reconstruct
+  `x=tile_x*4+col`, `y=tile_y*4+row`.
+- Reset is synchronous and active high. It flushes all primary, overflow, and
+  output-valid state. Exact-once system reset must therefore stop arrivals and
+  wait for `idle_o` first.
+
+### Queue policy
+
+Each of 16 sources owns a two-entry `{tag,polarity}` FIFO. A same-cycle output
+load/pop creates primary admission capacity, including when the old depth is
+two. Events that cannot enter primary form one atomic shared overflow batch for
+that edge. A batch stores a 16-bit source mask, 16-bit polarity mask, and one
+common tag.
+
+Only the head overflow batch replays. Every head source with primary capacity
+replays on the edge, so a head can be consumed partially. Per-source overflow
+counts prevent later direct arrivals from bypassing an older spilled event;
+such arrivals join a later overflow batch or are explicitly dropped when no
+batch slot is available.
+
+### Optional statistics
+
+`accepted_count_o`, `retired_count_o`, and `drop_count_o` are saturating
+`STAT_W` counters. They are generated only with `ENABLE_STATS=1`; the default
+is zero to avoid multiplying three debug counters across 2700 leaves.
+`drop_seen_o` is always present and sticky until reset.
+
+### Test
+
+From the repository root:
+
+```text
+tests/scale240_overflow_leaf/run.sh
+```
+
+The runner uses Icarus, Verilator, or Xcelium when available and exits 77 with
+an explicit SKIP otherwise. The self-checking test covers full-plus-pop,
+16-source spill batching, partial replay, stable independent lane stalls,
+shared-FIFO drops, reset flush, and source-local tag/polarity order.
