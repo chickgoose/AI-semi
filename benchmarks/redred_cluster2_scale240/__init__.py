@@ -21,6 +21,15 @@ from .buffer_model import (
     run_cycle_model,
     run_generated,
 )
+from .hybrid_oracle import (
+    DEFAULT_SHARED_BATCH_DEPTH,
+    PRIMARY_DEPTH,
+    SUPPORTED_SHARED_BATCH_DEPTHS,
+    Admission,
+    OracleResult,
+    OracleViolation,
+    run_oracle,
+)
 from .workloads import (
     FROZEN_SEEDS,
     Geometry,
@@ -38,11 +47,17 @@ __all__ = (
     "TILE_WIDTH",
     "Geometry",
     "FROZEN_SEEDS",
+    "DEFAULT_SHARED_BATCH_DEPTH",
     "ModelError",
     "Occurrence",
+    "PRIMARY_DEPTH",
     "PolarizedPixel",
     "ReadyPattern",
     "RowBitmapRecord",
+    "SUPPORTED_SHARED_BATCH_DEPTHS",
+    "Admission",
+    "OracleResult",
+    "OracleViolation",
     "SplitMix64",
     "TileLocalCoordinate",
     "Variant",
@@ -53,5 +68,6 @@ __all__ = (
     "result_json",
     "run_cycle_model",
     "run_generated",
+    "run_oracle",
     "tile_local_to_pixel",
 )

@@ -1,5 +1,10 @@
 # Scale-240 reference tools
 
+The independent corrected-semantics verification oracle intentionally uses a
+separate workload implementation; see `ORACLE_README.md`. Keeping it distinct
+from the candidate comparison model prevents the implementation and its oracle
+from sharing the same workload logic by accident.
+
 ## Storage-cost accounting
 
 `cost.py` computes exact raw storage-bit lower bounds for a rectangular array of
