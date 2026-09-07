@@ -4,7 +4,9 @@ The SystemVerilog testbench instantiates eight packet inputs, representing four
 4x4 leaves with two row-packet lanes each. It checks deterministic saturated
 RR order, admission fairness, sticky input behavior, full and independent
 output stalls, output stability, random ready patterns, unique packet
-conservation, and complete drain.
+conservation, complete drain, and the synchronous active-high `rst_i`
+contract. No reset-polarity inverter or asynchronous-release synchronizer is
+required at the leaf/scale boundary.
 
 Run the RTL test with Icarus Verilog/`vvp` or Verilator:
 
@@ -16,8 +18,9 @@ tests/scale240_merge2/run_all.sh
 preferred when both are available. Build products use a temporary directory
 outside the repository.
 
-The executable Python transition model covers deterministic RR, prolonged and
-independent stalls, conservation, and input counts 1, 3, 5, and 12:
+The executable Python transition model covers synchronous active-high reset,
+deterministic RR, prolonged and independent stalls, conservation, and input
+counts 1, 3, 5, and 12:
 
 ```sh
 tests/scale240_merge2/run_reference.sh

@@ -8,7 +8,7 @@ module scale240_merge2_tb;
   localparam int MAX_ID = INPUT_COUNT * ID_STRIDE;
 
   logic clk_i;
-  logic rst_ni;
+  logic rst_i;
   logic [INPUT_COUNT-1:0] in_valid_i;
   logic [INPUT_COUNT-1:0] in_ready_o;
   logic [INPUT_COUNT-1:0][PAYLOAD_WIDTH-1:0] in_payload_i;
@@ -39,19 +39,19 @@ module scale240_merge2_tb;
   // Elaboration smoke instances exercise legal parameter corners in the same
   // RTL compile as the behavioral N=8 instance.
   scale240_merge2 #(.INPUT_COUNT(1), .PAYLOAD_WIDTH(1)) smoke_n1 (
-    .clk_i(clk_i), .rst_ni(rst_ni), .in_valid_i('0), .in_ready_o(),
+    .clk_i(clk_i), .rst_i(rst_i), .in_valid_i('0), .in_ready_o(),
     .in_payload_i('0), .out_valid_o(), .out_ready_i('0), .out_payload_o()
   );
   scale240_merge2 #(.INPUT_COUNT(3), .PAYLOAD_WIDTH(7)) smoke_n3 (
-    .clk_i(clk_i), .rst_ni(rst_ni), .in_valid_i('0), .in_ready_o(),
+    .clk_i(clk_i), .rst_i(rst_i), .in_valid_i('0), .in_ready_o(),
     .in_payload_i('0), .out_valid_o(), .out_ready_i('0), .out_payload_o()
   );
   scale240_merge2 #(.INPUT_COUNT(5), .PAYLOAD_WIDTH(13)) smoke_n5 (
-    .clk_i(clk_i), .rst_ni(rst_ni), .in_valid_i('0), .in_ready_o(),
+    .clk_i(clk_i), .rst_i(rst_i), .in_valid_i('0), .in_ready_o(),
     .in_payload_i('0), .out_valid_o(), .out_ready_i('0), .out_payload_o()
   );
   scale240_merge2 #(.INPUT_COUNT(12), .PAYLOAD_WIDTH(22)) smoke_n12 (
-    .clk_i(clk_i), .rst_ni(rst_ni), .in_valid_i('0), .in_ready_o(),
+    .clk_i(clk_i), .rst_i(rst_i), .in_valid_i('0), .in_ready_o(),
     .in_payload_i('0), .out_valid_o(), .out_ready_i('0), .out_payload_o()
   );
 
@@ -60,7 +60,7 @@ module scale240_merge2_tb;
     .PAYLOAD_WIDTH(PAYLOAD_WIDTH)
   ) dut (
     .clk_i(clk_i),
-    .rst_ni(rst_ni),
+    .rst_i(rst_i),
     .in_valid_i(in_valid_i),
     .in_ready_o(in_ready_o),
     .in_payload_i(in_payload_i),
@@ -80,7 +80,7 @@ module scale240_merge2_tb;
 
   // Sticky producers: payload and valid change only after a handshake.
   always @(negedge clk_i) begin
-    if (!rst_ni) begin
+    if (rst_i) begin
       in_valid_i = '0;
       in_payload_i = '0;
       for (int source = 0; source < INPUT_COUNT; source = source + 1) begin
@@ -111,7 +111,7 @@ module scale240_merge2_tb;
   always @(posedge clk_i) begin
     integer id;
     logic [INPUT_COUNT-1:0] expected_ready;
-    if (!rst_ni) begin
+    if (rst_i) begin
       accepted_pulse = '0;
       accepted_count = 0;
       delivered_count = 0;
@@ -205,7 +205,7 @@ module scale240_merge2_tb;
     integer phase_service_delta;
 
     clk_i = 1'b0;
-    rst_ni = 1'b0;
+    rst_i = 1'b1;
     out_ready_i = 2'b00;
     fairness_enable = 1'b0;
     random_ready_check = 1'b0;
@@ -213,7 +213,10 @@ module scale240_merge2_tb;
 
     repeat (3) @(posedge clk_i);
     @(negedge clk_i);
-    rst_ni = 1'b1;
+    #1;
+    if ((in_ready_o !== '0) || (out_valid_o !== '0))
+      $fatal(1, "synchronous active-high reset did not flush/hold interfaces");
+    rst_i = 1'b0;
 
     // Sparse circular scan: from reset cursor 0, lane order selects 0 and 3,
     // then skips to the remaining input 6 on the following edge.
@@ -249,13 +252,13 @@ module scale240_merge2_tb;
     if (|out_valid_o)
       $fatal(1, "sparse phase drain timeout");
 
-    // Reset only after drain so the main fairness phase starts at cursor zero
-    // without canceling accepted work.
+    // Assert synchronous active-high reset only after drain so the main
+    // fairness phase starts at cursor zero without canceling accepted work.
     @(negedge clk_i);
-    rst_ni = 1'b0;
+    rst_i = 1'b1;
     repeat (2) @(posedge clk_i);
     @(negedge clk_i);
-    rst_ni = 1'b1;
+    rst_i = 1'b0;
 
     // Launch a long sticky stream from all eight leaf packet lanes.
     #1;
