@@ -157,6 +157,55 @@ class ExpertFormulaTests(unittest.TestCase):
 
 
 class CausalityAndAtomicityTests(unittest.TestCase):
+    def test_rejected_pose_timestamp_does_not_publish_or_advance_stream(self):
+        model = DSPBModel()
+        model.commit_pose(pose(0, 5_000_000, 10, 0.0))
+        published = model.published_state
+        pending = model.pending_state
+        receipts = model.pose_receipts
+
+        for timestamp_ns in (5_000_000, 4_000_000):
+            with self.subTest(timestamp_ns=timestamp_ns):
+                with self.assertRaisesRegex(DSPBError, "timestamps must increase"):
+                    model.commit_pose(pose(1, timestamp_ns, 20, 10.0))
+                self.assertEqual(model.published_state, published)
+                self.assertEqual(model.pending_state, pending)
+                self.assertEqual(model.pose_receipts, receipts)
+
+        # A rejected future call cannot prevent the next valid edge or consume IDs.
+        decision = model.predict_event(event(0, 5_000_000, 10, 11))
+        self.assertEqual(decision.state_version, 1)
+        receipt = model.commit_pose(pose(1, 10_000_000, 12, 10.0))
+        self.assertEqual(receipt.prior_state_version, 1)
+        self.assertEqual(receipt.next_state_version, 2)
+
+    def test_pose_residual_credit_is_numeric_and_event_queries_do_not_train(self):
+        model = DSPBModel()
+        for index, degrees in enumerate((0.0, 10.0, 25.0)):
+            receipt = model.commit_pose(pose(index, index * 5_000_000, index * 10, degrees))
+        first = {score.expert_id: score for score in receipt.scored_forecasts}
+        self.assertAlmostEqual(first[E0].angular_error_rad, math.radians(5.0))
+        self.assertAlmostEqual(first[E1].angular_error_rad, math.radians(5.0))
+        self.assertFalse(first[E2].forecast_valid)
+        self.assertFalse(first[E3].forecast_valid)
+        expected_credits = model.pending_state.credits
+        model.predict_event(event(0, 10_000_000, 20, 21))
+        for index in range(1, 9):
+            model.predict_event(event(index, 10_000_000 + index, 21, 22))
+        self.assertEqual(model.published_state.credits, expected_credits)
+        self.assertIsNone(model.pending_state)
+
+        receipt = model.commit_pose(pose(3, 15_000_000, 30, 45.0))
+        credits = {credit.expert_id: credit for credit in receipt.next_credits}
+        # E1 predicts 36.25 degrees; its residual is 8.75 degrees, not an event loss.
+        self.assertAlmostEqual(
+            credits[E1].ewma_error_rad,
+            math.radians(0.25 * 8.75 + 0.75 * 5.0),
+        )
+        self.assertEqual(credits[E1].sample_count, 2)
+        self.assertEqual(credits[E2].sample_count, 1)
+        self.assertEqual(credits[E3].sample_count, 1)
+
     def test_new_pose_scores_old_functions_and_is_visible_next_cycle_only(self):
         model = DSPBModel()
         model.commit_pose(pose(0, 0, 0, 0.0))
@@ -224,6 +273,52 @@ class CausalityAndAtomicityTests(unittest.TestCase):
 
 
 class FallbackAndIntegrityTests(unittest.TestCase):
+    def test_window_diagnostic_clearing_preserves_all_native_receipt_bytes(self):
+        full = DSPBModel()
+        compact = DSPBModel()
+        # The existing bounded wrapper owns unique input IDs and clears these
+        # diagnostics. Keep pose history intact: E1 provenance depends on it.
+        for index in range(64):
+            sample = pose(index, index * 1_000_000, index * 10, index * 0.25)
+            self.assertEqual(
+                full.commit_pose(sample).to_mapping(),
+                compact.commit_pose(sample).to_mapping(),
+            )
+            compact._pose_receipts = ()
+            compact._seen_pose_ids.clear()
+            for offset in range(4):
+                query = event(
+                    index * 4 + offset,
+                    index * 1_000_000 + offset * 100_000,
+                    index * 10 + offset,
+                    index * 10 + offset + 1,
+                )
+                self.assertEqual(
+                    full.predict_event(query).to_mapping(),
+                    compact.predict_event(query).to_mapping(),
+                )
+                compact._event_decisions = ()
+                compact._seen_event_ids.clear()
+        self.assertEqual(len(full.pose_receipts), 64)
+        self.assertEqual(len(full.event_decisions), 256)
+        self.assertEqual(compact.pose_receipts, ())
+        self.assertEqual(compact.event_decisions, ())
+        self.assertEqual(len(compact._seen_pose_ids), 0)
+        self.assertEqual(len(compact._seen_event_ids), 0)
+        self.assertEqual(len(compact._valid_poses), 64)
+        self.assertEqual(full.published_state, compact.published_state)
+        self.assertEqual(full.pending_state, compact.pending_state)
+
+    def test_delayed_event_fallback_needs_older_measurement_history(self):
+        model = DSPBModel()
+        for index in range(8):
+            model.commit_pose(pose(index, index * 1_000_000, index * 10, index * 1.0))
+        # Later poses are committed, but their measurements postdate this event.
+        decision = model.predict_event(event(0, 1_500_000, 70, 71))
+        self.assertEqual(decision.mode, DecisionMode.CURRENT_CAV)
+        self.assertEqual(decision.used_pose_ids, (0, 1))
+        assert_quaternion_equivalent(self, decision.output_quaternion_xyzw, z_rotation(1.5))
+
     def test_common_fallback_chain_is_bypass_then_zoh_then_exact_cav(self):
         empty = DSPBModel()
         bypass = empty.predict_event(event(0, 0, 0, 1))

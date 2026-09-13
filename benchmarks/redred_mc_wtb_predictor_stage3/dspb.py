@@ -994,17 +994,20 @@ class DSPBModel:
             raise DSPBError("pose commit cycles must be strictly increasing")
         if pose.commit_cycle == _INT64_MAX:
             raise DSPBError("pose effective cycle overflows signed 64 bits")
+        # Reject malformed chronology before advancing the clock or publishing
+        # pending learning.  A rejected input must not consume a stream edge.
+        if (
+            pose.valid
+            and self._valid_poses
+            and pose.measurement_timestamp_ns
+            <= self._valid_poses[-1].measurement_timestamp_ns
+        ):
+            raise DSPBError("valid pose measurement timestamps must increase")
         self._advance_stream(pose.commit_cycle)
         prior = self._published
         version = prior.state_version + 1
 
         if pose.valid:
-            if (
-                self._valid_poses
-                and pose.measurement_timestamp_ns
-                <= self._valid_poses[-1].measurement_timestamp_ns
-            ):
-                raise DSPBError("valid pose measurement timestamps must increase")
             scores = self._score_prior_functions(pose)
             credits, corrupted = self._updated_credits(scores)
             self._valid_poses = self._valid_poses + (pose,)
