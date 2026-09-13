@@ -76,6 +76,7 @@ def frozen_configuration():
         "candidate_gate": "native_geometric_CAV_only",
         "pose_visibility": "commit_cycle < decision_cycle and measurement <= event",
         "truth_access": "post_prediction_seal_only",
+        "warmup_event_processing": "validated_native_DSPB_advance_without_prediction",
         "waste_comparison": ">= (ties count)", "strict_worse_comparison": ">",
         "selection_tie_tolerance": None, "selection_authority": "not_implemented_root_owned",
     }
@@ -91,6 +92,8 @@ class WindowEngine:
         integer(window.query_end_ns, "query_end_ns", window.query_start_ns + 1)
         self.window = window
         self.dspb = DSPBModel()
+        if not callable(getattr(self.dspb, "advance_event_without_prediction", None)):
+            raise ReplayError("warmup replay requires the native DSPB advance_event_without_prediction API")
         self.pll = SO3PLLModel()
         self.poses = deque(maxlen=3)
         self.disabled = {}
@@ -240,6 +243,26 @@ class WindowEngine:
                         anchor_pose_id=pll.anchor_pose_id, dependency_pose_count=len(self.pll._poses))
         return {**event, "methods": output}
 
+    def _advance_warmup_event(self, event):
+        """Preserve native event publication/validation without unscored math.
+
+        The caller has already validated and hashed the event and committed
+        every newly visible pose. No candidate formulas or learned state are
+        approximated here; the native API owns DSPB's timing/identity checks.
+        """
+        if "DSPB" in self.disabled:
+            return
+        try:
+            self.dspb.advance_event_without_prediction(EventRecord(
+                event["event_id"], event["timestamp_ns"],
+                event["decision_cycle"] - 1, event["decision_cycle"],
+            ))
+        except DSPBError as exc:
+            self.disabled["DSPB"] = f"native_event_error:{exc}"
+        finally:
+            self.dspb._event_decisions = ()
+            self.dspb._seen_event_ids.clear()
+
     def rows(self):
         source = iter(self._pose_stream())
         pending = next(source, None)
@@ -250,10 +273,12 @@ class WindowEngine:
                     raise ReplayError("future measurement committed before event: unsupported input schedule")
                 self._commit(pending)
                 pending = next(source, None)
+            if event["timestamp_ns"] < self.window.query_start_ns:
+                self._advance_warmup_event(event)
+                continue
             prediction = self._predict(event)
-            if event["timestamp_ns"] >= self.window.query_start_ns:
-                self.query_count += 1
-                yield prediction
+            self.query_count += 1
+            yield prediction
         # Validate all supplied pose records, including those after the final query.
         for _ in source:
             pass
