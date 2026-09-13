@@ -11,7 +11,7 @@ from pathlib import Path
 
 from benchmarks.redred_mc_wtb_pose_recovery import rotate_sensor_ray_to_world
 from . import ASSAY
-from .engine import METHODS, ReplayError, canonical_bytes, unit_ray
+from .engine import METHODS, ReplayError, canonical_bytes, frozen_configuration, unit_ray
 
 MAX_STRATA = 64
 
@@ -108,6 +108,11 @@ def score(output_dir, truth_records):
     config = seal["configuration"]
     if hashlib.sha256(canonical_bytes(config)).hexdigest() != seal.get("configuration_sha256"):
         raise ReplayError("sealed configuration digest mismatch")
+    # A self-consistent hash does not authorize another profile. Canonical
+    # byte equality also rejects type substitutions (e.g. 5000000.0 for the
+    # frozen integer 5000000) that ordinary Python mapping equality accepts.
+    if canonical_bytes(config) != canonical_bytes(frozen_configuration()):
+        raise ReplayError("sealed configuration differs from exact frozen defaults")
     if config.get("waste_comparison") != ">= (ties count)" or config.get("strict_worse_comparison") != ">":
         raise ReplayError("sealed tie/waste convention differs")
     for filename, key in (("predictions.jsonl", "predictions_sha256"), ("windows.jsonl", "windows_sha256")):
