@@ -91,3 +91,27 @@ tests, specified the detailed restart/continuous scoring rules, and calculated
 the rankings. These records support user-led problem framing and review, not
 a claim that the user personally wrote every implementation or independently
 derived the agents' final selection reasoning. No fabricated result is used.
+
+## D15 — Actual continuous prefix gate result
+
+Actor: root execution at d12cbaf after 172 integrated tests PASS, zero errors,
+failures or skips. Actual shapes replay serialized 1,379 events and 11 valid
+poses, then proved failure to acquire by the tenth subsequent valid pose commit.
+First/last witness pose timestamps: 21,819,287 / 71,818,484 ns. All selected IDs
+were null (`bank_untrained`). Final credit samples E0/E1/E2/E3 = 4/5/1/0 versus
+the frozen minimum of two for every expert. E3's validity conditions never held
+in this prefix, independently preventing the all-expert bank from training.
+
+Disposition: retain CAV, DSPB remains the screen leader but has no continuous
+promotion. Recorded FAIL_PREFIX is not numerical divergence, event loss or
+full-stream accuracy failure. No post-lock fallback fraction exists because no
+lock occurred; no full-stream accuracy was calculated. One read-ahead event is
+explicitly outside the 1,379 serialized predictions. Source hashes before/after
+match, but source EOF consumption is false. Actual early-stop elapsed 1.068661 s
+is not the full 23,126,288-event runtime. See predictor_comparison_result_20260914.md.
+
+The selectable-expert cold-start rule versus readiness deadline is an actual
+design-policy tradeoff. Selecting among only sufficiently trained experts could
+be a future variant, but was not implemented or measured here. A more permissive
+deadline or different readiness policy must not be relabeled as this frozen
+candidate having passed.
