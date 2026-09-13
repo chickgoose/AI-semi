@@ -1,4 +1,5 @@
 import json
+import hashlib
 import math
 from pathlib import Path
 import tempfile
@@ -7,7 +8,7 @@ from unittest.mock import patch
 from contextlib import redirect_stdout
 from io import StringIO
 
-from benchmarks.redred_predictor_comparison_v1.engine import ReplayError, Window, WindowEngine
+from benchmarks.redred_predictor_comparison_v1.engine import ReplayError, Window, WindowEngine, canonical_bytes
 from benchmarks.redred_predictor_comparison_v1.runner import predict, jsonl, main
 from benchmarks.redred_predictor_comparison_v1.metrics import score
 from benchmarks.redred_mc_wtb_predictor_stage3.dspb import DSPBError, DSPBModel, EventRecord, SuppliedPose
@@ -137,6 +138,32 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(seal["candidate_failed_window_counts"]["DSPB"], 1)
             self.assertEqual(result["selection_status"], "HOLD_CANDIDATE_ERRORS")
             self.assertTrue(all(row["methods"]["DSPB"]["q_xyzw"] == row["methods"]["CAV"]["q_xyzw"] for row in rows))
+
+    def test_rehashed_configuration_mutations_rejected_before_truth(self):
+        class ForbiddenTruth:
+            def __iter__(self):
+                raise AssertionError("truth touched before exact frozen-default validation")
+        mutations = {
+            "changed_candidate_gain": lambda c: c["DSPB"].update(ewma_rate_alpha=0.5),
+            "changed_preroll": lambda c: c.update(preroll_ns=40_000_000),
+            "changed_numeric_type": lambda c: c["CAV"].update(max_horizon_ns=5_000_000.0),
+            "extra_configuration_field": lambda c: c.update(unfrozen_option=True),
+            "missing_configuration_field": lambda c: c.pop("candidate_gate"),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "run"
+            predict([fixture()], out)
+            path = out / "predictions.seal.json"
+            original = path.read_text()
+            for name, mutate in mutations.items():
+                with self.subTest(mutation=name):
+                    seal = json.loads(original)
+                    mutate(seal["configuration"])
+                    seal["configuration_sha256"] = hashlib.sha256(
+                        canonical_bytes(seal["configuration"])).hexdigest()
+                    path.write_text(json.dumps(seal))
+                    with self.assertRaisesRegex(ReplayError, "exact frozen defaults"):
+                        score(out, ForbiddenTruth())
 
     def test_resource_cap_aborts_without_seal(self):
         with tempfile.TemporaryDirectory() as tmp:
