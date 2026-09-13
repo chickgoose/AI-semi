@@ -100,11 +100,15 @@ class EqualWindow:
 
 def score(output_dir, truth_records):
     """Verify prediction seal before touching the independent truth iterable."""
-    from .runner import jsonl
+    from .runner import _bindings, jsonl
     output = Path(output_dir)
     seal = json.loads((output / "predictions.seal.json").read_text())
     if seal.get("assay") != ASSAY or seal.get("status") != "PREDICTIONS_SEALED":
         raise ReplayError("not a NEW DEVELOPMENT prediction seal")
+    bindings = _bindings(seal.get("bindings"))
+    expected_binding_status = "UNBOUND" if bindings is None else "ROOT_SUPPLIED"
+    if "bindings" not in seal or seal.get("binding_status") != expected_binding_status:
+        raise ReplayError("sealed binding status differs from supplied binding metadata")
     config = seal["configuration"]
     if hashlib.sha256(canonical_bytes(config)).hexdigest() != seal.get("configuration_sha256"):
         raise ReplayError("sealed configuration digest mismatch")
