@@ -6,20 +6,41 @@ Base reviewed: `af2294a68adea075caf60225afcbd3eb2a8ca31e`
 
 ## Verdict
 
-The repository contains implemented model/query paths and extensive scoped
-mechanism tests, but it contains no genuine persisted RG3/DSPB/SO3-PLL
-comparative score.  The only located real `shapes_rotation` metric artifact is
-the current-CAV baseline relative to sensor-fixed.  The 2026-08-23 candidate
-campaign stopped before score computation, so it cannot rank candidates.
+The frozen `874b503` comparator produced a genuine persisted exact108
+`shapes_rotation` screen under `NEW_DEVELOPMENT_V1`.  DSPB is the sole screen
+finalist at `I(P:A) = 0.028194718676350594`; RG3 and original-semantics SO3-PLL
+are negative overall.  This is an independent-GT development result, not the
+legacy SCREEN108 metric.  DSPB is not a final or hardware winner: the sealed
+decision retains current CAV pending DSPB's predeclared full-stream stability
+phase.
 
-The restarted comparator must remain `NEW_DEVELOPMENT_V1`.  It must not reuse
-the legacy SCREEN108 name or its 4.908276% current-CAV baseline effect as a
-candidate score.  No candidate and no baseline is presently authorized for
-promotion.
+The 2026-08-23 campaign still supplies no reusable historical candidate score;
+it stopped before scoring.  The old 4.908276% current-CAV effect relative to
+sensor-fixed must not be presented as a candidate score or as equivalent to
+the new independent-GT result.
 
 ## Evidence classification
 
 ### Actual persisted measurement
+
+`results/predictor-restart-20260914/screen-v1/` is the completed
+`NEW_DEVELOPMENT_V1` exact108 screen.  Its receipt reports 108 windows, 44,029
+queries, 196.504 seconds, 87,092 KiB maximum RSS, and no native candidate-error
+windows.  Pooled improvement versus current CAV is DSPB
+`+0.028194718676350594`, RG3 `-0.1114328471497279`, and SO3-PLL
+`-0.038589680489188316`.  Only DSPB passes every frozen LOW/MID/HIGH screen
+gate.  `final_winner` and `hardware_winner` are null.
+
+Read-only verification recomputed all small receipt hashes and cross-file
+bindings; reconstructed the ordered-Q digest from all serialized predictions;
+confirmed 44,029 unique query identities, exact five-method membership, 108
+matching window rows, finite unit world rays, strict-past serialized
+dependencies where exposed, all 18 strata pooling to the overall sums, and the
+reported `1-sum(P)/sum(CAV)` values.  DSPB is used on 2,095 queries with 41,934
+explicit CAV fallbacks; RG3 is used on 37,792 with 6,237 fallbacks; SO3-PLL is
+used on 42,681 with 1,348 fallbacks.  No outcome is removed from Q.
+
+The older baseline artifact
 
 `results/redred_mc_wtb_so3_axis_audit/current_cav_axis_motion_checkpoint_20260822.json`
 is a scoped current-CAV measurement on the consumed UZH DAVIS240C
@@ -113,7 +134,7 @@ Zero or non-finite denominators are undefined/HOLD.  Equal-window summaries
 must average per-window effects only over a predeclared common window set; an
 undefined member may not be silently dropped to improve a result.
 
-### In-progress exact108 input adapter inspection
+### Completed exact108 input/receipt inspection
 
 The isolated a7 adapter is narrowly aligned with these requirements by source
 inspection.  It accepts rather than discovers a materialized registry; checks
@@ -130,62 +151,58 @@ coverage attestation becomes available only then.  Root reports the actual
 source hashes were independently checked and a materialized exact108 registry
 now exists; this audit did not repeat the 510 MB event scan.
 
-The remaining integration boundary is explicit: a5's prediction seal says
-`source_coverage_attested = false`, while a7's completed coverage receipt is a
-separate object.  Root must persist and bind that receipt with the exact
-prediction artifact before treating a real run as cohort-authenticated.
+The prediction seal deliberately keeps `source_coverage_attested = false`
+because coverage is produced only after the streamed generator reaches EOF.
+The completed campaign separately persisted a 108-window coverage receipt
+with `source_event_scan_complete = true` and `pre_roll_ns = 50000000`, then
+bound that receipt, the prediction seal, scores, decision and pre-score freeze
+by hash in `run-receipt.json`.  Source identities agree across the freeze,
+prediction bindings and coverage receipt.  This closes the earlier campaign-
+level binding blocker without falsely relabeling root-supplied hashes as
+externally verified evidence.
 
-## Exact blockers before a genuine full comparison
+## Remaining blocker before a final recommendation
 
-1. The new runner/input adapter and their exact schemas are not yet integrated
-   at this audit base, so there is no executable NEW_DEVELOPMENT_V1 authority
-   to approve.
-2. Source pins and a materialized full registry are now reported available,
-   but source identities, calibration/quaternion convention, ordered query
-   identity and the EOF-only 50 ms coverage attestation are not yet bound with
-   one completed prediction artifact/receipt.
-3. The new predictor outputs have not yet passed an independent same-edge,
-   future-measurement, equal-time-cluster, fallback, exact-Q, seal-mutation and
-   deterministic-replay suite.
-4. A proposed SO3-PLL frame-transport change is disputed controller semantics,
-   not an established bug fix.  The comparison must use the original
-   `af2294a` PLL defaults/source unless root explicitly versions a new assay;
-   results from the two semantics must never be pooled or compared as though
-   they used one implementation.
-5. No real post-output truth join has been frozen.  UZH GT interpolation or
-   brackets must be specified and labeled independently from the legacy
-   causal-reference metric.
-6. No complete same-cohort score run exists for all three candidates and both
-   baselines.  Partial successes cannot select a winner.
-7. Stateful full-stream stability criteria and evidence do not yet exist;
-   therefore a screen leader, if later measured, is not a final winner.
-8. Current scope is the exact 108-window `shapes_rotation` cohort.  BOXES must
-   not be fetched or run for this phase.  Full chronological shapes replay is
-   reserved for candidates that pass the exact108 screen.
-9. Independent review found that per-window hard candidate errors were
+DSPB is the sole exact108 screen finalist, but no full chronological
+`shapes_rotation` stability result exists yet.  The frozen selection contract
+requires that phase before a final recommendation.  Until it passes, current
+CAV remains the baseline disposition and `final_winner` stays null.  RG3 and
+SO3-PLL failed the exact108 gates and do not advance.
+
+Scope boundary: use original `af2294a` PLL controller semantics.  The proposed
+frame-transport change is disputed, not an established bug fix.  Current data
+scope is exact108 `shapes_rotation`; no BOXES fetch/run.  Full chronological
+shapes replay is reserved for candidates that pass exact108.
+
+## Resolved during this audit
+
+- Independent review found that per-window hard candidate errors were
    initially written only to `windows.jsonl`, allowing disabled-candidate
    fallback to look like a clean CAV tie.  The live a5 source now aggregates
-   failed-window counts and a HOLD status into seal/result fields.  Integration
-   still must retain the detailed reasons in `windows.jsonl`, verify the
-   aggregate from those rows, keep Q, and make affected candidates ineligible.
-10. Independent mutation testing found that v1 scoring initially accepted a
+   failed-window counts and a HOLD status into seal/result fields.  The final
+   run retains the detailed error map in every `windows.jsonl` row, verifies
+   its aggregate, preserves Q, and reports zero candidate-error windows.
+- Independent mutation testing found that v1 scoring initially accepted a
     changed `query_sha256` from the prediction seal.  The live a5 source was
     corrected to recompute ordered query identity from verified prediction
-    rows and the mutation then passed.  A second test still finds that the
-    configuration and its adjacent digest can be jointly changed and accepted;
-    the fixed-default assay must require exact equality to its live
-    `frozen_configuration()` in addition to checking the digest.  A5 commit
-    `c1b089b` implements that check and the independent mutation now passes.
-11. Root-supplied hashes are metadata, not externally verified evidence.  A
-    normal v1 result preserves that boundary, but independent testing found a
-    seal-only change from `ROOT_SUPPLIED` to `VERIFIED_EXTERNAL` was accepted
-    and echoed into the score.  Require `ROOT_SUPPLIED` iff valid bindings are
-    present and `UNBOUND` otherwise; no signed authority is required for this
-    local engineering run.
+    rows and the mutation then passed.  A second test found that the
+    configuration and its adjacent digest could be jointly changed.  A5 commit
+    `c1b089b` now requires exact live `frozen_configuration()` equality and
+    that independent mutation also passes.
+- Root-supplied hashes are metadata, not externally verified evidence.  A
+    normal v1 result preserves that boundary.  Independent testing found a
+    seal-only change from `ROOT_SUPPLIED` to `VERIFIED_EXTERNAL` was initially
+    accepted and echoed into the score.  Integration commit `97b1975` now
+    requires `ROOT_SUPPLIED` iff valid bindings are present and `UNBOUND`
+    otherwise.  Root reports all 120 integrated tests, including this mutation
+    case, passed with zero skips at `874b503`.  The audit did not rerun scoring
+    after the real shapes job began.
 
-## Minimum completion criteria
+## Applied completion criteria
 
-Before root may report a genuine comparative screen result:
+The exact108 artifacts satisfy the screen requirements in items 1--6 below.
+Item 7 continues to prohibit a final winner until DSPB's frozen full-stream
+phase passes.
 
 1. Freeze protocol, normalized input schema, full cohort/query digest, source
    hashes, candidate implementation/config hashes, truth method and strata
@@ -211,10 +228,11 @@ Before root may report a genuine comparative screen result:
    passes, report HOLD/STOP.  Any final recommendation remains HOLD until the
    predeclared continuous-state stability phase is also complete.
 
-## Previous-score conclusion
+## Historical previous-score conclusion
 
 Repository-tree and all-ref path searches found no tracked file whose path
 represents an RG3, DSPB or SO3-PLL score/result receipt.  The historical
 interim report explicitly says `candidate NEW108 score/result =
-NOT_PRODUCED_PRE_SCORE_OOM`.  Therefore there is no genuine previous candidate
-score to reuse, compare against, or treat as a preselected winner.
+NOT_PRODUCED_PRE_SCORE_OOM`.  Therefore there was no genuine previous candidate
+score to reuse, compare against, or treat as a preselected winner.  The new
+`screen-v1` result was produced only by this restart.
