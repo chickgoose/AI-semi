@@ -48,6 +48,16 @@ clean intervals without such service fails confirmation. This is the explicit
 development-test interpretation of 'without a valid candidate', not a claim
 that returning E0 corrupts an event or violates AER correctness.
 
+Interval ownership is by decision visibility: a valid pose committed at cycle
+`c` starts its interval at effective cycle `c+1`; the right endpoint is the next
+valid pose's effective cycle (exclusive). An event on that next pose's commit
+edge still belongs to the old interval. Exclude the interval containing initial
+acquisition/reacquisition from a consecutive full-post-lock-interval proof;
+begin with the following complete interval. Preserve boundary pose IDs and
+effective cycles, event counts and candidate-use flags for any counterexample.
+This deliberately conservative promotion policy does not equate E0 selection
+with numerical instability or loss of bank lock.
+
 Zero correctness/unhandled numerical failures is mandatory. If the full run
 completes, require pooled candidate improvement versus CAV >0 and every
 defined 1-second block >=-1%; undefined accuracy support remains HOLD.
