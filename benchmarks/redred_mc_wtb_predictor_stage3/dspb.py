@@ -1138,14 +1138,26 @@ class DSPBModel:
             recovery.reason,
         )
 
-    def _predict_from_state(self, event: EventRecord, state: EpochState) -> EventDecision:
+    def _event_function(
+        self, event: EventRecord, state: EpochState
+    ) -> Optional[ExpertFunction]:
+        """Check event-time state invariants without evaluating geometry."""
+
         selected = state.selected_expert_id
         function = state.function(selected) if selected is not None else None
-        candidate_result = None  # type: Optional[ForecastResult]
-        fallback_cause = state.lock_reason
         if selected in (E1, E2, E3) and function is not None:
             if any(cycle >= event.decision_cycle for cycle in function.source_commit_cycles):
                 raise DSPBError("published expert contains a same/future-edge pose")
+        elif selected is not None and selected != E0:
+            raise DSPBError("published winner is not one of the exact four experts")
+        return function
+
+    def _predict_from_state(self, event: EventRecord, state: EpochState) -> EventDecision:
+        selected = state.selected_expert_id
+        function = self._event_function(event, state)
+        candidate_result = None  # type: Optional[ForecastResult]
+        fallback_cause = state.lock_reason
+        if selected in (E1, E2, E3) and function is not None:
             if any(
                 timestamp > event.occurrence_timestamp_ns
                 for timestamp in function.source_timestamps_ns
@@ -1157,8 +1169,6 @@ class DSPBModel:
                     fallback_cause = "selected_expert_%s" % candidate_result.reason
         elif selected == E0:
             fallback_cause = "selected_e0_baseline"
-        elif selected is not None:
-            raise DSPBError("published winner is not one of the exact four experts")
 
         if (
             selected in (E1, E2, E3)
@@ -1226,10 +1236,10 @@ class DSPBModel:
             _canonical_sha256(unsigned),
         )
 
-    def predict_event_cluster(
+    def _validated_event_cluster(
         self, events: Sequence[EventRecord]
-    ) -> Tuple[EventDecision, ...]:
-        """Predict one equal-time cluster atomically from one state version."""
+    ) -> Tuple[EventRecord, ...]:
+        """Validate event identity and chronology without changing state."""
 
         source = tuple(events)
         if not source:
@@ -1261,12 +1271,37 @@ class DSPBModel:
             and source[0].occurrence_timestamp_ns < self._last_event_timestamp_ns
         ):
             raise DSPBError("event occurrence timestamps must not move backwards")
+        return source
+
+    def advance_event_without_prediction(self, event: EventRecord) -> None:
+        """Consume event timing/identity without a forecast or decision receipt.
+
+        This has the bookkeeping effects of a successful ``predict_event``:
+        validate the event, publish pending state at its effective edge, check
+        selected-function causality, and record event identity and timestamp.
+        Existing decision history is left intact.  Credits and expert functions
+        are not recomputed.  Exact-once identity spans full and lightweight calls;
+        callers clearing ID diagnostics must independently validate uniqueness.
+        """
+
+        self._validated_event_cluster((event,))
+        self._advance_stream(event.decision_cycle)
+        self._event_function(event, self._published)
+        self._seen_event_ids.add(event.event_id)
+        self._last_event_timestamp_ns = event.occurrence_timestamp_ns
+
+    def predict_event_cluster(
+        self, events: Sequence[EventRecord]
+    ) -> Tuple[EventDecision, ...]:
+        """Predict one equal-time cluster atomically from one state version."""
+
+        source = self._validated_event_cluster(events)
         self._advance_stream(source[0].decision_cycle)
         state = self._published
         decisions = tuple(self._predict_from_state(event, state) for event in source)
         if len({decision.state_version for decision in decisions}) != 1:
             raise DSPBError("equal-time cluster observed multiple state versions")
-        self._seen_event_ids.update(identifiers)
+        self._seen_event_ids.update(event.event_id for event in source)
         self._last_event_timestamp_ns = source[0].occurrence_timestamp_ns
         self._event_decisions = self._event_decisions + decisions
         return decisions

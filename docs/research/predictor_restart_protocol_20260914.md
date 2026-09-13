@@ -45,6 +45,14 @@ At most two passing stateful finalists advance to continuous source replay and p
 
 Hardware comparisons list necessary state, operator counts, precision assumptions, latency/II feasibility and nonlinear operations separately. Python RSS and wall time are software execution metrics. No arbitrary combined cost index, synthesized area, power, energy or Fmax is inferred. If quality-vs-cost tradeoffs are incomparable without implementation evidence, preserve Pareto alternatives rather than assert an overall hardware winner.
 
+### Executable freeze clarification, before real comparative scores
+
+`benchmarks/redred_predictor_comparison_v1/selection.py` fixes absolute ranking tie tolerance to `1e-12`; this tolerance does not relax any accuracy gate. A tied tier crossing the two-finalist boundary is HOLD, not resolved by candidate name. Read-only independent Astra review found no selection/source-Q launch blocker.
+
+Full-stream numeric criteria reuse section 5 of `docs/MC_WTB_PREDICTOR_STAGE12_CONTRACT_20260822.md`: zero correctness/unhandled numeric failures, lock/relock within 10 subsequent valid pose commits, operational fallback at most 10% after first lock on the clean stream, at most 10 consecutive clean pose intervals without valid candidate, pooled CAV-relative improvement strictly positive, and no 1-second block below -1%. A finite synthetic stability test is not a substitute for full-source evidence. Dynamic/boxes holdout and RTL remain outside this run.
+
+Independent GT here means withheld future-bracket target, **not independent sensing**: the supplied past poses and interpolation target use the same UZH GT stream. SLERP assumes constant angular velocity between samples, so this measures causal extrapolation agreement with that interpolation target, not recovery of measured inter-sample acceleration. `sensor_fixed` is the identity-orientation ray: sensor-relative effect/waste depend on the dataset world-frame origin. That convention is frozen; CAV-relative ray errors are the primary invariant predictor comparison. Do not substitute these values for legacy 4.56%/4.91% results.
+
 ## Evidence and stopping rules
 
 Before scoring: unit tests; same-edge/future-pose/reset/fallback/cluster tests; bounded-vs-native differential tests; source/query equality; independent oracle checks; output sealing and mutation rejection. Small subsets are smoke tests only. Full source runs are coordinated sequentially to stay within memory limits.

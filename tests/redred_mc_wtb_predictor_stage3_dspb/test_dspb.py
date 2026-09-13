@@ -1,9 +1,12 @@
 import ast
-from dataclasses import FrozenInstanceError
+from contextlib import ExitStack
+from copy import deepcopy
+from dataclasses import FrozenInstanceError, replace
 import inspect
 import math
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from benchmarks.redred_mc_wtb_predictor_stage3.dspb import (
     CreditState,
@@ -270,6 +273,143 @@ class CausalityAndAtomicityTests(unittest.TestCase):
         self.assertEqual(decision.used_pose_ids, ())
         with self.assertRaisesRegex(DSPBError, "strictly before"):
             EventRecord(2, 5_000_000, 2, 2)
+
+
+class LightweightEventAdvanceTests(unittest.TestCase):
+    @staticmethod
+    def persistent_state(model):
+        return deepcopy({
+            key: value for key, value in vars(model).items()
+            if key != "_event_decisions"
+        })
+
+    def test_every_prefix_and_following_queries_match_full_prediction(self):
+        for angles in (
+            (0.0, 10.0, 25.0, 45.0, 70.0),
+            (0.0, 0.0, 0.0, 0.0, 0.0),
+            (0.0, 10.0, 0.0, -10.0, 0.0),
+        ):
+            with self.subTest(angles=angles):
+                full, fast = DSPBModel(), DSPBModel()
+                # Existing decisions must survive lightweight calls unchanged.
+                first = event(0, 0, -1, 0)
+                self.assertEqual(full.predict_event(first), fast.predict_event(first))
+                retained = fast.event_decisions
+                identifier = 1
+                for index, degrees in enumerate(angles):
+                    sample = pose(index, index * 5_000_000, index * 10, degrees)
+                    self.assertEqual(full.commit_pose(sample), fast.commit_pose(sample))
+                    # Before, at, and after the pending state's effective edge.
+                    for offset in (0, 1, 2):
+                        query = event(identifier, sample.measurement_timestamp_ns,
+                                      sample.commit_cycle + offset - 1,
+                                      sample.commit_cycle + offset)
+                        full.predict_event(query)
+                        self.assertIsNone(fast.advance_event_without_prediction(query))
+                        self.assertEqual(self.persistent_state(full), self.persistent_state(fast))
+                        self.assertEqual(fast.event_decisions, retained)
+                        identifier += 1
+                # Query the trained bank before testing the invalid-pose path.
+                queries = tuple(
+                    event(identifier + offset, 20_000_001, 42, 43)
+                    for offset in (0, 1)
+                )
+                self.assertEqual(
+                    tuple(item.to_mapping() for item in full.predict_event_cluster(queries)),
+                    tuple(item.to_mapping() for item in fast.predict_event_cluster(queries)),
+                )
+                self.assertEqual(self.persistent_state(full), self.persistent_state(fast))
+                identifier += 2
+                # Include the invalid-pose no-credit-update path after warmup.
+                invalid = pose(99, 25_000_000, 50, 100.0, value_valid=False)
+                self.assertEqual(full.commit_pose(invalid), fast.commit_pose(invalid))
+                for offset in (0, 1, 2):
+                    query = event(identifier, 25_000_000, 49 + offset, 50 + offset)
+                    self.assertEqual(
+                        full.predict_event(query).to_mapping(),
+                        fast.predict_event(query).to_mapping(),
+                    )
+                    self.assertEqual(self.persistent_state(full), self.persistent_state(fast))
+                    identifier += 1
+
+    def test_no_geometry_forecast_hash_or_credit_update_and_pending_publishes(self):
+        model = accelerating_model()
+        pending = model.pending_state
+        receipts = model.pose_receipts
+        module = "benchmarks.redred_mc_wtb_predictor_stage3.dspb."
+        with ExitStack() as stack:
+            for target in (
+                "DSPBModel._predict_from_state", "DSPBModel._baseline_decision",
+                "DSPBModel._updated_credits", "ExpertFunction.forecast",
+                "recover_causal_cav", "_angular_error", "_canonical_sha256",
+            ):
+                stack.enter_context(patch(
+                    module + target,
+                    side_effect=AssertionError("lightweight path evaluated " + target),
+                ))
+            model.advance_event_without_prediction(event(0, 20_000_000, 40, 41))
+        self.assertIs(model.published_state, pending)
+        self.assertIsNone(model.pending_state)
+        self.assertEqual(model.pose_receipts, receipts)
+        self.assertEqual(model.event_decisions, ())
+        self.assertEqual(model._seen_event_ids, {0})
+
+    def test_invalid_events_have_same_errors_and_do_not_consume_an_edge(self):
+        extra = event(11, 2_000_000, 9, 10)
+        object.__setattr__(extra, "extra", True)
+        for query in (
+            object(), extra,
+            event(10, 2_000_000, 9, 10),  # duplicate ID
+            event(11, 999_999, 9, 10),  # timestamp regression
+            event(11, 1_000_000, 0, 1),  # stream-cycle regression
+        ):
+            messages = []
+            for name in ("predict_event", "advance_event_without_prediction"):
+                model = DSPBModel()
+                model.commit_pose(pose(0, 0, 0, 0.0))
+                model.predict_event(event(10, 1_000_000, 1, 2))
+                model.commit_pose(pose(1, 2_000_000, 3, 1.0))
+                before = deepcopy(vars(model))
+                with self.assertRaises(DSPBError) as raised:
+                    getattr(model, name)(query)
+                messages.append(str(raised.exception))
+                self.assertEqual(vars(model), before)
+            self.assertEqual(messages[0], messages[1])
+        with self.assertRaisesRegex(DSPBError, "strictly before"):
+            EventRecord(12, 0, 0, 0)
+
+    def test_identity_spans_full_and_lightweight_calls_with_native_order_policy(self):
+        model = DSPBModel()
+        model.advance_event_without_prediction(event(20, 0, -1, 0))
+        with self.assertRaisesRegex(DSPBError, "exact-once"):
+            model.predict_event(event(20, 0, -1, 0))
+        # Native IDs need uniqueness, not ascending order; runner validates the latter.
+        model.predict_event(event(10, 0, -1, 0))
+        with self.assertRaisesRegex(DSPBError, "exact-once"):
+            model.advance_event_without_prediction(event(10, 0, -1, 0))
+
+    def test_corrupt_selected_state_keeps_full_prediction_invariant_errors(self):
+        for corruption in ("unknown_winner", "missing_function", "same_edge_source"):
+            messages = []
+            for name in ("predict_event", "advance_event_without_prediction"):
+                model = accelerating_model()
+                state = model.pending_state
+                if corruption == "unknown_winner":
+                    state = replace(state, selected_expert_id="unknown")
+                elif corruption == "missing_function":
+                    state = replace(state, expert_functions=())
+                else:
+                    state = replace(state, expert_functions=tuple(
+                        replace(function, source_commit_cycles=(41,))
+                        if function.expert_id == state.selected_expert_id else function
+                        for function in state.expert_functions
+                    ))
+                model._pending = state
+                with self.assertRaises(DSPBError) as raised:
+                    getattr(model, name)(event(0, 20_000_000, 40, 41))
+                messages.append(str(raised.exception))
+                self.assertEqual(model._seen_event_ids, set())
+            self.assertEqual(messages[0], messages[1])
 
 
 class FallbackAndIntegrityTests(unittest.TestCase):
