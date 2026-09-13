@@ -9,17 +9,18 @@ disposition is `RETAIN_CAV_PENDING_FULL_STREAM`; `continuous_required` is true,
 while both `final_winner` and `hardware_winner` are null.
 
 This result is limited to the 108-window shapes development screen with
-independent ground truth. The result explicitly says it is not the legacy
-SCREEN108 campaign.
+withheld future-bracket SLERP targets from the SAME supplied UZH pose source.
+Targets are isolated from prediction but are not independent sensing. The
+result explicitly says it is not the legacy SCREEN108 campaign.
 
 ## Actual result evidence
 
-- [screen-decision.json](/tmp/predictor-comparison-20260914/results/predictor-restart-20260914/screen-v1/screen-decision.json): group improvements, frozen screen checks, finalist status, baseline disposition, and null final/hardware winners.
-- [scores.json](/tmp/predictor-comparison-20260914/results/predictor-restart-20260914/screen-v1/scores.json): 44,029-query aggregate errors and candidate-use counts.
-- [run-receipt.json](/tmp/predictor-comparison-20260914/results/predictor-restart-20260914/screen-v1/run-receipt.json): `SCREEN_COMPLETE`, `PASS_WITH_FINALISTS`, DSPB screen leader, and null final/hardware winners.
-- [pre-score-freeze.json](/tmp/predictor-comparison-20260914/results/predictor-restart-20260914/screen-v1/pre-score-freeze.json): selection configuration frozen before score use.
-- [predictions.seal.json](/tmp/predictor-comparison-20260914/results/predictor-restart-20260914/screen-v1/replay/predictions.seal.json): `NEW_DEVELOPMENT_V1` replay identity and candidate configuration.
-- [source-coverage.json](/tmp/predictor-comparison-20260914/results/predictor-restart-20260914/screen-v1/source-coverage.json): source scan and 108-window coverage evidence.
+- [screen-decision.json](../../results/predictor-restart-20260914/screen-v1/screen-decision.json): group improvements, frozen screen checks, finalist status, baseline disposition, and null final/hardware winners.
+- [scores.json](../../results/predictor-restart-20260914/screen-v1/scores.json): 44,029-query aggregate errors and candidate-use counts.
+- [run-receipt.json](../../results/predictor-restart-20260914/screen-v1/run-receipt.json): `SCREEN_COMPLETE`, `PASS_WITH_FINALISTS`, DSPB screen leader, and null final/hardware winners.
+- [pre-score-freeze.json](../../results/predictor-restart-20260914/screen-v1/pre-score-freeze.json): selection configuration frozen before score use.
+- [predictions.seal.json](../../results/predictor-restart-20260914/screen-v1/replay/predictions.seal.json): `NEW_DEVELOPMENT_V1` replay identity and candidate configuration.
+- [source-coverage.json](../../results/predictor-restart-20260914/screen-v1/source-coverage.json): source scan and 108-window coverage evidence.
 
 Percentages below are `predictor_vs_CAV * 100` from the actual JSON, rounded
 to three decimals. Positive values reduce summed angular error relative to CAV.

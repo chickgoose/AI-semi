@@ -17,16 +17,24 @@ SUITES = (
     "redred_predictor_independent_v1", "redred_predictor_warmup_v1",
     "redred_predictor_selection_v1",
 )
+CONTINUOUS_SUITES = (
+    "redred_predictor_continuous_v1", "redred_predictor_stability_v1",
+    "redred_predictor_continuous_inputs_v1", "redred_predictor_continuous_evidence_v1",
+    "redred_predictor_continuous_gates_v1", "redred_predictor_continuous_campaign_v1",
+)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--continuous", action="store_true",
+                        help="Also require integrated continuous replay, evidence, and independent gate tests")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     before = implementation()
     suite = unittest.TestSuite()
-    for name in SUITES:
+    names = SUITES + (CONTINUOUS_SUITES if args.continuous else ())
+    for name in names:
         path = ROOT / "tests" / name
         if not path.is_dir():
             raise RuntimeError(f"required integrated suite missing: {name}")
@@ -39,7 +47,7 @@ def main():
                "timestamp_utc": datetime.now(timezone.utc).isoformat(), "test_count": result.testsRun,
                "failures": len(result.failures), "errors": len(result.errors),
                "skips": len(result.skipped), "implementation_unchanged": unchanged,
-               "implementation_sha256": before, "suites": list(SUITES)}
+               "implementation_sha256": before, "suites": list(names)}
     write(args.output / "correctness.json", receipt)
     print(json.dumps({k: v for k,v in receipt.items() if k != "implementation_sha256"}, sort_keys=True))
     if receipt["status"] != "PASS":

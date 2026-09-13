@@ -1,6 +1,7 @@
 # Decision ledger — actual predictor comparison
 
-No comparative score has been produced by this restart at creation time.
+At this ledger's creation no comparative score existed. D10 onward records
+subsequent measured outcomes; creation-time statements are not current status.
 
 | ID | Actor | Observation / constraint | Decision | Evidence / limitation |
 |---|---|---|---|---|
@@ -24,3 +25,69 @@ Actor: Astra a4 proposed patch; separate Astra review challenged the interpretat
 ## D09 — Source recovery and execution scope
 
 Actor: independent Sol inventory; root SHA-256 execution. Live shapes_rotation source exists under /home/chickgoose/AI-semi-data/uzh/shapes_rotation. Root hashed the full event/pose/calibration files: events d0b66503613354d1d274c56c979dfd89ba80b256c31eaba459a52adb7d03ffda; poses bb62c320a51c1be412e17065eb86cfffa9041841290d439c23e447f1991aabdb; calibration ab797c55a990c03656fbddac2473d3eace2a22f87fea4ca3b0497862b50545cd. The old 108 registry is deterministically reconstructable. User raised boxes runtime concern; root confirmed shapes108 first, shapes continuous only for passing finalists, no boxes run now. File hashes do not by themselves constitute a scored result.
+
+## D10 — Completed screen, not a final winner
+
+Actor: root runner execution at source checkpoint 874b503; independent Sol a9
+artifact/identity/metric verification. Integrated correctness: 120 tests PASS,
+zero skips/errors. Exact shapes development screen: 108 windows / 44,029 scored
+query events; all queries retained including baseline fallbacks, source EOF
+authenticated, predictions sealed before target/label use. Elapsed 196.504343 s,
+maximum process RSS 87,092 KiB (Linux); not chip execution time or memory area.
+
+Relative summed angular-error improvement over the current CAV comparator:
+RG3 -11.1433%, DSPB +2.8195%, SO3-PLL -3.8590%. DSPB alone met all frozen screen
+checks. SO3-PLL's HIGH +3.4086% did not offset MID -20.4513%; RG3's smaller
+estimated payload did not offset degraded accuracy. Thus only DSPB advanced to
+continuous confirmation; CAV remains retained, final/hardware winners are null.
+
+Targets are withheld future-bracket SLERP samples of the SAME supplied UZH pose
+source, not independently sensed truth. These scores use a different loss and
+denominator from historical 4.56% and 36.76% statements. Do not combine them or
+attribute comparison-rule authorship to the user. See screen tradeoff and audit
+notes for artifact hashes, bins, and cost assumptions.
+
+## D11 — Selective policy benefit versus availability
+
+Actor: Astra a3 independently counted serialized prediction reasons; root
+reviewed and integrated. DSPB used a nonbaseline prediction on only 2,095/44,029
+queries, in 5 windows. The other 41,934 outputs match CAV exactly. This is not
+event loss, nor proof that prediction would improve other events if forced on.
+Most fallbacks are bank_untrained (36,285); finite 50 ms window warmups differ
+from a controller running continuously. Therefore neither the screen fallback
+fraction nor its improvement can stand in for continuous behavior.
+
+## D12 — Continuous state bounded without numerical redesign
+
+Actor: Astra a4 implementation, Sol a6 independent synthetic tests, root
+integration. Retain bounded numerical pose/state history and compact provenance
+ancestry; do not reset controller state every window or raise a retention cap
+indefinitely. Eight continuous replay tests passed, including 1,200-pose /
+4,800-event comparison against unpruned native DSPB/PLL models. Ten synthetic
+stability tests also passed. These prove tested synthetic parity/causality,
+not full shapes accuracy or hardware feasibility. Ancestry receipts are compact
+and are explicitly not claimed byte-equivalent to the old growing receipts.
+
+## D13 — Freeze conservative continuous promotion criteria
+
+Actor: root with independent Astra review, before continuous source results.
+Historical Stage12 limits are operationalized in the continuous protocol:
+published expert E0 counts as valid bank lock but baseline fallback, and actual
+non-E0 service is required in the specified post-lock intervals. This is a
+conservative development promotion policy, NOT an organizer requirement or a
+theorem that E0 selection is instability. If a policy counterexample appears,
+retain authenticated FAIL_PREFIX evidence without claiming a completed stream
+or extrapolating its fallback fraction. Do not relax the gate after observing
+results. The new definition may reject a useful conservative adaptive bank;
+that design-policy tension must be reported, not hidden.
+
+## D14 — Human and agent ownership
+
+User explicitly directed predictor improvement before filtering, examination
+of motion magnitude and temporal continuity, consideration of biological
+perception, actual parallel implementation/comparison, and separation from AER
+scaling. Agents implemented/debugged runners and models, executed the recorded
+tests, specified the detailed restart/continuous scoring rules, and calculated
+the rankings. These records support user-led problem framing and review, not
+a claim that the user personally wrote every implementation or independently
+derived the agents' final selection reasoning. No fabricated result is used.
