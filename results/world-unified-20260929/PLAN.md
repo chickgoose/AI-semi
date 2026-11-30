@@ -1,0 +1,11 @@
+# Unified world registration improvement — 2026-09-29
+User authorization: build a structure compatible with both Sep15/Sep22, investigate substantial innovation. This is NEW work; prior completion/accuracy claims remain unchanged.
+Baseline: ../delta-world-finish-20260928/root_architecture/WORLD_REMAINING_DECISION.md and full_rtl_affine/FINAL_REPORT.md. Existing functional fullRTL PASS162076396; world far Sep22 0/17 vs Sep15 13/15; source charts invalid133/515,63/516. Physical010 frozen, no changed frontend inherits PPA.
+Hypotheses: repeated features or poor global graph edges; globally affine insufficient; disconnected supports. Diagnose separately. More precise arithmetic already failed; old bounded projective escalation failed.
+Architecture candidates: robust graph anchored affine; smooth regional residual warp; direct event-image alignment. Explore confidence-gated provisional local charts and explicit stable-map publication; not pretend disconnected local maps form one world.
+Root owns integrator/protocol/selection. a2 data+correspondences; a3 robustglobal; a4 regionalwarp; a5 RTLpublication; a6 independentvalidation; a7 directalignment; a8 blindedvisualdiagnostics; a9 primaryliterature+codesign. Each owns own worktree NEWresults only.
+Existing final_gate warm014 unrelated staged work preserved. No new server EDA during this round.
+Common objectives (development, NOT official): retain all source denominators; improve actual static-scene consistency BOTHdatasets without regression hidden by filtering; no unknown coordinate fabricated; quantify coverage and original far gates plus introduced discontinuity/precision/state costs.
+Do not force winner. Freeze algorithm parameters before diagnostic evaluation. All previously examined reservedmatches are diagnostic, not pristine confirmation. Newly inferred matches not independentGT. Synthetic tests verify computation but not physical registration. New validation protocol explicitly versioned; final claim of actual-worldcompletion requires external/independent identifiable landmarks.
+Run bounded pilots first; no repeated162Mevent runs until estimator candidate worth integration. Record rejected variants and originalfailures.
+

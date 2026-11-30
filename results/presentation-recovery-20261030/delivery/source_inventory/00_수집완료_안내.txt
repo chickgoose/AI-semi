@@ -1,0 +1,21 @@
+현수·강희 서버 최신 자료 수집 완료
+검증시각: 2026-10-29 00:56:19 KST (로컬 시계)
+
+읽을 문서: 00_최신진척_읽기보고.txt
+원본 사본: server/
+현수: server/hyunsu_round2/
+강희: server/redred-faer/, server/ganghee_final/, server/gf_*/
+발표자료: server/redred-faer/submission/
+
+수집 대상29개 모두 복구 전송 정상 종료.
+일반 파일26,595개, 총26,732,011,721바이트(약24.90GiB).
+rsync -azc로 전체 대상 체크섬 재비교.
+최종 서버 목록과 파일 크기·수정시각 비교 및 주요 파일6,959개 SHA-256 비교: 불일치0.
+서버 외부 경로의 PDK·도구 등 심볼릭 링크560개는 제외했다.
+FIFO8개는 동일 유형으로 존재한다. 완전히 독립 실행 가능한 EDA 환경을 구성한 것은 아니다.
+
+완료 근거: RECOVERY_RESULT.json, VERIFY_RESULT.json, REMOTE_INVENTORY.jsonl.
+수집 범위는 targets.json의29개 경로다. 서버 전체 홈 디렉터리 백업은 아니다.
+서버 시계와 로컬 시계에 차이가 있어 각 시계의 기록을 그대로 보존했다.
+서버 파일·팀원 코드 수정, 새 실험/P&R, 대회 제출은 수행하지 않았다.
+Windows 폴더로 별도 복사하지 않았으며 현재 사본은 WSL 프로젝트 results 아래에 있다.

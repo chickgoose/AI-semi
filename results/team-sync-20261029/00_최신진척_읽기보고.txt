@@ -1,0 +1,144 @@
+현수·강희 서버 최신 진척 확인 — 2026-10-29
+
+이 문서는 기존 결과의 읽기검토다. 이번에 회로를 변경하거나 새 실험/P&R을 실행하지 않았다.
+수집 완료 여부는 RECOVERY_RESULT.json, 파일 수·해시 대조는 VERIFY_RESULT.json을 우선한다.
+중단 전 receipts/ 기록 중2개가 손상되어, 복구 시 모든 대상에 체크섬 재대조를 수행했다.
+최종 수집 검증 완료: 29개 대상, 일반 파일26,595개, 26,732,011,721바이트.
+전체 rsync 체크섬 비교 후 주요 파일6,959개 SHA-256 대조, 누락·불일치0.
+최종 로컬 검증시각: 2026-10-29 00:56:19 KST.
+서버 외부 PDK/도구 등을 가리키는 심볼릭 링크560개는 안전 수집 정책상 제외했다.
+FIFO8개는 같은 파일 유형으로 존재함을 확인했다. 독립 실행 가능한 EDA 환경 전체 백업은 아니다.
+폴더 날짜는 수집일이며 팀원들이 그날 새 실험을 했다는 뜻이 아니다.
+원본 서버 루트: aiasic26911@210.126.11.79:/home/aiasic26911
+로컬 원본 스냅샷: 이 폴더의 server/ (서버 루트 아래 상대경로 보존)
+소규모 우선검토 사본: priority/ (같은 원본 일부이며 별도 실험 아님)
+
+1. 최신성
+- 공용 TEAM_PROGRESS.md 수정시각은 10월8일. 이것만으로 최신 상황을 판단하면 안 된다.
+- 강희: redred-faer/progress.md §232, mtime 10월28일22:58.
+  원격 Git HEAD 6b3fd81831ae78297ee7019e4433c559dac7d300,
+  커밋시각 10월28일22:51:54 +0900.
+  서버에는 untracked 자료 및 삭제 표시도 있으므로 Git HEAD만으로 작업상태를 대표할 수 없다.
+  23:43~23:46에 생성된 gf_mul56/60 원본 결과가 progress.md보다 더 최신이다.
+- 현수: hyunsu_round2/code/results/job25_fullchip_pnr.md (10월27일03:07 업로드),
+  job26_generalization.md (10월27일19:36 업로드).
+  job25 실제 주요 검증 로그는 10월26일. 업로드 시각과 실행 시각을 구분한다.
+
+2. 현수 — 무엇이 새로 진행됐나
+2-1. 8레인 변환기 단독을 넘어 chip_s_full 통합
+- 960×720 센서의 32bit group-AER 입력을 자세 추정기와 world 경로로 분기.
+- decoder → 8레인 좌표변환 → 직렬화 → world writer → world memory.
+- 추정기가 낸 프레임별 cs/sn/b0x/b0y를 변환 경로에 공급.
+- FF 기반 8Kibit 메모리 뱅크를 별도 P&R해 하드매크로로 사용.
+  foundry SRAM 매크로가 아니다. 기본 구성은 추정기30개 + world16개 = 46개,
+  배열 용량 합계46KiB. valid/cache/제어 상태 저장은 별도다.
+- world 저장은 4bit Morris 로그 카운터이며 최대32,768셀.
+  우리 35bit time-surface와 저장 의미가 다르므로 비트 수만으로 우열을 정할 수 없다.
+
+2-2. 최신 물리 기준: final3, 8ns(125MHz)
+- 5.5ns/6ns MAX 게이트 시뮬 실패 이력을 보존하고 8ns를 최종 동작 기준으로 문서화.
+- 원본 timeDesign: setup WNS +2.406ns, hold +0.007ns, 해당 위반0.
+- area_final3.rpt: Total Area 4,521,228.334µm² (약4.521mm²).
+  문서의 분해는 매크로 약4.194mm² + 표준셀 약0.327mm².
+- signoff_power3_80.rpt: 13.02496372mW, 기본 활동률·벡터 없는 추정.
+  Macro internal/leakage 0이므로 완전한 메모리 포함 총소비전력이라고 단정 금지.
+- gsim_pan_B/roll_B_MINIMUM/MAXIMUM_f8/xrun.log: 네 경우 PASS,
+  fp/window/world_words 불일치0. read/write 횟수 pan59,980 / roll227,803.
+  TB에 #4.0 반주기 확인. RESULT의 cycles 출력은 $time/5 고정이라
+  8ns 실행에서 실제 클록 사이클 수로 인용하면 안 된다.
+- 여전히 남음: PG MaxViaStack DRC10건, hold 여유7ps,
+  setup summary의 max_tran 위반과 glitch7건.
+  GLS 메모리는 specify 없는 행동모델이며 메모리 내부 SDF가 적용되지 않음.
+  roll MAX 로그 SDF 주석률: path99.72%, timing-check98.09%.
+  따라서 '완전 무위반 최종 칩 signoff' 또는 '출하 가능 검증 완료'라고 쓰지 않는다.
+- 더 최신 실활동 전력 시도 pwr_pan_B_real.rpt는 annotation0/131440=0%.
+  해당 파일을 실제 입력 전력이 성공적으로 반영된 결과라고 사용하지 않는다.
+- LEC: 기록상14,618비교점 PASS이며 메모리 macro blackbox 범위.
+  최신 PG 수정 후 netlist 동일 주장과 내부 메모리 회로 검증을 혼동하지 않는다.
+
+2-3. job26 일반화 연구는 별도 소프트웨어 후보
+- 자기보정 + K=8 키프레임 구조를 교수 roll/pan과 UZH4개, 총6개 시퀀스에서 평가.
+- UZH 5초 상대변위 오차 중앙값(px), A→C 저장 JSON 대조:
+  shapes 28.011→8.985, boxes84.569→32.502,
+  poster54.930→12.047, dynamic48.101→8.766.
+- 개선은 확인되지만 8px 초과 비율 약0.55~0.72가 남아 중복 문제가 해결된 것은 아님.
+- 자이로 오차(%peak)는 네 UZH 모두 증가. 중복 오차 개선과 자세 오차 개선은 별개.
+- float Python 재현 결과이며 job25 정수 RTL에 반영/검증된 결과가 아니다.
+- 평가에 참조 궤적 정렬/2×2행렬 맞춤과 시간 보간이 들어간다.
+  독립 holdout 일반화, 무보정 절대 정확도, 실시간 이벤트별 causal 출력과 동일시 금지.
+- 2bit world 신뢰도 앵커는 shapes 한 개에서만 추가 비교, 6개 공통 결과가 아님.
+  루프클로저는73회 시도/재부착0회. 성공이라고 표현하지 않는다.
+- 상세 코드·JSON 대조 및 초기화/메모리 비용 한계는 reviews/a6_hyunsu_algorithm.txt.
+
+3. 강희 — 무엇이 새로 진행됐나
+3-1. 최종 방향이 1024각도 직접 행렬곱으로 변경
+- 기존256각도 좁은 입력공간에서는 RMCM 표 방식이 유리했으나,
+  1024각도에서는 단독 P&R 면적33,935 대7,354µm²로 직접 행렬곱이 유리.
+  RMCM은 DRC1만건 이상 및 setup -20.886ns. 합성만의 우열이 아님.
+- §232에 따라 새 aer_tx16_coord_transform_mul1024.v를 작성.
+  기존 v1은 보존. theta10bit, world주소20bit(1024×1024), 변환8레인.
+- 중요한 범위: 입력 arrival[15:0]인 4×4 AER 원형은 유지.
+  전체960×720을 동시에 수용하는 AER 완성본으로 해석하면 안 된다.
+  발생 시각 자세(theta_idx)는 외부 입력. 별도 bayes_filter까지 통합한 top이 아니다.
+- world 출력은 외부 저장소용 쓰기 포트. 1024×1024×2bit 저장소 자체는
+  이 코어 P&R에 포함되지 않았다. 예전64×64 메모리 포함 top과 다른 대상이다.
+- 문서 기록: 무작위20,000cycle에서20,241건 push/pop 일치,
+  UZH8,503건 일치, W=8 fork30,000cycle 원본 동등.
+  이는 해당 TB/보고 범위이며 전체센서·대형지도 물리 메모리 검증이 아니다.
+  현재 확보한 것은 코드와 문서 기록이며 해당 mul1024 RTL 실행 stdout은 미확보.
+  UZH TB의 PASS 식에는 generated==push_total 검사가 없어 PASS 문자열만으로
+  입력 보존을 확정할 수 없고, 실제 출력 숫자를 함께 확인해야 한다.
+  theta는 GT 기반 외부 파일의256단계 값을×4한 것으로 자율 자세 추정 검증이 아니다.
+
+3-2. 요약보다 최신인 gf_mul56/60 결과
+후보         setup WNS       hold WNS           DRC    Total Area(µm²)  전력(mW)
+gf_mul52     -0.088ns        -0.011ns           0      130147.074       6.45089904
+gf_mul56     -0.010ns        -0.000 VIOLATED    0      130209.660       5.88380782
+gf_mul60     -0.036ns        -0.006ns           0      126769.824       5.43478367
+- 전력은 Activity File N.A., 입력0.2/순차0.1 기본 활동률 추정값.
+- -0.000은 실제 리포트가 VIOLATED이며 hold 위반1건. 0으로 반올림해 PASS 금지.
+- ALL_DONE은 플로우 종료 표시일 뿐 timing/GLS 통과 판정이 아님.
+- 최신 mul56/60은 실행종료·타이밍 미충족. '진행 중'도 '최종 통과'도 아니다.
+- 해당 실행 스크립트에 gate sim 단계가 없으며 w/sim도 확인되지 않았다.
+
+3-3. 이전 메모리 포함 설계와 기타 결과
+- 64×64 ICG 메모리 포함 rg 설계의 gf_holdeco8: setup+0.028/hold+0.003ns 기록.
+  출력대조 SIM_MATCH10,097줄이지만 gatesim.log에 timing violations24,
+  path98.95%/timing-check97.68% 주석. 무경고 완전 GLS로 표현 금지.
+- blink 설계 gf_fixblink2: setup+0.069/hold0.000 MET, DRC0이나
+  SIM_MISMATCH(m128의 x), timing violations14. 원인(CPPR)은 추정이지 확정 아님.
+- 단독 bayes_filter P&R은5ns에서 setup-17.698/hold-0.382ns로 미달(§230).
+  FF로 펼친 belief 저장·배선 부담이 주요 문제라는 해석. 통합 추정기 완료 아님.
+- 원심성 복사, 희소 행 할당, 기억 소멸 등 생체모방 후보의 기각 이력도
+  progress.md §219/222에 보존. 좋은 UZH 숫자만 남긴 채 채택으로 바꾸지 않는다.
+
+4. 발표 자료
+- redred-faer/submission/REDRED_2차_발표자료.pptx 및 .pdf,
+  REDRED_제출설명_1쪽.docx, figs/, figgen/까지 수집 대상에 포함.
+- PPT/PDF mtime10월28일18:16, 이후22:58 문서 및23:46 원본 결과보다 이전이다.
+  발표자료 존재와 실제 대회 제출·접수 완료는 다른 사실. 제출 확인증은 미확인.
+- figgen/build_deck.js에는 256각도 통합/64×64와 향후1024×1024 목표를 구분한
+  설명이 남아 있다. 새 mul1024 상태를 발표자료에 모두 반영했다고 가정하지 않는다.
+
+5. 우리 쪽에서 업데이트할 판단
+- '현수는 좌표변환기 하나만 P&R했다'는 10월초 설명은 더 이상 최신이 아니다.
+- '강희 전체world memory 포함 최신구조가 P&R완료'도 사실과 다르다.
+  이전 작은 memory 포함top과 최신 큰주소 external-memory core를 나눠야 한다.
+- 현수 job26의 개선된 world 이미지를 job25 칩의 검증 결과로 옮겨 쓰면 안 된다.
+- 두 사람과 우리 old pin_branch010는 입력범위, 저장내용, 메모리 포함 여부,
+  공정 모델·주기·검증 범위가 달라 면적/전력 숫자만으로 승자 비교 불가.
+- 현수의 FF하드매크로화는 우리 메모리 포함 구현에서 참고할 수 있는 실제 경로다.
+  다만 macro timing/power 모델 한계까지 함께 검토해야 하며 자동 채택하지 않았다.
+
+6. 근거 찾는 순서
+강희: server/redred-faer/progress.md §228~232 → rtl/*mul1024* →
+       server/gf_mul56/w/pnr 및 server/gf_mul60/w/pnr → 해당 후보 gatesim.log 유무.
+현수: server/hyunsu_round2/code/results/job25_fullchip_pnr.md 상단 최신 표 →
+       job25/full_5.0/pnr/ 및 gsim_*_f8/xrun.log → job26_generalization.md →
+       code/results/job26/eval_*.json 및 job26_eval.py.
+세부 검토: reviews/a3_ganghee_rtl.txt, a4_ganghee_physical.txt, a5_hyunsu_physical.txt,
+           a6_hyunsu_algorithm.txt. 검토 당시 미수집 한계는 최종 수집 상태와 구분.
+
+7. 이번 작업에서 하지 않은 것
+팀원 코드 변경, 서버 Git pull/reset, 실험 재실행, 새 P&R, 설계 통합, 후보 채택,
+외부 제출/팀 메시지 전송을 하지 않았다. 원격 자료는 읽고 로컬 별도 사본으로 받았다.

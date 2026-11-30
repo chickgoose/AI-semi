@@ -1,0 +1,30 @@
+물리·메모리·PPA 복원 감사 — a7
+작성일: 2026-10-30. 상태: 첫 유용 결과 저장, 원문 대조 보강 중.
+범위: 현수 final3, 강희 v1_rg ECO8, 강희 mul1024. 원본 읽기 전용.
+서버 SSH/업로드/새 실험/EDA 실행 없음. 이 문서는 제출 완료 기록이 아니다.
+
+발표 판단
+통합 범위와 클록이 다르므로 전체 면적·전력의 직접 승자를 정할 수 없다.
+현수 final3는 내부 추정기 및 world memory를 포함한다. 강희 v1_rg는 작은 FF world를 포함하고 추정기를 포함하지 않는다. mul1024는 외부 메모리 포트이며 저장 배열이 P&R에 포함되지 않는다.
+출처: /home/chickgoose/projects/a7/results/submission-comparison-20261029/physical_comparison.txt
+어느 후보도 모든 물리 검증 완전 통과로 표현할 수 없다.
+
+원문에서 확인할 핵심 수치 및 정확 경로
+현수 setup +2.406 ns, violating paths 0, max_tran 321 nets/649 terms, glitch 7:
+ /home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/full_5.0/pnr/signoff_setup3/chip_s_full_signoff.summary.gz
+현수 hold +0.007 ns, violating paths 0:
+ /home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/full_5.0/pnr/signoff_hold3/chip_s_full_signoff_hold.summary.gz
+현수 DRC 10:
+ /home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/full_5.0/pnr/drc_final3.rpt
+현수 signoff power 13.02496372 mW, Macro internal/leakage=0으로 내부 모델 누락 주의:
+ /home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/full_5.0/pnr/signoff_power3_80.rpt
+강희 ECO8 setup +0.028 ns, violating paths 0, max_tran 68 nets/193 terms, glitch 2:
+ /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_holdeco8/w/pnr/signoff_setup/aer_tx16_coord_transform_v1_rg_signoff.summary.gz
+강희 ECO8 hold +0.003 ns, violating paths 0:
+ /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_holdeco8/w/pnr/signoff_hold/aer_tx16_coord_transform_v1_rg_signoff_hold.summary.gz
+강희 ECO8 DRC 없음:
+ /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_holdeco8/w/pnr/eco_drc.rpt
+강희 ECO8 power 5.75276237 mW:
+ /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_holdeco8/w/pnr/signoff_power.rpt
+
+주의: 위 수치는 기존 추출본을 이용해 원문 위치를 찾았으며, 최종본에서 원문 해시와 인용을 추가한다. 원본 재실행 결과가 아니다.

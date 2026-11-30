@@ -1,0 +1,210 @@
+{
+  "review": "/home/chickgoose/projects/a6/results/presentation-recovery-20261030/DELIVERY_REVIEW.txt",
+  "preserved_review": "/home/chickgoose/projects/a6/results/presentation-recovery-20261030/REVIEW.txt",
+  "preserved_review_sha256": "cc48ee95a12ee8a605a42ef29663b0711c50febffaf4eeed74cd11270722dee3",
+  "method": "Local read-only reparse and hashes; no simulation, SSH, upload, or submission",
+  "rtl_comparison": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/RTL_COMPARISON.json",
+  "log_checks": [
+    {
+      "test": "common_gap1",
+      "path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/common_gap1/console.log",
+      "sha256": "28928e6d6b2e104ed93aed188189f3107bc885a1c3d75b3ecdf64e0bf1929ffa",
+      "numeric_fields_match": true,
+      "exit_code": 0,
+      "pass": true,
+      "raw_summary": "COMMON offered=4096 offer_window=4096 total_cycles=5190 gap=1 H_accepted=4094 H_source_refused=2 H_consumed=4094 H_last=4100 H_latency_sum=16384 H_latency_max=6 G_accepted=4096 G_input_overrun=0 G_output=4096 G_writer_overrun=0 G_last=4100 G_latency_sum=16384 G_latency_max=4 H_reads=1 H_writes=1 errors=0"
+    },
+    {
+      "test": "common_gap2",
+      "path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/common_gap2/console.log",
+      "sha256": "4cdade7b4877358d5ebc83b2ea2a49228effa49434cda995a7ebb23898d87c9d",
+      "numeric_fields_match": true,
+      "exit_code": 0,
+      "pass": true,
+      "raw_summary": "COMMON offered=2048 offer_window=4096 total_cycles=5190 gap=2 H_accepted=2048 H_source_refused=0 H_consumed=2048 H_last=4099 H_latency_sum=8193 H_latency_max=5 G_accepted=2048 G_input_overrun=0 G_output=2048 G_writer_overrun=0 G_last=4099 G_latency_sum=8192 G_latency_max=4 H_reads=1 H_writes=1 errors=0"
+    },
+    {
+      "test": "common_gap8",
+      "path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/common_gap8/console.log",
+      "sha256": "8f9c75995b6368e9da1a24b1f5932fa2d44bf7c6abfb35c21faace1b8453ba22",
+      "numeric_fields_match": true,
+      "exit_code": 0,
+      "pass": true,
+      "raw_summary": "COMMON offered=512 offer_window=4096 total_cycles=5190 gap=8 H_accepted=512 H_source_refused=0 H_consumed=512 H_last=4093 H_latency_sum=2048 H_latency_max=4 G_accepted=512 G_input_overrun=0 G_output=512 G_writer_overrun=0 G_last=4093 G_latency_sum=2048 G_latency_max=4 H_reads=1 H_writes=1 errors=0"
+    },
+    {
+      "test": "native_burst",
+      "path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/native_burst/console.log",
+      "sha256": "b432c7f8eb279cf5a99d0a211af58aff29ec6304ea62d807b38f6b82a8769c9e",
+      "numeric_fields_match": true,
+      "exit_code": 0,
+      "pass": true,
+      "raw_summary": "NATIVE offered=65536 accepted=4376 input_overrun=61160 push=4376 writer_overrun=0 output=4376 offer_window=4096 total_cycles=8192 last_output=4380 latency_sum=1156004 latency_max=295 errors=0 mode=2 gap=1"
+    },
+    {
+      "test": "native_rotate",
+      "path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/native_rotate/console.log",
+      "sha256": "eb10188e460ab4efeee026b0592e2a9d852446f5bf2610aeb6861586dcddf9a2",
+      "numeric_fields_match": true,
+      "exit_code": 0,
+      "pass": true,
+      "raw_summary": "NATIVE offered=4096 accepted=4096 input_overrun=0 push=4096 writer_overrun=0 output=4096 offer_window=4096 total_cycles=8192 last_output=4100 latency_sum=16384 latency_max=4 errors=0 mode=1 gap=1"
+    }
+  ],
+  "source_manifest": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/SOURCE_MANIFEST.json",
+  "source_checks": [
+    {
+      "paths": [
+        "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/aer_tx16_coord_transform_mul1024.v",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/aer_tx16_coord_transform_mul1024.v",
+        "/home/chickgoose/projects/a6/results/submission-comparison-20261029/package/rtl/aer_tx16_coord_transform_mul1024.v"
+      ],
+      "sha256": "dbd28ad170de9ff1c249c41d18befe593f5b5fb4d5341286abfc37436e73e14d",
+      "all_match": true
+    },
+    {
+      "paths": [
+        "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity_pose_w.v",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity_pose_w.v",
+        "/home/chickgoose/projects/a6/results/submission-comparison-20261029/package/rtl/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity_pose_w.v"
+      ],
+      "sha256": "5c2f7f5a10de3d6cd7bb2cc5f7a89ae3b7c98b68cb6f6341318684931bd335b0",
+      "all_match": true
+    },
+    {
+      "paths": [
+        "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/world_mem_writer.v",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/world_mem_writer.v",
+        "/home/chickgoose/projects/a6/results/submission-comparison-20261029/package/rtl/world_mem_writer.v"
+      ],
+      "sha256": "5080b75c20b2e8399ae57175270a0c6b4016d26353c1bb9cac9a3d0b9689339b",
+      "all_match": true
+    },
+    {
+      "paths": [
+        "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/small_fifo.v",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/small_fifo.v",
+        "/home/chickgoose/projects/a6/results/submission-comparison-20261029/package/rtl/small_fifo.v"
+      ],
+      "sha256": "ce81691dd6c0da849a0963c05cc53725fdc04072bbbadceb910293f30e4c33d0",
+      "all_match": true
+    },
+    {
+      "paths": [
+        "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/arbiter8.v",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/arbiter8.v",
+        "/home/chickgoose/projects/a6/results/submission-comparison-20261029/package/rtl/arbiter8.v"
+      ],
+      "sha256": "9decabd4ee6ee2b4e4a36843df4c5639b70178b8f6acf47dfaba5ce40c522939",
+      "all_match": true
+    },
+    {
+      "paths": [
+        "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/arbiter4_tree.v",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/arbiter4_tree.v",
+        "/home/chickgoose/projects/a6/results/submission-comparison-20261029/package/rtl/arbiter4_tree.v"
+      ],
+      "sha256": "108d3ddfd386c2e537ee4eb757dfcd0a6c1d3a50b22c41cbbacc34741bd86e31",
+      "all_match": true
+    },
+    {
+      "paths": [
+        "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/arbiter2.v",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/arbiter2.v",
+        "/home/chickgoose/projects/a6/results/submission-comparison-20261029/package/rtl/arbiter2.v"
+      ],
+      "sha256": "25d2ffcfe9fbddda4925627e91d52249ee495a1ba91eb40c22b157993da9a684",
+      "all_match": true
+    },
+    {
+      "paths": [
+        "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/coord_transform_rotate2d_1024.v",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/coord_transform_rotate2d_1024.v",
+        "/home/chickgoose/projects/a6/results/submission-comparison-20261029/package/rtl/coord_transform_rotate2d_1024.v"
+      ],
+      "sha256": "e2483432d2900732de8f76e29f8b24fe77cfa04515aaea8ab95912726286fb61",
+      "all_match": true
+    },
+    {
+      "paths": [
+        "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/coord_transform_cos1024.vh",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/coord_transform_cos1024.vh",
+        "/home/chickgoose/projects/a6/results/submission-comparison-20261029/package/rtl/coord_transform_cos1024.vh"
+      ],
+      "sha256": "5f92a3494e058e065188d39fe5dadaa0bd0fe23a872e62f38ed41b52afb2fc58",
+      "all_match": true
+    },
+    {
+      "paths": [
+        "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/coord_transform_sin1024.vh",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/coord_transform_sin1024.vh",
+        "/home/chickgoose/projects/a6/results/submission-comparison-20261029/package/rtl/coord_transform_sin1024.vh"
+      ],
+      "sha256": "ae07fb12fb10835aaf36b3232f00b0bade34ab9cdc8d53c8ae7d1c27bd22c7d9",
+      "all_match": true
+    },
+    {
+      "paths": [
+        "/home/chickgoose/projects/a1/results/submission-closure-20261029/replay_bundle/rtl/chip_s_top.sv",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/hyunsu/chip_s_top.sv",
+        "/home/chickgoose/projects/a6/results/submission-comparison-20261029/package/hyunsu/chip_s_top.sv"
+      ],
+      "sha256": "5d55d008a8eca9183f0ebcb501943f9df4df254b5c07de22565f06043c4dbd90",
+      "all_match": true
+    },
+    {
+      "paths": [
+        "/home/chickgoose/projects/a1/results/submission-closure-20261029/replay_bundle/rtl/aer_decoder.sv",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/hyunsu/aer_decoder.sv",
+        "/home/chickgoose/projects/a6/results/submission-comparison-20261029/package/hyunsu/aer_decoder.sv"
+      ],
+      "sha256": "975b8569aa939e09c237bdfb37a114c3da9125d25e15a9e644e918f10e1ef09c",
+      "all_match": true
+    },
+    {
+      "paths": [
+        "/home/chickgoose/projects/a1/results/submission-closure-20261029/replay_bundle/rtl/xf_b8.sv",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/hyunsu/xf_b8.sv",
+        "/home/chickgoose/projects/a6/results/submission-comparison-20261029/package/hyunsu/xf_b8.sv"
+      ],
+      "sha256": "d3191a7b26e5a88a751b8984c3ab3c521192db59d422c4c1df37d8bd66e52169",
+      "all_match": true
+    },
+    {
+      "paths": [
+        "/home/chickgoose/projects/a1/results/submission-closure-20261029/replay_bundle/rtl/pix_serializer.sv",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/hyunsu/pix_serializer.sv",
+        "/home/chickgoose/projects/a6/results/submission-comparison-20261029/package/hyunsu/pix_serializer.sv"
+      ],
+      "sha256": "7259568b843b34389869d4c9841dcdf2123a94c0e491ce5da4cb5864785e298d",
+      "all_match": true
+    },
+    {
+      "paths": [
+        "/home/chickgoose/projects/a1/results/submission-closure-20261029/replay_bundle/rtl/world_writer.sv",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/hyunsu/world_writer.sv",
+        "/home/chickgoose/projects/a6/results/submission-comparison-20261029/package/hyunsu/world_writer.sv"
+      ],
+      "sha256": "ee991ab944ff4bec718b6da03c9cb045d7bbc882597eba07df73363d299e3221",
+      "all_match": true
+    },
+    {
+      "paths": [
+        "/home/chickgoose/projects/a1/results/submission-closure-20261029/replay_bundle/rtl/world_mem.sv",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/hyunsu/world_mem.sv",
+        "/home/chickgoose/projects/a6/results/submission-comparison-20261029/package/hyunsu/world_mem.sv"
+      ],
+      "sha256": "769f20482f9e8c67ca59ad7b8728c11a37a5817a54c8cf91885b4f278c9bd616",
+      "all_match": true
+    },
+    {
+      "paths": [
+        "/home/chickgoose/projects/a1/results/submission-closure-20261029/replay_bundle/rtl/mem_bank_8k.sv",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/hyunsu/mem_bank_8k.sv",
+        "/home/chickgoose/projects/a6/results/submission-comparison-20261029/package/hyunsu/mem_bank_8k.sv"
+      ],
+      "sha256": "bfbfa6970166bfcd15f158fee22f1258a6d040426c876e61738ff2c28452d2e3",
+      "all_match": true
+    }
+  ]
+}

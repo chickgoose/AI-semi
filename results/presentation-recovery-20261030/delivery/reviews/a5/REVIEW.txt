@@ -1,0 +1,69 @@
+독립 공통품질 감사 — a5 / 2026-10-30
+
+판정: FINAL_COMPARISON_KO.txt의 Sep22 공통품질 수치는 최종 저장 투영을 읽기 전용으로 재집계한 결과 및 QUALITY_FINAL_VERIFIED/SOURCE와 일치한다. 정합 중앙값과 전체 공통 표본의 4px 이내 비율은 G B1, p95는 H C가 유리하다. 이것은 고정 특징 대응점의 소프트웨어 정합 일관성 대리지표이며 실제 지도 정답·최신 깊이 지도·RTL 성능 또는 공식 제출 완료를 뜻하지 않는다.
+
+출처 표기: 아래 [기호]는 이 문서 끝에 적은 정확한 절대경로를 뜻한다. 모든 새 출력은 본 a5 worktree의 지정 디렉터리 안에만 작성했다. 기존 파일 수정, 서버 접속·업로드, EDA, 새 후보 실험, 추가 agent 생성은 하지 않았다. 기존 NPZ의 산술 재집계와 JSON/코드 대조만 수행했다.
+
+최종 숫자 및 분모 감사
+항목                                      H C                       G B1
+공통 대응점 행 수                         70,763                    70,763
+중앙값 잔차(px)                           2.7977983129453348        2.5789000249642173
+p95 잔차(px)                              15.2068741770018          17.680032028104012
+4px 이내 건수                             45,546                    47,967
+4px 이내 / 공통 표본                      64.36414510407982%        67.7854245862951%
+근거: [V] results, [S] summary.full.*_same_mapped. 건수는 [HP]/[GP]의 연속 두 endpoint 사이 hypot 거리와 공통 유효 마스크로 재집계했다. [VERIFY]의 산식을 읽되 원본에 출력하는 해당 스크립트 자체는 실행하지 않았다. NPZ 두 파일의 실제 SHA256은 [V] source_sha256과 각각 일치했다.
+[F]의 2.797798/2.578900, 15.206874/17.680032 및 64.3641%/67.7854%는 올바른 반올림이다.
+
+전체 고정 표본 71,097행 = 공통 유효 70,763행 + 제외 334행이다([V]). 이는 원시 이벤트 수가 아니라 특징 대응점 쌍의 행 수다. [S] summary.full에서 H는 전체 71,097행에 투영이 있고 G만 334행이 미매핑이다. 공통 비교에서는 같은 행을 양쪽에서 제외한다.
+H 전체 표본의 median 2.7950227113496715px, p95 15.191726503790534px, <=4px 64.38949604062056%는 공통 표본 값과 다르다([S] summary.full.H_C_a5_snapshot). 발표 표에 이를 섞으면 분모가 달라진다.
+G의 <=4px/전체 표본은 67.46698172918688%이고 <=4px/공통 표본은 67.7854245862951%다([S] summary.full.G_B1). 누락 행을 성공이나 확정 실패로 해석하지 않고 coverage를 함께 제시해야 한다. 4px는 개발용 문턱이며 공식 합격선이 아니다([P]).
+
+334 UNKNOWN의 직접 추적
+[Q] raw_frame과 [GP]/[HP] 공통 유효 마스크를 대응시킨 결과, 제외 334행은 모두 raw frame 1896을 endpoint로 포함한다. 해당 frame은 [M] raw에서 MULTIPLE_H5_TIMES_WITHIN_EXACT_RAW_FRAME이다. 즉 raw frame 내용은 정확히 대응해도 그 안에 H5 시각이 여러 개라 단일 대표 H5 시각을 확정하지 못한 경우다. 후보 회로가 이벤트 334개를 잃었다는 해석은 틀리다.
+[S] 층별 제외는 near_1_2의 241행 + mid_3_9의 93행이며 나머지 층의 제외는 없다. 층 이름의 near/far는 시간 간격 분류이고 물리적 깊이 구간이 아니다([I] limitations).
+[M]의 UNKNOWN raw frame 전체는 14개다. 모든 UNKNOWN frame이 고정 질의에 등장하지 않으므로 14개 frame과 334개 대응점 행은 서로 다른 단위다.
+UNKNOWN frame: 0, 64, 115, 430, 487, 506, 522, 998, 1046, 1549, 1715, 1786, 1896, 2062([M] summary.unknown_raw_frames).
+사유별 개수: 최초 malformed/pre-timestamp 1, duplicate fingerprint 6, exact raw frame 내 복수 H5 시각 6, 마지막 truncated/no-frame-end 1([M] summary.unknown_reasons).
+
+시간축 정렬 설명 감사
+[C]는 초기 공통 내용 대응 19개 frame의 raw-H5 차이가 13,275,594~13,275,638us이고 양 끝 시간 증분이 raw 13,919us, H5 13,963us라고 기록한다. raw 첫 시각 13,275,641us와 H5 메타데이터 offset 13,317,920us의 차이도 42,279us다. 따라서 메타데이터 offset 하나를 빼는 방식으로 시간축을 동일시할 근거가 없다. 정확한 exporter clock 변환 원리는 이 자료만으로 확정되지 않는다.
+[M] digest_contract는 좌표·정규화 극성의 정렬된 multiset SHA256이며 중복 이벤트를 제거하지 않는다. H5 극성은 1-raw 극성으로 정규화한다. 좌표 변경, 시간 비율 피팅, 근사 매칭을 사용하지 않는다고 명시한다.
+[SDK]는 SDK/H5의 ordered XYP digest가 같고 same_ordered_xyp=true, mismatching_chunks=[]라고 기록한다. frames[].events 합계 및 마지막 source_end를 읽어 재확인한 이벤트 수는 75,329,889개다. 해당 기록의 동일 digest는 f17931e283daa50d2029847355ab60a93fd9a7774fd90f1501b01e7df0b0a34a다. 이는 시간 숫자 자체가 같다는 증거가 아니다.
+[M] summary: raw frame 2,063개, H5 time bin 2,050개, 검증된 SDK frame interval 2,056개, matched raw frame 2,049개, UNKNOWN 14개. 서로 다른 분할 단위이므로 이 개수를 같은 frame 수처럼 표현하면 안 된다. SDK의 이벤트 순서 동일성을 근거로 source interval을 재사용한 최종 설명은 [F]와 정합적이다.
+이번 감사에서는 대용량 SDK/H5 원시 이벤트 전체 디코딩을 다시 수행하지 않았다. SDK/H5 전체 일치는 보존된 [SDK] 증거 및 [S]의 해시 연결을 검토한 것이며 새 독립 디코딩 검증이라고 주장하지 않는다.
+
+초기·최종 버전 혼용 주의
+[I]의 공통 69,274행/제외 1,823행은 초기 결과다. [C]도 matched 2,033 frame/UNKNOWN 30 frame인 초기 매핑을 담는다. 이 수치들을 [V] 최종 70,763행 또는 [M] 최종 2,049 frame과 결합하면 잘못된 표가 된다.
+[V]와 [I]의 공통 행 수 차이는 1,489행이다. [F]는 SDK 경계 검증으로 확정 표본이 증가했다고 설명한다. 실제 최종 [M]/[SDK]에 SDK source interval 근거가 존재하고, 최종 투영 재집계도 [V]와 일치한다. 고정 질의 전체 및 대표 frame 규칙을 바꿨다는 증거는 발견하지 않았다.
+[OLD]의 'Sep22 강희 시각 연결은 미확인'은 더 이른 단계 기록이다. 이를 최신 결론으로 인용하면 안 되며, 실패·진행 이력으로 보존해야 한다.
+
+발표 문구에 반드시 남길 한계
+G는 document_current_B1 저장 trajectory이며 depth=0, 최신 depth/layer 최종 지도가 아니다. H는 기존 full-closure 소프트웨어 파생 투영이며 RTL 출력이 아니다([S] information_access).
+G는 4ms 창 추정과 다음 pose를 이용하는 보간을 사용하고 H는 frame 단위 input-causal applied pose를 사용한다([S]). 동일한 정보 접근 조건을 갖춘 실시간 성능 대결이라고 표현할 수 없다.
+고정 lower-middle raw 대표 frame을 누적 bin에 적용했으며 특징점 각각의 발생 시각은 UNKNOWN이다([S], [P]). 공통 표본 수가 독립 실험 횟수나 독립적인 정답 표본 수를 의미하지 않는다.
+전체 공통 표본의 <=4px는 G가 유리하지만 모든 시간 간격 층에서 그런 것은 아니다. near_1_2 공통 표본의 <=4px는 H 83.14599148514406%, G 82.37785236411146%다([S] summary.near_1_2.*_same_mapped). '모든 조건에서 G 정합 우세'는 부정확하다.
+
+권장 발표 문구
+“기존 Sep22 소프트웨어 투영을 동일한 특징 대응점 70,763쌍으로 비교했을 때, 중앙값 잔차와 4px 이내 비율은 강희 B1, p95 잔차는 현수 C가 유리했다. 전체 고정 71,097쌍 중 시간 대응을 확정하지 못한 334쌍은 공통 비교에서 제외했다. 이는 정합 일관성 대리지표이며 실제 정답 지도 정확도나 회로의 이벤트 손실률이 아니다.”
+위 숫자의 직접 근거는 [V]/[S]이며, 해당 설명은 제출 완료·메인 최종 확정·서버 보관 완료를 주장하지 않는다.
+
+정확한 출처 경로
+[F] /home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt
+[V] /home/chickgoose/projects/a1/results/submission-comparison-20261029/QUALITY_FINAL_VERIFIED.json
+[S] /home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json
+[I] /home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_COMMON.json
+[VERIFY] /home/chickgoose/projects/a1/results/submission-comparison-20261029/verify_final_quality.py
+[GP] /home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/sep22_G_B1_projection.npz
+[HP] /home/chickgoose/projects/a4/results/submission-comparison-20261029/sep22_H_C_a5_snapshot_projection.npz
+[Q] /home/chickgoose/projects/a5/results/submission-comparison-20261029/sep22_queries.npz
+[M] /home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/frame_mapping.json
+[SDK] /home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/SDK_H5_IDENTITY.json
+[C] /home/chickgoose/projects/a5/results/submission-comparison-20261029/followup/run-20261029-v2/CLOCK_EXPLANATION.json
+[P] /home/chickgoose/projects/a5/results/submission-comparison-20261029/PROTOCOL.txt
+[OLD] /home/chickgoose/projects/a5/results/submission-comparison-20261029/REPORT.txt
+
+원본 데이터 위치([S]/[SDK] provenance에서 확인; 재디코딩 미실시)
+/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/Q&A/3차/extracted/2026-09-22-16-42-32-DELTA.h5
+/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/Q&A/3차/extracted/2026-09-22-16-42-32-DELTA.dvs
+/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/syn/reports/keyframe_slam/delta_K_theta_b1.npy
+/home/chickgoose/projects/a1/results/delta-integration-20260925/sdk-output/sep22-full.bin

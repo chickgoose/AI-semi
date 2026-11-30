@@ -1,0 +1,680 @@
+{
+  "status": "PASS",
+  "remote_path": "/home/aiasic26911/REDRED_presentation_20261030_1411",
+  "timestamp_utc": "2026-10-30T05:39:03Z",
+  "groups": {
+    "presentation_and_evidence": {
+      "expected_files": 1263,
+      "verified_files": 1263,
+      "verified_bytes": 265119780
+    },
+    "server_snapshot": {
+      "expected_files": 26597,
+      "verified_files": 26597,
+      "verified_bytes": 26732011721
+    }
+  },
+  "hash_mismatches": [],
+  "external_library_links": [
+    {
+      "group": "server_snapshot",
+      "path": "gf_blink52/w/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "gf_fix50/w/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "gf_fixblink/w/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "gf_fixblink2/w/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "gf_hold50/w/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "gf_hold52/w/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "gf_holdeco/w/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "gf_holdeco2/w/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "gf_holdeco3/w/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "gf_holdeco4/w/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "gf_holdeco5/w/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "gf_holdeco6/w/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "gf_holdeco7/w/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "gf_holdeco8/w/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/macro_bank/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/sim_pan/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/sim_pan_g4_ne32/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/sim_pan_ne16/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/sim_pan_ne32/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/sim_pan_ne64/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/sim_roll/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/sim_roll_g4_ne32/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/sim_roll_ne16/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/sim_roll_ne32/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/sim_roll_ne64/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/sim_uzh/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/sim_uzh_g_ne32/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/sim_uzh_g_ne64/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/sim_uzh_ne16/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/sim_uzh_ne32/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/sim_uzh_ne64/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/top/sim_uzh_g_MAXIMUM/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job23/top/sim_uzh_g_MINIMUM/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job24/elab/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job24/full_pan_B/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job24/full_roll_B/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job24/sim_pan_A/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job24/sim_pan_B/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job24/sim_roll_A/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job24/sim_roll_B/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/dbg_MAXIMUM/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/dbg_MINIMUM/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/dbgd/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/dbgs_11.46_MAXIMUM/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/dbgs_11.46_MINIMUM/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/dbgs_11.50_MAXIMUM/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/dbgs_11.50_MINIMUM/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/dbgs_11.54_MAXIMUM/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/dbgs_11.54_MINIMUM/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/full_pan_B/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/full_roll_B/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_pan_B_MAXIMUM/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_pan_B_MAXIMUM_12ns/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_pan_B_MAXIMUM_6ns/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_pan_B_MAXIMUM_8ns/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_pan_B_MAXIMUM_8ns_nn/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_pan_B_MAXIMUM_f8/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_pan_B_MAXIMUM_nn/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_pan_B_MAXIMUM_so/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_pan_B_MAXIMUM_t/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_pan_B_MAXIMUM_t2/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_pan_B_MAXIMUM_t3/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_pan_B_MINIMUM/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_pan_B_MINIMUM_f8/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_pan_B_MINIMUM_t/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_pan_B_MINIMUM_t2/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_pan_B_MINIMUM_t3/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_roll_B_MAXIMUM/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_roll_B_MAXIMUM_6ns/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_roll_B_MAXIMUM_f8/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_roll_B_MAXIMUM_so/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_roll_B_MAXIMUM_t2/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_roll_B_MAXIMUM_t3/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_roll_B_MINIMUM/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_roll_B_MINIMUM_f8/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_roll_B_MINIMUM_t2/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/gsim_roll_B_MINIMUM_t3/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25/t1d/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25_pwr/act_pan_B/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25_pwr/act_pan_BA/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25_pwr/act_pan_BB/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25_pwr/act_roll_B/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job25_pwr/h/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job7/golden1k/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job7/mem_bb1k/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job7/mem_ff256/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job7/mem_latch1k/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "hyunsu_round2/job7/xf_incr8/sim/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "redred-faer/hybrid3_common_trace_results/xcelium.d/hybrid3_common.d",
+      "target": "hybrid3_common.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "redred-faer/hybrid_common_trace_results/xcelium.d/hybrid_common.d",
+      "target": "hybrid_common.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "redred-faer/hybrid_common_trace_results_t1/xcelium.d/hybrid_t1.d",
+      "target": "hybrid_t1.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "redred-faer/hybrid_common_trace_results_t3/xcelium.d/hybrid_t3.d",
+      "target": "hybrid_t3.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "redred-faer/repeat_common_trace_results/xcelium.d/repeat_common.d",
+      "target": "repeat_common.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    },
+    {
+      "group": "server_snapshot",
+      "path": "redred-faer/xcelium.d/run.d",
+      "target": "run.lnx8664.23.09.d",
+      "link_preserved": true,
+      "target_exists": true
+    }
+  ],
+  "all_regular_files_sha256_verified": true,
+  "scope": "Presentation/evidence plus exact collected source snapshot. External PDK/tool libraries are links, not bundled licensed tools. Not official contest submission."
+}

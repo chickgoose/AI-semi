@@ -1,0 +1,259 @@
+물리·메모리·PPA 최종 분담 검토 — a7 / 2026-10-30
+상태: 지정 범위 문헌·원문 대조 완료. 기존 REVIEW.txt 보존. 이 파일만 신규 작성.
+원본 수정, SSH, 업로드, 새 실험, EDA, 추가 에이전트 실행 없음. 제출 또는 서버 보관 완료를 뜻하지 않는다.
+
+발표에 사용할 판단
+현수 final3는 내부 자세 추정기와 world memory를 포함하며, 강희 v1_rg ECO8는 작은 FF world를 포함하지만 추정기는 없다. mul1024는 외부 메모리 포트까지이며 저장 배열은 P&R에 포함되지 않는다. 전체 면적·전력 직접 순위와 단일 종합점수는 만들 수 없다.
+출처: /home/chickgoose/projects/a7/results/submission-comparison-20261029/physical_comparison.txt
+출처: /home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt
+
+슬라이드 핵심 숫자 (뒤의 원문 대조 부록에서 정확 경로·행·SHA256 제공)
+현수 final3: 8ns 제약, setup +2.406ns / hold +0.007ns, 위반 path 각각 0. DRC 10(MAXSTACK), max_tran 321 nets/649 terms, glitch 7. setup/hold 수치 통과와 전체 물리 검증 통과를 구분.
+강희 v1_rg ECO8: 5.2ns 제약, setup +0.028ns / hold +0.003ns, 위반 path 각각 0. DRC 0, max_tran 68 nets/193 terms, glitch 2. GLS 출력 일치 10097 lines이지만 timing violation 24, path annotation 98.95%, tcheck 97.68%이므로 timing-clean으로 쓰지 않는다.
+클록 제약 숫자의 이번 검토 출처: /home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt 및 /home/chickgoose/projects/a7/results/submission-comparison-20261029/physical_comparison.txt. 이번 짧은 복원 검토에서 각 SDC/실행 스크립트 연결은 독립 재감사하지 않았다. full_5.0라는 폴더명을 final3의 signoff 클록으로 해석하지 않는다.
+mul1024: 5.0ns setup/hold -0.199/-0.002, 5.2ns -0.088/-0.011, 5.6ns -0.010/-0.000, 6.0ns -0.036/-0.006. 각 실행에 위반 path가 남는다. 특히 -0.000은 반올림이며 hold 위반 1개가 있어 PASS가 아니다. 해당 summary 원문은 부록 참조.
+
+메모리·면적
+동일 순수 저장 FF 8192bit의 면적은 양쪽 44,826.624um², 5.472um²/bit. mux/decoder/control/cache 및 PNR overhead를 제외한 합성 저장 FF 범위이다.
+계산·소스 목록: /home/chickgoose/projects/a7/results/submission-comparison-20261029/common_scope.csv
+원본 H: /home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job23/macro_bank/syn/mem_bank_8k.v 및 같은 디렉터리 gates.rpt
+원본 G: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_hold50/w/syn/aer_tx16_coord_transform_v1_rg.v 및 같은 디렉터리 gates.rpt
+이 순수 FF 계수는 기존 추출 계산을 인용했으며 이번에 netlist를 재계수하지 않았다.
+현수 world 32768셀×4bit, 셀당 8×8픽셀 log-count; v1_rg 4096셀×2bit valid/polarity; mul1024 의도 용량 1024×1024×2bit는 외부 저장소이며 구현된 on-chip world 배열 면적으로 나누면 안 된다.
+표현·용량 근거: /home/chickgoose/projects/a7/results/submission-comparison-20261029/physical_comparison.txt
+현수 final3 PNR 총 cell/master 면적 4,521,228.334um²; world macro 1,458,829.125, estimator macro 2,735,304.609, estimator nonmacro 215,590.977, writer 70,923.618, 나머지 40,580.005um².
+총면적/계층 원문: /home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/full_5.0/pnr/area_final3.rpt
+소유권 배분·반올림 계산: /home/chickgoose/projects/a7/results/submission-comparison-20261029/physical_reports.json 의 hyunsu_partition. 동일 macro master 및 기존 netlist 소유권 계수에 따른 분해이며 이번 재계수 아님.
+강희 ECO8 area 160,681.518um² 원문: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_dbg/area_rep_v8.rpt
+mul1024 5.0ns PNR 132,625.206um² 원문: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul50/w/pnr/area.rpt
+이는 die/core footprint가 아니다. 부모·자식 면적 중복 합산 금지. 현수 macro를 모두 뺀 면적도 estimator 로직을 포함하므로 강희 core와 등가가 아니다.
+
+전력·모델 누락
+현수 signoff_power3_80.rpt 13.02496372mW; Macro internal/leakage 행은 0이며 switching만 기록된다. 기존 검토에서 macro lib 내부 동적/누설 모델 부재를 확인한 것으로 기록되어 있다. 이번에는 power 원문 행을 다시 확인했고 lib 전체는 재감사하지 않았다.
+별도 power_final3.rpt 18.94158406mW를 같은 실행 조건의 숫자인 것처럼 섞지 않는다.
+강희 ECO8 signoff 5.75276237mW는 estimator 미포함. mul1024 전력은 외부 world SRAM 미포함.
+원문 경로·수치는 부록. 동일 activity/clock/기능/메모리 모델/입력 trace가 없으므로 전력 승자·energy/event·실측 전력을 주장하지 않는다. 누락 macro 전력을 별도 bank 결과에 임의 배수를 곱해 보정하지 않는다.
+
+GLS와 비교의 한계
+현수 pan/roll f8 로그에는 world mismatch=0, tviol=0 PASS가 있으나 기존 검토는 mem_bank_8k.sv 행동모델 사용을 지적한다. full-memory gate GLS 통과로 확장하지 않는다. 행동모델 사용 판단의 이번 인용 출처: /home/chickgoose/projects/a7/results/submission-comparison-20261029/physical_comparison.txt (xrun.history 전체의 독립 재감사는 미실시).
+현수 이전 pan 8ns world_words mismatch=866 FAIL도 부록에 함께 보존한다. 최신 PASS만으로 이전 실패 기록을 지우지 않는다.
+소프트웨어, 공통 RTL 시험, 실제 물리판은 서로 다른 구성이다. 공통 RTL의 8ns를 ECO8 물리 제약에 덮어쓰거나 v1_rg의 저장 배열을 mul1024에 있다고 표현하지 않는다.
+이전 날짜 비교 한계 유지: 이번 자료는 2026-10-29 비교의 복원 검토이며 최신 강희 depth 최종 지도 및 Sep15 최종 경로까지 공통 비교가 완료된 것이 아니다. 현수 메인 추천은 통합 범위 우선의 조건부 추천이며 성능 전반 우세 또는 사용자 최종 선택의 기록이 아니다.
+출처: /home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt
+
+그림 후보
+새 이미지 생성 없음. 실제 보고서 표/수치를 사용할 경우 아래 기존 파일에서 원문을 캡처하거나 표로 옮길 수 있다. 기존 레이아웃 이미지 파일은 이번 검토에서 확인하지 않았으므로 임의 경로를 제시하지 않는다.
+- /home/chickgoose/projects/a7/results/submission-comparison-20261029/common_scope.csv : 동일 저장 FF 범위 비교
+- /home/chickgoose/projects/a7/results/submission-comparison-20261029/area_rows.csv : 계층 면적; 중복 합산 주의
+- /home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/full_5.0/pnr/area_final3.rpt : 현수 면적 원문
+- /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_dbg/area_rep_v8.rpt : ECO8 면적 원문
+
+원문 재대조 부록
+SHA256은 이번에 읽은 원본 파일 바이트 기준이며 gzip 행 번호는 압축 해제한 내용 기준이다. 추출본의 인용 행이 원문과 일치하는지 확인한다.
+
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/full_5.0/pnr/drc_final3.rpt
+SHA256: d5a9dfec0895677704eb46a4908593b9132a42cd7987d911112779eb2003e162
+L49 [대조 일치]   Total Violations : 10 Viols.
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/full_5.0/pnr/power_final3.rpt
+SHA256: 458dd2229d747d9e34cc7019a7a251a3b72c1abbe754f141a7ffb644a939b1f2
+L36 [대조 일치] *	Power Units = 1mW
+L47 [대조 일치] Total Internal Power:        7.79210233 	   41.1375%
+L48 [대조 일치] Total Switching Power:      11.14038035 	   58.8144%
+L49 [대조 일치] Total Leakage Power:         0.00910138 	    0.0480%
+L50 [대조 일치] Total Power:                18.94158406 
+L58 [대조 일치] Macro                                  0      0.3907           0      0.3907       2.063 
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/full_5.0/pnr/signoff_hold3/chip_s_full_signoff_hold.summary.gz
+SHA256: 6d807bda72509c098ef55827be63e34c1a8cbd790f40010a5aa0bb3e49392c4b
+L18 [대조 일치] |           WNS (ns):|  0.007  |  0.007  |  0.061  |  0.015  |
+L19 [대조 일치] |           TNS (ns):|  0.000  |  0.000  |  0.000  |  0.000  |
+L20 [대조 일치] |    Violating Paths:|    0    |    0    |    0    |    0    |
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/full_5.0/pnr/signoff_power3_80.rpt
+SHA256: 770bd1d52122c306801432f86ea37505493254b67181ddd695eaad856a068fc1
+L39 [대조 일치] *	Power Units = 1mW
+L50 [대조 일치] Total Internal Power:        5.35696854 	   41.1285%
+L51 [대조 일치] Total Switching Power:       7.65889379 	   58.8017%
+L52 [대조 일치] Total Leakage Power:         0.00910138 	    0.0699%
+L53 [대조 일치] Total Power:                13.02496372 
+L61 [대조 일치] Macro                                  0      0.2678           0      0.2678       2.056 
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/full_5.0/pnr/signoff_setup3/chip_s_full_signoff.summary.gz
+SHA256: 68db820ec56e6ec67b4bfa09da2cd87ac236c17bae1071350555143a112b423d
+L18 [대조 일치] |           WNS (ns):|  2.406  |  4.442  |  5.034  |  2.406  |
+L19 [대조 일치] |           TNS (ns):|  0.000  |  0.000  |  0.000  |  0.000  |
+L20 [대조 일치] |    Violating Paths:|    0    |    0    |    0    |    0    |
+L30 [대조 일치] |   max_tran     |    321 (649)     |   -0.100   |    370 (747)     |
+L37 [대조 일치] Total number of glitch violations: 7
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul52/w/pnr/drc.rpt
+SHA256: ce9b18ad5dc8efeb291a1a30070aa856150b907e261b98189d15122ea557bbd5
+L9 [대조 일치] No DRC violations were found
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul52/w/pnr/signoff_hold/aer_tx16_coord_transform_mul1024_signoff_hold.summary.gz
+SHA256: 2be66f513a8e31f21f94a9130a7aa15a8ae4e157a1026d16f58f7fb6f4582fdf
+L18 [대조 일치] |           WNS (ns):| -0.011  | -0.011  |  0.077  |
+L19 [대조 일치] |           TNS (ns):| -0.012  | -0.012  |  0.000  |
+L20 [대조 일치] |    Violating Paths:|    3    |    3    |    0    |
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul52/w/pnr/signoff_power.rpt
+SHA256: edaed5eabb62a109ecdf3162e7a6b5a3b8fae823e035e3b519ebc961a3168750
+L38 [대조 일치] *	Power Units = 1mW
+L49 [대조 일치] Total Internal Power:        3.78084471 	   58.6096%
+L50 [대조 일치] Total Switching Power:       2.66686455 	   41.3410%
+L51 [대조 일치] Total Leakage Power:         0.00318979 	    0.0494%
+L52 [대조 일치] Total Power:                 6.45089904 
+L60 [대조 일치] Macro                                  0           0           0           0           0 
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul52/w/pnr/signoff_setup/aer_tx16_coord_transform_mul1024_signoff.summary.gz
+SHA256: 57cf2f477cbda86e2f7ce8795090622f7f2403d2d54e418da7be4bbdbca55b84
+L18 [대조 일치] |           WNS (ns):| -0.088  | -0.088  |  0.126  |
+L19 [대조 일치] |           TNS (ns):| -0.099  | -0.099  |  0.000  |
+L20 [대조 일치] |    Violating Paths:|    2    |    2    |    0    |
+L30 [대조 일치] |   max_tran     |    262 (1384)    |   -0.962   |    262 (1384)    |
+L37 [대조 일치] Total number of glitch violations: 1
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_holdeco8/w/pnr/eco_drc.rpt
+SHA256: aa55a26c995502e2e95c6468c859ec308dfc3e5a7a521007c4fcecb8e64db22a
+L9 [대조 일치] No DRC violations were found
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_holdeco8/w/pnr/signoff_hold/aer_tx16_coord_transform_v1_rg_signoff_hold.summary.gz
+SHA256: 1526f110f1518754b453467047a4fbeaa82f6d62127b8b62af3b44979ee2ddbf
+L18 [대조 일치] |           WNS (ns):|  0.003  |  0.003  |  0.080  |  0.079  |
+L19 [대조 일치] |           TNS (ns):|  0.000  |  0.000  |  0.000  |  0.000  |
+L20 [대조 일치] |    Violating Paths:|    0    |    0    |    0    |    0    |
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_holdeco8/w/pnr/signoff_power.rpt
+SHA256: 80c6dea692440c68f3f4012e377cd26fdc9b9ae9b653f6fd5bdb4ed861e265a4
+L38 [대조 일치] *	Power Units = 1mW
+L49 [대조 일치] Total Internal Power:        3.40313001 	   59.1565%
+L50 [대조 일치] Total Switching Power:       2.34616977 	   40.7834%
+L51 [대조 일치] Total Leakage Power:         0.00346258 	    0.0602%
+L52 [대조 일치] Total Power:                 5.75276237 
+L60 [대조 일치] Macro                                  0           0           0           0           0 
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_holdeco8/w/pnr/signoff_setup/aer_tx16_coord_transform_v1_rg_signoff.summary.gz
+SHA256: 6836e04d431e5aa1acc17f511e44f5180d683737ef50a3e104380052c6cfa337
+L18 [대조 일치] |           WNS (ns):|  0.028  |  0.028  |  0.280  |  0.348  |
+L19 [대조 일치] |           TNS (ns):|  0.000  |  0.000  |  0.000  |  0.000  |
+L20 [대조 일치] |    Violating Paths:|    0    |    0    |    0    |    0    |
+L30 [대조 일치] |   max_tran     |     68 (193)     |   -0.162   |     68 (193)     |
+L37 [대조 일치] Total number of glitch violations: 2
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul50/w/pnr/drc.rpt
+SHA256: 306944dff0f817f2fcf0bcaa665edae6919ac830ea517887201deb0160ec5121
+L9 [대조 일치] No DRC violations were found
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul50/w/pnr/signoff_hold/aer_tx16_coord_transform_mul1024_signoff_hold.summary.gz
+SHA256: d03044d460bdb77208846ceb1719df6e7a7cadf9357e5685b97170090e81372f
+L18 [대조 일치] |           WNS (ns):| -0.002  | -0.002  |  0.082  |
+L19 [대조 일치] |           TNS (ns):| -0.002  | -0.002  |  0.000  |
+L20 [대조 일치] |    Violating Paths:|    1    |    1    |    0    |
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul50/w/pnr/signoff_power.rpt
+SHA256: d7198ca21ecdeda79309df25c101b2dfdddc4b208d396f5eddb726a4f4551b08
+L38 [대조 일치] *	Power Units = 1mW
+L49 [대조 일치] Total Internal Power:        3.96593143 	   58.3124%
+L50 [대조 일치] Total Switching Power:       2.83202324 	   41.6402%
+L51 [대조 일치] Total Leakage Power:         0.00322514 	    0.0474%
+L52 [대조 일치] Total Power:                 6.80117981 
+L60 [대조 일치] Macro                                  0           0           0           0           0 
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul50/w/pnr/signoff_setup/aer_tx16_coord_transform_mul1024_signoff.summary.gz
+SHA256: 3e1036d18d8044503a5dd7b48149a33843a5472c0d7f2d83588e2041fe5d7079
+L18 [대조 일치] |           WNS (ns):| -0.199  | -0.120  | -0.199  |
+L19 [대조 일치] |           TNS (ns):| -1.172  | -0.265  | -0.906  |
+L20 [대조 일치] |    Violating Paths:|   15    |    5    |   10    |
+L30 [대조 일치] |   max_tran     |    257 (1371)    |   -1.123   |    257 (1371)    |
+L37 [대조 일치] Total number of glitch violations: 1
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul56/w/pnr/drc.rpt
+SHA256: dfbe41624c1da26a2e600d6ad2434ab41694fc86ddbf8f541a25b27163ac8d76
+L9 [대조 일치] No DRC violations were found
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul56/w/pnr/signoff_hold/aer_tx16_coord_transform_mul1024_signoff_hold.summary.gz
+SHA256: 661ae8bb114ecfb5e08b26e03f47903f90ae9afa6a1efd3449660fe8543dd0f8
+L18 [대조 일치] |           WNS (ns):| -0.000  | -0.000  |  0.083  |
+L19 [대조 일치] |           TNS (ns):| -0.000  |  0.000  |  0.000  |
+L20 [대조 일치] |    Violating Paths:|    1    |    1    |    0    |
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul56/w/pnr/signoff_power.rpt
+SHA256: 44952c82a4a707749c24c987f706da0d1cbd6663f5f48b980ebdf340c5360ddc
+L38 [대조 일치] *	Power Units = 1mW
+L49 [대조 일치] Total Internal Power:        3.48454946 	   59.2227%
+L50 [대조 일치] Total Switching Power:       2.39607134 	   40.7231%
+L51 [대조 일치] Total Leakage Power:         0.00318702 	    0.0542%
+L52 [대조 일치] Total Power:                 5.88380782 
+L60 [대조 일치] Macro                                  0           0           0           0           0 
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul56/w/pnr/signoff_setup/aer_tx16_coord_transform_mul1024_signoff.summary.gz
+SHA256: 12ebf5f8769147022d6bba545f02600194824e2b50acd3bfa7761008fc49e0a3
+L18 [대조 일치] |           WNS (ns):| -0.010  | -0.010  |  0.125  |
+L19 [대조 일치] |           TNS (ns):| -0.010  | -0.010  |  0.000  |
+L20 [대조 일치] |    Violating Paths:|    1    |    1    |    0    |
+L30 [대조 일치] |   max_tran     |    227 (1078)    |   -1.136   |    227 (1078)    |
+L37 [대조 일치] Total number of glitch violations: 0
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul60/w/pnr/drc.rpt
+SHA256: 19e73625db62e7c3bbd11ebfa3ec3b9f908a62a3087edfce9900f10f7fe065d9
+L9 [대조 일치] No DRC violations were found
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul60/w/pnr/signoff_hold/aer_tx16_coord_transform_mul1024_signoff_hold.summary.gz
+SHA256: 965e49cbc201c0b61e6035b87bfdaf81b3e27d5fcd1b2a96aacdd97f75bf3797
+L18 [대조 일치] |           WNS (ns):| -0.006  | -0.006  |  0.081  |
+L19 [대조 일치] |           TNS (ns):| -0.006  | -0.006  |  0.000  |
+L20 [대조 일치] |    Violating Paths:|    1    |    1    |    0    |
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul60/w/pnr/signoff_power.rpt
+SHA256: e2d90e1061b8cdbd020a1054030483d20b279daf9293b092faa98425060f0dd1
+L38 [대조 일치] *	Power Units = 1mW
+L49 [대조 일치] Total Internal Power:        3.19278060 	   58.7472%
+L50 [대조 일치] Total Switching Power:       2.23901659 	   41.1979%
+L51 [대조 일치] Total Leakage Power:         0.00298648 	    0.0550%
+L52 [대조 일치] Total Power:                 5.43478367 
+L60 [대조 일치] Macro                                  0           0           0           0           0 
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul60/w/pnr/signoff_setup/aer_tx16_coord_transform_mul1024_signoff.summary.gz
+SHA256: c57ecbae78df3e898e60b392efe21e290c07a0f22cb531e397ae56ade957b608
+L18 [대조 일치] |           WNS (ns):| -0.036  | -0.036  |  0.449  |
+L19 [대조 일치] |           TNS (ns):| -0.046  | -0.046  |  0.000  |
+L20 [대조 일치] |    Violating Paths:|    3    |    3    |    0    |
+L30 [대조 일치] |   max_tran     |    244 (1416)    |   -0.703   |    244 (1416)    |
+L37 [대조 일치] Total number of glitch violations: 0
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_holdeco8/gatesim.log
+SHA256: 8976c388097737d2d83f50a6ef31d4c99645081b6b7da47530157be06491b090
+L3 timing violations: 24
+L7 		 No. of Pathdelays = 117996  	 No. of Disabled Pathdelays = 0        Annotated = 98.95% (116757/117996) 
+L8 		 No. of Tchecks    = 52030   	 No. of Disabled Tchecks    = 0        Annotated = 97.68% (50822/52030) 
+L9 SIM_MATCH lines=10097
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/gs_pan_B_MAXIMUM_f8.log
+SHA256: 8b6d5574fa9f5f8874475f5249cb0558c97fee7cfcc3c26244879d690e9c67c2
+L1 == pan_B MAXIMUM: RESULT windows 8/8 fp 65/64 (extra fp after the segment = next window, not checked) frames_done 64  mismatches: fp 0 win 0 world_words 0  mem rd 59980 wr 59980  cycles 874117 PASS  tviol=0
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/gs_pan_B_MAX_8ns.log
+SHA256: 661e5663a6cf0d354948390ca68387699ccae81e830b6acc60795d17767cca1a
+L1 == pan_B MAXIMUM: RESULT windows 8/8 fp 65/64 (extra fp after the segment = next window, not checked) frames_done 64  mismatches: fp 0 win 0 world_words 866  mem rd 59980 wr 59980  cycles 870830 FAIL  tviol=0
+
+원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/gs_roll_B_MAXIMUM_f8.log
+SHA256: cce0290b601c63d36ff68383894ae863288ef768b7bac6148fb7491022f2f68e
+L1 == roll_B MAXIMUM: RESULT windows 8/8 fp 33/32 (extra fp after the segment = next window, not checked) frames_done 32  mismatches: fp 0 win 0 world_words 0  mem rd 227803 wr 227803  cycles 4577703 PASS  tviol=0
+
+면적 원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/full_5.0/pnr/area_final3.rpt
+SHA256: 4a1ef6222ce22efefdcb671a6d0614543c9277cb2ff0f6b1bfdbdd2304545a99
+L3 chip_s_full                                                                                            123496          4521228.334
+L8   u_core_u_wr                                  world_writer_F10_NE64                                    22130            70923.618
+L1116   u_est_u_core                                 est_core_SW960_SH720_PW320_NW1200_AW11_REC683_SHQ11      89016          2950895.586
+
+면적 원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_dbg/area_rep_v8.rpt
+SHA256: c74780e0c356367538c900d76132e65e3ce28859f7c871de6c1db54381c4a1f6
+L3 aer_tx16_coord_transform_v1_rg                                            56435           160681.518
+
+면적 원본: /home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_mul50/w/pnr/area.rpt
+SHA256: c771052011ebec79d47487c5fc8245f48781e0b5743056aef2fd8fb066345d35
+L3 aer_tx16_coord_transform_mul1024                           53631           132625.206
+
+검증 완료: 재대조한 기존 인용 행 96개, 불일치 0개. 원문 재실행 결과가 아니며 본문에 표시한 미재감사 항목은 기존 분석 인용으로 한정한다.

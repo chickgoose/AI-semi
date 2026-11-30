@@ -1,0 +1,70 @@
+a2 분담 검토: 공통 좌표변환 정확도 복원
+상태: 기존 자료 대조 결과. 원본 읽기 전용. 새 실험/RTL 실행/EDA/SSH/업로드/공식 제출 없음.
+
+발표용 핵심 문장
+“공통 원호 이동과 동일한 1픽셀 출력 격자에서 RTL 수식을 Python으로 재현한 결과, 현수 Q10 CORDIC의 좌표 RMSE는 0.469552431픽셀, 강희 Q14 ROM은 0.413754004픽셀이었다. 이는 알려진 자세를 주입한 제한된 기하 조건의 결과이며, 전체 시스템·최종 지도·RTL 실측 정확도 순위를 뜻하지 않는다.”
+수치 출처: /home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/summary.json → orbit1024.metrics.h_common_grid1_pixel.rmse 및 g_native_grid1_pixel.rmse.
+상위 결론 출처: /home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt 제5절.
+
+공통 조건과 비교 기준
+출처: /home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/PROTOCOL.txt, compare.py; 같은 디렉터리 summary.json → orbit1024.geometry 및 N_cases.
+1024개 각도 × 4×4 좌표 = 16,384건. 중심 C=512, 반경 R=504, 입력 픽셀 간격 1, FOV [-2,2]², 원점 (0,0), 양의 CCW 회전, θ=2πk/1024. 정답 W=(C,C)+R(cosθ,sinθ)+Rot(θ)(col−1.5,row−1.5). RMSE=sqrt(mean(dx²+dy²)), 최대오차는 2차원 Euclidean 거리. 후보별 사후 정렬·스케일 피팅 없음.
+강희에는 독립 translation 포트가 없어 고정 원호를 공통 지원 범위로 정했다. 현수의 b0는 같은 Q10 CORDIC 계수로 원호와 센서 중심을 반영한 시험 입력이며, 통합 estimator가 그 이동을 추정했다는 증거가 아니다.
+
+발표용 정확한 수치 (픽셀, 표시값은 소수점 아래 9자리 반올림)
+아래 모든 수치의 정확경로: /home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/summary.json → orbit1024.metrics.[표시한 키].rmse 및 .max.
+측정 조건 [키]                                      RMSE          최대
+현수 주 b0, 격자화 전 [h_coherent_pre_grid_pixel]      0.197490988   0.374702240
+강희 출력 반올림 전 [g_q14_pre_grid_pixel]             0.012185751   0.021515915
+현수 공통 격자 [h_common_grid1_pixel]                 0.469552431   1.000430984
+강희 기본 격자 [g_native_grid1_pixel]                  0.413754004   0.707106781
+현수 고정밀 외부 b0, 격자화 전
+ [h_external_ideal_b0_pre_grid_pixel]                 0.001112538   0.003512709
+현수 native 셀 중심 [h_native_grid8_pixel]             3.305783784   5.698512697
+현수 native 셀은 8픽셀, 강희는 1픽셀이다. native 수치끼리 동일 해상도 정확도라고 비교하지 않는다. 현수 고정밀 외부 b0 조건에서는 격자화 전 오차 우열이 반대이므로 “Q14가 언제나 우수하다”는 주장은 금지한다. 이 민감도 결과 역시 실제 estimator 성능이 아니다.
+
+별도 legacy 조건
+출처: /home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/summary.json → legacy256.geometry, N_cases 및 metrics.h_common_grid1_pixel / g_native_grid1_pixel.
+256각도 × 16좌표 = 4,096건, C=32, R=20, 64×64 월드. 공통 격자 RMSE 현수 0.429836366픽셀, 강희 0.429740031픽셀; 최대는 양쪽 0.707106781픽셀. 다른 월드 범위의 별도 조건이므로 주 결과와 합산하지 않는다.
+
+수식·원시 근거 연결
+현수 Xq=b0x+cs·col−sn·row, Yq=b0y+sn·col+cs·row; F=10, signed28 출력. b0x=round_even(C·1024+(R−1.5)cs+1.5sn), b0y=round_even(C·1024+(R−1.5)sn−1.5cs). 계수는 원본 CORDIC의 정수 반복을 재현했으며 이상적인 cos/sin 반올림으로 대체하지 않았다.
+원본 정확경로:
+/home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/code/rtl/xf_b8.sv
+/home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/code/rtl/est_cordic.sv
+adapter 및 재현식: /home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/compare.py
+강희 Tx=2·16384·C+(2R+2col−3)c−(2row−3)s, Ty=2·16384·C+(2R+2col−3)s+(2row−3)c. ROM Q14 계수를 직접 읽고 T/32768을 ties-away 반올림한 후 하위 10비트 출력.
+원본 정확경로:
+/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/coord_transform_rotate2d_1024.v
+/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/coord_transform_cos1024.vh
+/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/coord_transform_sin1024.vh
+주의: multiply RTL 상단에는 legacy 각도/월드 설명이 남아 있다. 주석보다 실제 parameter와 include된 ROM을 기준으로 삼는다.
+
+정합성·버전 확인의 범위
+상위 geometry_report.md와 a2 REPORT.md는 이번 읽기 전용 cmp에서 바이트 동일했다.
+정확경로: /home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/geometry_report.md
+대응경로: /home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/REPORT.md
+기존 checks.json에는 현수 code/job25의 xf_b8, est_cordic, est_core, world_writer 동일, multiply/RMCM 불일치 0건이 기록돼 있다.
+출처: /home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/checks.json 및 mismatches.json.
+기존 version_checks.json에는 ganghee_final LUT가 바이트는 다르지만 CRLF 정규화 후 동일, 양쪽 16,384항 값 불일치 없음, gf_rot1024 multiply/cos/sin 파일 동일이 기록돼 있다. gf_mul50의 src/rtl 부재 때문에 그 물리판 동일성은 확인하지 못했다.
+출처: /home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/version_checks.json.
+
+발표에서 반드시 남길 한계
+- 저장된 입력 격자의 수식 재현이다. off-grid 각도 양자화, 제어 FSM, reset, backpressure, Verilog expression sizing, gate timing을 이 기하 계산이 검증하지 않는다.
+- 동적 장면의 물리 정답·누적 지도 품질·실제 자세 추정 품질을 측정하지 않았다. 원호와 patch 외 임의 이동으로 일반화하지 않는다.
+- 주소 중복은 이벤트 손실이 아니다. 원래 센서 범위와 저장 상태 의미도 다르다.
+- 보고서의 latency/II는 RTL 정적 해석이다. 최종 비교문의 별도 RTL 부하시험과 출처·검증 수준을 분리한다.
+- Python 실행시간/RSS를 하드웨어 처리량/면적으로 사용하지 않는다.
+- 이 결과로 제출 후보 선정이나 실제 제출 완료를 선언하지 않는다.
+한계 출처: /home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/REPORT.md, PROTOCOL.txt 및 compare.py; /home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt 제2·4·5절.
+
+root가 수집할 필수 자료
+/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/ 전체를 구조 그대로 보관 권장. raw_cases.csv는 기본 rg --files에서 보이지 않았으나 실제 파일이 존재하므로 반드시 명시적으로 포함한다. summary.json만으로는 개별 좌표 원시 근거를 복원할 수 없다.
+정확경로 목록과 해시 대조는 동봉 FILES.json 참조. 이 파일은 수집 계획이며 서버에 보관했거나 제출했다는 영수증이 아니다.
+
+이번 복원 작업의 읽기 전용 최종 검증
+원시 CSV의 기존 좌표를 집계하여 주 조건/legacy 조건의 현수·강희 공통 격자 RMSE 및 최대오차가 summary.json과 일치함을 확인했다. 새 입력 생성이나 모델 재실행은 하지 않았다.
+CSV 행수: orbit1024 16,384건, legacy256 4,096건, 합계 20,480건. 저장된 multiply 좌표와 RMCM 좌표의 불일치는 0건.
+출처: /home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/raw_cases.csv 및 summary.json. 검증 상세: /home/chickgoose/projects/a2/results/presentation-recovery-20261030/FILES.json → csv_audit, csv_counts, csv_multiply_rmcm_mismatches.
+기존 두 manifest에 열거된 원본 30개와 보존 사본 30개의 SHA256이 기록값과 모두 일치했다. 원본 미변경을 이번 시점에도 확인했다.
+출처: /home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources_manifest.json 및 followup_sources_manifest.json. 검증 상세: /home/chickgoose/projects/a2/results/presentation-recovery-20261030/FILES.json → source_integrity.

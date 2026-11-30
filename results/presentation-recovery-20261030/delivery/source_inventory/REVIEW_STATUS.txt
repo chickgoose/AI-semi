@@ -1,0 +1,16 @@
+2026-10-29 최신 자료 수집/읽기검토
+
+기존 a2~a9 tmux 8개 작업창 전부 별도 읽기검토 범위 배정.
+a2/a7/a8/a9: codex exec API 429로 작업 실패. Working이라고 보고하지 않음.
+a3/a4/a5/a6: 실제 파일/SSH 읽기 출력 확인. 비대화형 exec라 literal Working 배지는 없음.
+누락 범위(최신 progress 이력, 발표파일, 수집범위, 범위비교)는 root가 직접 확인.
+추가 알고리즘 구현/실험/EDA 실행/팀원 원격 파일 수정 없음.
+
+canonical tmux bootstrap가 삭제된 /tmp의 등록 worktree 222개를 기록된 commit에서 복구했다.
+기존 존재 worktree 10개와 사용자 변경은 보존. 과거 작업을 실행하거나 commit/push하지 않았다.
+
+수집 중 앱 재시작으로 최초 Python 조정 프로세스가 종료되고 rsync 3개가 orphan으로 남았다.
+정확히 해당 rsync PID3141/3148/3242에 SIGINT만 보내 부분파일 보존.
+압축 rsync로 tmux supervisor에서 이어받음. 수집 완료 receipt는 재사용.
+기존 로컬 자료에 병합/삭제하지 않고 server/ 별도 스냅샷에 복사.
+--safe-links로 외부 경로를 가리키는 심볼릭 링크는 건너뛸 수 있으며 최종 검증에 목록 기록.

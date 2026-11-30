@@ -1,0 +1,1068 @@
+2026-10-29T00:08:42+0900
+6b3fd81831ae78297ee7019e4433c559dac7d300 2026-10-28 22:51:54 +0900 progress §232: integrated mul1024 (direct multiplier) RTL verified, P&R 5.2/5.0 ns results
+ D syn/pnr/coord_v1/genus.tcl
+ D syn/pnr/coord_v1/mmmc.tcl
+ D syn/pnr/coord_v1/run.tcl
+?? .metrics
+?? .rs_aiasic26911.tstamp
+?? 1
+?? Q&A/
+?? aer16.vcd
+?? aer_tx16_coord_transform_v1.antenna.lef
+?? aer_tx16_coord_transform_v1_mem.antenna.lef
+?? aer_tx16_hybrid_cluster2_bitmap.antenna.lef
+?? aer_tx16_trad_rowcol_fovea.antenna.lef
+?? aer_tx16_trad_rowcol_fovea_cluster.antenna.lef
+?? aer_tx16_trad_rowcol_fovea_cluster2.antenna.lef
+?? aer_tx16_trad_rowcol_fovea_cluster2_steal_buf.antenna.lef
+?? aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity.antenna.lef
+?? check_dups.py
+?? check_sorted.py
+?? collectGenusLibrary.log
+?? common_traces_robotevt/
+?? common_traces_steal_buf/core_simultaneous_identity.events.jsonl
+?? common_traces_steal_buf/core_simultaneous_identity.manifest.json
+?? common_traces_steal_buf/generation-index.json
+?? common_traces_steal_buf/global_fanin_identity.events.jsonl
+?? common_traces_steal_buf/global_fanin_identity.manifest.json
+?? common_traces_steal_buf/phase_transition_s3501.events.jsonl
+?? common_traces_steal_buf/phase_transition_s3501.manifest.json
+?? common_traces_steal_buf/phase_transition_s3502.events.jsonl
+?? common_traces_steal_buf/phase_transition_s3502.manifest.json
+?? common_traces_steal_buf/shape_b16.events.jsonl
+?? common_traces_steal_buf/shape_b16.manifest.json
+?? common_traces_steal_buf/shape_b4.events.jsonl
+?? common_traces_steal_buf/shape_b4.manifest.json
+?? common_traces_steal_buf/uniform_l1p00_s2001.manifest.json
+?? common_traces_steal_buf/uniform_l1p00_s2002.events.jsonl
+?? common_traces_steal_buf/uniform_l1p00_s2002.manifest.json
+?? common_traces_steal_buf/uniform_l1p00_s2003.events.jsonl
+?? common_traces_steal_buf/uniform_l1p00_s2003.manifest.json
+?? common_traces_steal_buf/uniform_l1p25_s2001.manifest.json
+?? common_traces_steal_buf/uniform_l1p25_s2002.events.jsonl
+?? common_traces_steal_buf/uniform_l1p25_s2002.manifest.json
+?? common_traces_steal_buf/uniform_l1p25_s2003.events.jsonl
+?? common_traces_steal_buf/uniform_l1p25_s2003.manifest.json
+?? common_traces_steal_buf/uniform_l1p50_s2001.manifest.json
+?? common_traces_steal_buf/uniform_l1p50_s2002.events.jsonl
+?? common_traces_steal_buf/uniform_l1p50_s2002.manifest.json
+?? common_traces_steal_buf/uniform_l1p50_s2003.events.jsonl
+?? common_traces_steal_buf/uniform_l1p50_s2003.manifest.json
+?? common_traces_steal_buf/uniform_l2p00_s2001.manifest.json
+?? common_traces_steal_buf/uniform_l2p00_s2002.events.jsonl
+?? common_traces_steal_buf/uniform_l2p00_s2002.manifest.json
+?? common_traces_steal_buf/uniform_l2p00_s2003.events.jsonl
+?? common_traces_steal_buf/uniform_l2p00_s2003.manifest.json
+?? convert_full50.py
+?? diag_cg_off.sh
+?? diag_noclockopt.tcl
+?? diag_pinfix.sh
+?? fv/
+?? ganghee-cluster2-native.f
+?? gen_layout_png.sh
+?? genus.cmd
+?? genus.cmd1
+?? genus.cmd10
+?? genus.cmd100
+?? genus.cmd101
+?? genus.cmd102
+?? genus.cmd103
+?? genus.cmd104
+?? genus.cmd105
+?? genus.cmd106
+?? genus.cmd107
+?? genus.cmd108
+?? genus.cmd109
+?? genus.cmd11
+?? genus.cmd110
+?? genus.cmd111
+?? genus.cmd112
+?? genus.cmd113
+?? genus.cmd114
+?? genus.cmd115
+?? genus.cmd116
+?? genus.cmd117
+?? genus.cmd118
+?? genus.cmd119
+?? genus.cmd12
+?? genus.cmd120
+?? genus.cmd121
+?? genus.cmd122
+?? genus.cmd123
+?? genus.cmd124
+?? genus.cmd125
+?? genus.cmd126
+?? genus.cmd127
+?? genus.cmd128
+?? genus.cmd129
+?? genus.cmd13
+?? genus.cmd130
+?? genus.cmd131
+?? genus.cmd132
+?? genus.cmd133
+?? genus.cmd134
+?? genus.cmd135
+?? genus.cmd136
+?? genus.cmd137
+?? genus.cmd138
+?? genus.cmd139
+?? genus.cmd14
+?? genus.cmd140
+?? genus.cmd15
+?? genus.cmd16
+?? genus.cmd17
+?? genus.cmd18
+?? genus.cmd19
+?? genus.cmd2
+?? genus.cmd20
+?? genus.cmd21
+?? genus.cmd22
+?? genus.cmd23
+?? genus.cmd24
+?? genus.cmd25
+?? genus.cmd26
+?? genus.cmd27
+?? genus.cmd28
+?? genus.cmd29
+?? genus.cmd3
+?? genus.cmd30
+?? genus.cmd31
+?? genus.cmd32
+?? genus.cmd33
+?? genus.cmd34
+?? genus.cmd35
+?? genus.cmd36
+?? genus.cmd37
+?? genus.cmd38
+?? genus.cmd39
+?? genus.cmd4
+?? genus.cmd40
+?? genus.cmd41
+?? genus.cmd42
+?? genus.cmd43
+?? genus.cmd44
+?? genus.cmd45
+?? genus.cmd46
+?? genus.cmd47
+?? genus.cmd48
+?? genus.cmd49
+?? genus.cmd5
+?? genus.cmd50
+?? genus.cmd51
+?? genus.cmd52
+?? genus.cmd53
+?? genus.cmd54
+?? genus.cmd55
+?? genus.cmd56
+?? genus.cmd57
+?? genus.cmd58
+?? genus.cmd59
+?? genus.cmd6
+?? genus.cmd60
+?? genus.cmd61
+?? genus.cmd62
+?? genus.cmd63
+?? genus.cmd64
+?? genus.cmd65
+?? genus.cmd66
+?? genus.cmd67
+?? genus.cmd68
+?? genus.cmd69
+?? genus.cmd7
+?? genus.cmd70
+?? genus.cmd71
+?? genus.cmd72
+?? genus.cmd73
+?? genus.cmd74
+?? genus.cmd75
+?? genus.cmd76
+?? genus.cmd77
+?? genus.cmd78
+?? genus.cmd79
+?? genus.cmd8
+?? genus.cmd80
+?? genus.cmd81
+?? genus.cmd82
+?? genus.cmd83
+?? genus.cmd84
+?? genus.cmd85
+?? genus.cmd86
+?? genus.cmd87
+?? genus.cmd88
+?? genus.cmd89
+?? genus.cmd9
+?? genus.cmd90
+?? genus.cmd91
+?? genus.cmd92
+?? genus.cmd93
+?? genus.cmd94
+?? genus.cmd95
+?? genus.cmd96
+?? genus.cmd97
+?? genus.cmd98
+?? genus.cmd99
+?? genus.log
+?? genus.log1
+?? genus.log10
+?? genus.log100
+?? genus.log101
+?? genus.log102
+?? genus.log103
+?? genus.log104
+?? genus.log105
+?? genus.log106
+?? genus.log107
+?? genus.log108
+?? genus.log109
+?? genus.log11
+?? genus.log110
+?? genus.log111
+?? genus.log112
+?? genus.log113
+?? genus.log114
+?? genus.log115
+?? genus.log116
+?? genus.log117
+?? genus.log118
+?? genus.log119
+?? genus.log12
+?? genus.log120
+?? genus.log121
+?? genus.log122
+?? genus.log123
+?? genus.log124
+?? genus.log125
+?? genus.log126
+?? genus.log127
+?? genus.log128
+?? genus.log129
+?? genus.log13
+?? genus.log130
+?? genus.log131
+?? genus.log132
+?? genus.log133
+?? genus.log134
+?? genus.log135
+?? genus.log136
+?? genus.log137
+?? genus.log138
+?? genus.log139
+?? genus.log14
+?? genus.log140
+?? genus.log15
+?? genus.log16
+?? genus.log17
+?? genus.log18
+?? genus.log19
+?? genus.log2
+?? genus.log20
+?? genus.log21
+?? genus.log22
+?? genus.log23
+?? genus.log24
+?? genus.log25
+?? genus.log26
+?? genus.log27
+?? genus.log28
+?? genus.log29
+?? genus.log3
+?? genus.log30
+?? genus.log31
+?? genus.log32
+?? genus.log33
+?? genus.log34
+?? genus.log35
+?? genus.log36
+?? genus.log37
+?? genus.log38
+?? genus.log39
+?? genus.log4
+?? genus.log40
+?? genus.log41
+?? genus.log42
+?? genus.log43
+?? genus.log44
+?? genus.log45
+?? genus.log46
+?? genus.log47
+?? genus.log48
+?? genus.log49
+?? genus.log5
+?? genus.log50
+?? genus.log51
+?? genus.log52
+?? genus.log53
+?? genus.log54
+?? genus.log55
+?? genus.log56
+?? genus.log57
+?? genus.log58
+?? genus.log59
+?? genus.log6
+?? genus.log60
+?? genus.log61
+?? genus.log62
+?? genus.log63
+?? genus.log64
+?? genus.log65
+?? genus.log66
+?? genus.log67
+?? genus.log68
+?? genus.log69
+?? genus.log7
+?? genus.log70
+?? genus.log71
+?? genus.log72
+?? genus.log73
+?? genus.log74
+?? genus.log75
+?? genus.log76
+?? genus.log77
+?? genus.log78
+?? genus.log79
+?? genus.log8
+?? genus.log80
+?? genus.log81
+?? genus.log82
+?? genus.log83
+?? genus.log84
+?? genus.log85
+?? genus.log86
+?? genus.log87
+?? genus.log88
+?? genus.log89
+?? genus.log9
+?? genus.log90
+?? genus.log91
+?? genus.log92
+?? genus.log93
+?? genus.log94
+?? genus.log95
+?? genus.log96
+?? genus.log97
+?? genus.log98
+?? genus.log99
+?? hybrid3_common_trace_results/
+?? hybrid_common_trace_results/
+?? hybrid_common_trace_results_t1/
+?? hybrid_common_trace_results_t3/
+?? interactive_pin_test.tcl
+?? launch_cluster2_final.sh
+?? launch_cluster2_pnr.sh
+?? n' '=== STATUS TARGETS ==='
+?? pintest.cmd
+?? pintest.log
+?? pintest.logv
+?? power.rpt
+?? render_gds.py
+?? repeat_common_trace_results/
+?? rtl/aer_rate_decoder.v
+?? rtl/aer_tx16_trad_rowcol_fovea_payload.v
+?? rtl_tb_upload/
+?? run_hybrid3_common_trace.sh
+?? run_hybrid_common_trace.sh
+?? run_hybrid_threshold_sweep.sh
+?? run_repeat_common_trace.sh
+?? run_steal_buf_polarity_pnr.sh
+?? scheduling_file.cts.101044
+?? scheduling_file.cts.106253
+?? scheduling_file.cts.11878
+?? scheduling_file.cts.14113
+?? scheduling_file.cts.16802
+?? scheduling_file.cts.169566
+?? scheduling_file.cts.18989
+?? scheduling_file.cts.274486
+?? scheduling_file.cts.277963
+?? scheduling_file.cts.281691
+?? scheduling_file.cts.79351
+?? scheduling_file.cts.87095
+?? scheduling_file.cts.8825
+?? scheduling_file.cts.91866
+?? scheduling_file.cts.97093
+?? shapes_rotation/
+?? streamOut.map
+?? syn/pnr/aer_tx16_trad_rowcol_fovea_pnr_area.rpt
+?? syn/pnr/aer_tx16_trad_rowcol_fovea_pnr_power.rpt
+?? syn/pnr/aer_tx16_trad_rowcol_fovea_pnr_timing.rpt
+?? syn/pnr/coord_v1_mem/DONE
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem.enc
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem.enc.dat/
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem.gds
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem.sdf
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem_antenna.rpt
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem_area.rpt
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem_check_timing.rpt
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem_conn.rpt
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem_drc.rpt
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem_gpower.rpt
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem_gtiming.rpt
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem_hold_timing.rpt
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem_netlist.v
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem_out.sdc
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem_pnr_area.rpt
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem_pnr_power.rpt
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem_setup_timing.rpt
+?? syn/pnr/coord_v1_mem/aer_tx16_coord_transform_v1_mem_wns_setup.rpt
+?? syn/pnr/coord_v1_mem/genus.cmd
+?? syn/pnr/coord_v1_mem/genus.log
+?? syn/pnr/coord_v1_mem/genus.stdout
+?? syn/pnr/coord_v1_mem/innovus.cmd
+?? syn/pnr/coord_v1_mem/innovus.log
+?? syn/pnr/coord_v1_mem/innovus.logv
+?? syn/pnr/coord_v1_mem/innovus.stdout
+?? syn/pnr/diag_bufx2fix/
+?? syn/pnr/diag_cgoff/
+?? syn/pnr/diag_noclockopt/
+?? syn/pnr/innovus.cmd
+?? syn/pnr/innovus.log
+?? syn/pnr/innovus.logv
+?? syn/pnr/innovus2.cmd
+?? syn/pnr/innovus2.log
+?? syn/pnr/innovus2.logv
+?? syn/pnr/innovus3.cmd
+?? syn/pnr/innovus3.log
+?? syn/pnr/innovus3.logv
+?? syn/pnr/innovus4.cmd
+?? syn/pnr/innovus4.log
+?? syn/pnr/innovus4.logv
+?? syn/pnr/innovus5.cmd
+?? syn/pnr/innovus5.log
+?? syn/pnr/innovus5.logv
+?? syn/pnr/innovus6.cmd
+?? syn/pnr/innovus6.log
+?? syn/pnr/innovus6.logv
+?? syn/pnr/innovus6.out
+?? syn/pnr/innovus7.cmd
+?? syn/pnr/innovus7.log
+?? syn/pnr/innovus7.logv
+?? syn/pnr/innovus7.out
+?? syn/pnr/innovus8.cmd
+?? syn/pnr/innovus8.log
+?? syn/pnr/innovus8.logv
+?? syn/pnr/innovus8.out
+?? syn/pnr/resynth/
+?? syn/pnr/resynth_cluster/
+?? syn/pnr/resynth_cluster2/
+?? syn/pnr/resynth_cluster2_final/
+?? syn/pnr/resynth_cluster2_final_sweep.log
+?? syn/pnr/resynth_cluster2_sweep.log
+?? syn/pnr/resynth_cluster_final/
+?? syn/pnr/resynth_fovea_final/
+?? syn/pnr/resynth_hybrid/
+?? syn/pnr/resynth_steal_buf/
+?? syn/pnr/sweep/
+?? syn/pnr/sweep_pnr.out
+?? syn/pnr/sweep_pnr2.out
+?? syn/reports/1
+?? syn/reports/addr_codec16_genus.cmd
+?? syn/reports/addr_codec16_genus.log
+?? syn/reports/addr_codec16_pair_area.rpt
+?? syn/reports/addr_codec16_pair_power.rpt
+?? syn/reports/addr_codec16_pair_timing.rpt
+?? syn/reports/aer_coincidence_filter_area.rpt
+?? syn/reports/aer_coincidence_filter_power.rpt
+?? syn/reports/aer_coincidence_filter_t2_area.rpt
+?? syn/reports/aer_coincidence_filter_t2_power.rpt
+?? syn/reports/aer_coincidence_filter_t2_timing.rpt
+?? syn/reports/aer_coincidence_filter_timing.rpt
+?? syn/reports/aer_rate_decoder_area.rpt
+?? syn/reports/aer_rate_decoder_power.rpt
+?? syn/reports/aer_rate_decoder_timing.rpt
+?? syn/reports/aer_rx16_steal_buf_area.rpt
+?? syn/reports/aer_rx16_steal_buf_power.rpt
+?? syn/reports/aer_rx16_steal_buf_timing.rpt
+?? syn/reports/aer_tx16_adaptive2_parallel_area.rpt
+?? syn/reports/aer_tx16_adaptive2_parallel_gates.rpt
+?? syn/reports/aer_tx16_adaptive2_parallel_netlist.v
+?? syn/reports/aer_tx16_adaptive2_parallel_out.sdc
+?? syn/reports/aer_tx16_adaptive2_parallel_power.rpt
+?? syn/reports/aer_tx16_adaptive2_parallel_timing.rpt
+?? syn/reports/aer_tx16_adaptive_v2_area.rpt
+?? syn/reports/aer_tx16_adaptive_v2_gates.rpt
+?? syn/reports/aer_tx16_adaptive_v2_lite_area.rpt
+?? syn/reports/aer_tx16_adaptive_v2_lite_gates.rpt
+?? syn/reports/aer_tx16_adaptive_v2_lite_netlist.v
+?? syn/reports/aer_tx16_adaptive_v2_lite_out.sdc
+?? syn/reports/aer_tx16_adaptive_v2_lite_power.rpt
+?? syn/reports/aer_tx16_adaptive_v2_lite_timing.rpt
+?? syn/reports/aer_tx16_adaptive_v2_netlist.v
+?? syn/reports/aer_tx16_adaptive_v2_out.sdc
+?? syn/reports/aer_tx16_adaptive_v2_power.rpt
+?? syn/reports/aer_tx16_adaptive_v2_timing.rpt
+?? syn/reports/aer_tx16_area.rpt
+?? syn/reports/aer_tx16_cluster2_repeat_rowtrim_area.rpt
+?? syn/reports/aer_tx16_cluster2_repeat_rowtrim_gates.rpt
+?? syn/reports/aer_tx16_cluster2_repeat_rowtrim_netlist.v
+?? syn/reports/aer_tx16_cluster2_repeat_rowtrim_out.sdc
+?? syn/reports/aer_tx16_cluster2_repeat_rowtrim_power.rpt
+?? syn/reports/aer_tx16_cluster2_repeat_rowtrim_timing.rpt
+?? syn/reports/aer_tx16_cluster2_rowtrim_area.rpt
+?? syn/reports/aer_tx16_cluster2_rowtrim_gates.rpt
+?? syn/reports/aer_tx16_cluster2_rowtrim_netlist.v
+?? syn/reports/aer_tx16_cluster2_rowtrim_out.sdc
+?? syn/reports/aer_tx16_cluster2_rowtrim_power.rpt
+?? syn/reports/aer_tx16_cluster2_rowtrim_timing.rpt
+?? syn/reports/aer_tx16_coord_transform_v1_netlist.v
+?? syn/reports/aer_tx16_coord_transform_v1_out.sdc
+?? syn/reports/aer_tx16_gates.rpt
+?? syn/reports/aer_tx16_hybrid_cluster2_bitmap_area.rpt
+?? syn/reports/aer_tx16_hybrid_cluster2_bitmap_gates.rpt
+?? syn/reports/aer_tx16_hybrid_cluster2_bitmap_netlist.v
+?? syn/reports/aer_tx16_hybrid_cluster2_bitmap_out.sdc
+?? syn/reports/aer_tx16_hybrid_cluster2_bitmap_power.rpt
+?? syn/reports/aer_tx16_hybrid_cluster2_bitmap_timing.rpt
+?? syn/reports/aer_tx16_hybrid_cluster2_buf_bitmap_area.rpt
+?? syn/reports/aer_tx16_hybrid_cluster2_buf_bitmap_gates.rpt
+?? syn/reports/aer_tx16_hybrid_cluster2_buf_bitmap_netlist.v
+?? syn/reports/aer_tx16_hybrid_cluster2_buf_bitmap_out.sdc
+?? syn/reports/aer_tx16_hybrid_cluster2_buf_bitmap_power.rpt
+?? syn/reports/aer_tx16_hybrid_cluster2_buf_bitmap_timing.rpt
+?? syn/reports/aer_tx16_lane4_area.rpt
+?? syn/reports/aer_tx16_lane4_gates.rpt
+?? syn/reports/aer_tx16_lane4_netlist.v
+?? syn/reports/aer_tx16_lane4_out.sdc
+?? syn/reports/aer_tx16_lane4_power.rpt
+?? syn/reports/aer_tx16_lane4_timing.rpt
+?? syn/reports/aer_tx16_naive_area.rpt
+?? syn/reports/aer_tx16_naive_gates.rpt
+?? syn/reports/aer_tx16_naive_netlist.v
+?? syn/reports/aer_tx16_naive_out.sdc
+?? syn/reports/aer_tx16_naive_power.rpt
+?? syn/reports/aer_tx16_naive_timing.rpt
+?? syn/reports/aer_tx16_netlist.v
+?? syn/reports/aer_tx16_out.sdc
+?? syn/reports/aer_tx16_power.rpt
+?? syn/reports/aer_tx16_steal_buf_repeat_area.rpt
+?? syn/reports/aer_tx16_steal_buf_repeat_gates.rpt
+?? syn/reports/aer_tx16_steal_buf_repeat_lean_area.rpt
+?? syn/reports/aer_tx16_steal_buf_repeat_lean_gates.rpt
+?? syn/reports/aer_tx16_steal_buf_repeat_lean_netlist.v
+?? syn/reports/aer_tx16_steal_buf_repeat_lean_out.sdc
+?? syn/reports/aer_tx16_steal_buf_repeat_lean_power.rpt
+?? syn/reports/aer_tx16_steal_buf_repeat_lean_timing.rpt
+?? syn/reports/aer_tx16_steal_buf_repeat_netlist.v
+?? syn/reports/aer_tx16_steal_buf_repeat_out.sdc
+?? syn/reports/aer_tx16_steal_buf_repeat_power.rpt
+?? syn/reports/aer_tx16_steal_buf_repeat_timing.rpt
+?? syn/reports/aer_tx16_tight_area.rpt
+?? syn/reports/aer_tx16_tight_gates.rpt
+?? syn/reports/aer_tx16_tight_netlist.v
+?? syn/reports/aer_tx16_tight_out.sdc
+?? syn/reports/aer_tx16_tight_power.rpt
+?? syn/reports/aer_tx16_tight_timing.rpt
+?? syn/reports/aer_tx16_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cg_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cg_gates.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cg_genus.cmd
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cg_genus.cmd1
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cg_genus.log
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cg_genus.log1
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cg_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cg_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_clean_genus.cmd
+?? syn/reports/aer_tx16_trad_rowcol_fovea_clean_genus.log
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_buf_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_buf_gates.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_buf_netlist.v
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_buf_out.sdc
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_buf_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_buf_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_gates.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_netlist.v
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_out.sdc
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_polarity_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_polarity_gates.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_polarity_netlist.v
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_polarity_out.sdc
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_polarity_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_polarity_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_quarantine_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_quarantine_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_quarantine_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_refractory_r1_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_refractory_r1_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_refractory_r1_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_refractory_r2_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_refractory_r2_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_refractory_r2_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity_gates.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity_netlist.v
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity_out.sdc
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity_v2_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity_v2_gates.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity_v2_netlist.v
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity_v2_out.sdc
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity_v2_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity_v2_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_gates.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_netlist.v
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_out.sdc
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_steal_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster2_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster4_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster4_gates.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster4_netlist.v
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster4_out.sdc
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster4_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster4_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_buf1_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_buf1_gates.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_buf1_netlist.v
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_buf1_out.sdc
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_buf1_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_buf1_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_buf_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_buf_gates.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_buf_netlist.v
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_buf_out.sdc
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_buf_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_buf_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_gates.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_netlist.v
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_out.sdc
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_cluster_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_final_genus.cmd
+?? syn/reports/aer_tx16_trad_rowcol_fovea_final_genus.log
+?? syn/reports/aer_tx16_trad_rowcol_fovea_gates.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_genus.cmd
+?? syn/reports/aer_tx16_trad_rowcol_fovea_genus.log
+?? syn/reports/aer_tx16_trad_rowcol_fovea_high_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_high_gates.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_high_genus.cmd
+?? syn/reports/aer_tx16_trad_rowcol_fovea_high_genus.log
+?? syn/reports/aer_tx16_trad_rowcol_fovea_high_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_high_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_netlist.v
+?? syn/reports/aer_tx16_trad_rowcol_fovea_out.sdc
+?? syn/reports/aer_tx16_trad_rowcol_fovea_payload_1bit_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_payload_1bit_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_payload_1bit_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_payload_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_payload_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_payload_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_revert_genus.cmd
+?? syn/reports/aer_tx16_trad_rowcol_fovea_revert_genus.log
+?? syn/reports/aer_tx16_trad_rowcol_fovea_rwfix2_genus.cmd
+?? syn/reports/aer_tx16_trad_rowcol_fovea_rwfix2_genus.log
+?? syn/reports/aer_tx16_trad_rowcol_fovea_rwfix_genus.cmd
+?? syn/reports/aer_tx16_trad_rowcol_fovea_rwfix_genus.log
+?? syn/reports/aer_tx16_trad_rowcol_fovea_saccsup_area.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_saccsup_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_saccsup_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_timing.rpt
+?? syn/reports/aer_tx16_trad_rowcol_fovea_treearb_genus.cmd
+?? syn/reports/aer_tx16_trad_rowcol_fovea_treearb_genus.log
+?? syn/reports/aer_tx16_trad_rowcol_fovea_treeclean_genus.cmd
+?? syn/reports/aer_tx16_trad_rowcol_fovea_treeclean_genus.log
+?? syn/reports/aer_tx16_trad_rowcol_gates.rpt
+?? syn/reports/aer_tx16_trad_rowcol_netlist.v
+?? syn/reports/aer_tx16_trad_rowcol_out.sdc
+?? syn/reports/aer_tx16_trad_rowcol_power.rpt
+?? syn/reports/aer_tx16_trad_rowcol_timing.rpt
+?? syn/reports/aer_tx16_vcd_power.rpt
+?? syn/reports/aer_tx64_cluster2_tree4_area.rpt
+?? syn/reports/aer_tx64_cluster2_tree4_gates.rpt
+?? syn/reports/aer_tx64_cluster2_tree4_netlist.v
+?? syn/reports/aer_tx64_cluster2_tree4_out.sdc
+?? syn/reports/aer_tx64_cluster2_tree4_power.rpt
+?? syn/reports/aer_tx64_cluster2_tree4_timing.rpt
+?? syn/reports/arbiter4_area.rpt
+?? syn/reports/arbiter4_gates.rpt
+?? syn/reports/arbiter4_greedy_area.rpt
+?? syn/reports/arbiter4_greedy_power.rpt
+?? syn/reports/arbiter4_greedy_timing.rpt
+?? syn/reports/arbiter4_netlist.v
+?? syn/reports/arbiter4_out.sdc
+?? syn/reports/arbiter4_power.rpt
+?? syn/reports/arbiter4_timing.rpt
+?? syn/reports/arbiter4_tree_area.rpt
+?? syn/reports/arbiter4_tree_gates.rpt
+?? syn/reports/arbiter4_tree_genus.cmd
+?? syn/reports/arbiter4_tree_genus.log
+?? syn/reports/arbiter4_tree_netlist.v
+?? syn/reports/arbiter4_tree_out.sdc
+?? syn/reports/arbiter4_tree_power.rpt
+?? syn/reports/arbiter4_tree_timing.rpt
+?? syn/reports/blink_blink.cmd
+?? syn/reports/blink_blink.log
+?? syn/reports/blink_blink_area.rpt
+?? syn/reports/blink_blink_timing.rpt
+?? syn/reports/blink_blink_vcd_power.rpt
+?? syn/reports/blink_blink_vectorless_power.rpt
+?? syn/reports/blink_rg.cmd
+?? syn/reports/blink_rg.log
+?? syn/reports/blink_rg_area.rpt
+?? syn/reports/blink_rg_timing.rpt
+?? syn/reports/blink_rg_vcd_power.rpt
+?? syn/reports/blink_rg_vectorless_power.rpt
+?? syn/reports/blinkdone_blink
+?? syn/reports/blinkdone_rg
+?? syn/reports/cluster2_redundancy_area.rpt
+?? syn/reports/cluster2_redundancy_timing.rpt
+?? syn/reports/cluster2_redundancy_vcd_l15_power.rpt
+?? syn/reports/cluster2_redundancy_vcd_l3_power.rpt
+?? syn/reports/cluster2_vcd_l15_power.rpt
+?? syn/reports/cluster2_vcd_l3_power.rpt
+?? syn/reports/coord_transform_cordic_area.rpt
+?? syn/reports/coord_transform_cordic_gates.rpt
+?? syn/reports/coord_transform_cordic_netlist.v
+?? syn/reports/coord_transform_cordic_out.sdc
+?? syn/reports/coord_transform_cordic_power.rpt
+?? syn/reports/coord_transform_cordic_timing.rpt
+?? syn/reports/coord_transform_rmcm_area.rpt
+?? syn/reports/coord_transform_rmcm_gates.rpt
+?? syn/reports/coord_transform_rmcm_netlist.v
+?? syn/reports/coord_transform_rmcm_out.sdc
+?? syn/reports/coord_transform_rmcm_power.rpt
+?? syn/reports/coord_transform_rmcm_timing.rpt
+?? syn/reports/coord_transform_rotate2d_area.rpt
+?? syn/reports/coord_transform_rotate2d_gates.rpt
+?? syn/reports/coord_transform_rotate2d_netlist.v
+?? syn/reports/coord_transform_rotate2d_out.sdc
+?? syn/reports/coord_transform_rotate2d_power.rpt
+?? syn/reports/coord_transform_rotate2d_timing.rpt
+?? syn/reports/genus_cluster.cmd
+?? syn/reports/genus_cluster.log
+?? syn/reports/genus_cluster2.cmd
+?? syn/reports/genus_cluster2.log
+?? syn/reports/genus_payload.cmd
+?? syn/reports/genus_payload.log
+?? syn/reports/genus_payload1bit.cmd
+?? syn/reports/genus_payload1bit.log
+?? syn/reports/genus_rate_decoder.cmd
+?? syn/reports/genus_rate_decoder.log
+?? syn/reports/rgdone
+?? syn/reports/saccsup_genus.cmd
+?? syn/reports/saccsup_genus.log
+?? syn/reports/steal_buf_vcd_l15_power.rpt
+?? syn/reports/steal_buf_vcd_l3_power.rpt
+?? syn/reports/wmw_base.cmd
+?? syn/reports/wmw_base.log
+?? syn/reports/wmw_c256.cmd
+?? syn/reports/wmw_c256.log
+?? syn/reports/wmw_c64.cmd
+?? syn/reports/wmw_c64.log
+?? syn/reports/wmw_gain_d16_cmp.cmd
+?? syn/reports/wmw_gain_d16_cmp.cmd1
+?? syn/reports/wmw_gain_d16_cmp.log
+?? syn/reports/wmw_gain_d16_cmp.log1
+?? syn/reports/wmw_gain_d16_cmp_area.rpt
+?? syn/reports/wmw_gain_d16_cmp_power.rpt
+?? syn/reports/wmw_gain_d16_cmp_timing.rpt
+?? syn/reports/wmw_gain_d8_cmp.cmd
+?? syn/reports/wmw_gain_d8_cmp.cmd1
+?? syn/reports/wmw_gain_d8_cmp.log
+?? syn/reports/wmw_gain_d8_cmp.log1
+?? syn/reports/wmw_gain_d8_cmp_area.rpt
+?? syn/reports/wmw_gain_d8_cmp_power.rpt
+?? syn/reports/wmw_gain_d8_cmp_timing.rpt
+?? syn/reports/wmw_rg_base.cmd
+?? syn/reports/wmw_rg_base.log
+?? syn/reports/wmw_rg_base_area.rpt
+?? syn/reports/wmw_rg_base_vcd_power.rpt
+?? syn/reports/wmw_rg_base_vectorless_power.rpt
+?? syn/reports/wmw_rg_c256.cmd
+?? syn/reports/wmw_rg_c256.log
+?? syn/reports/wmw_rg_c256_area.rpt
+?? syn/reports/wmw_rg_c256_vcd_power.rpt
+?? syn/reports/wmw_rg_c256_vectorless_power.rpt
+?? syn/reports/wmw_rg_c64.cmd
+?? syn/reports/wmw_rg_c64.log
+?? syn/reports/wmw_rg_c64_area.rpt
+?? syn/reports/wmw_rg_c64_vcd_power.rpt
+?? syn/reports/wmw_rg_c64_vectorless_power.rpt
+?? syn/reports/wmw_top_base_area.rpt
+?? syn/reports/wmw_top_base_vcd_power.rpt
+?? syn/reports/wmw_top_base_vectorless_power.rpt
+?? syn/reports/wmw_top_c256_area.rpt
+?? syn/reports/wmw_top_c256_vcd_power.rpt
+?? syn/reports/wmw_top_c256_vectorless_power.rpt
+?? syn/reports/wmw_top_c64_area.rpt
+?? syn/reports/wmw_top_c64_vcd_power.rpt
+?? syn/reports/wmw_top_c64_vectorless_power.rpt
+?? syn/reports/world_mem_writer_cmp.cmd
+?? syn/reports/world_mem_writer_cmp.cmd1
+?? syn/reports/world_mem_writer_cmp.log
+?? syn/reports/world_mem_writer_cmp.log1
+?? syn/reports/world_mem_writer_cmp_area.rpt
+?? syn/reports/world_mem_writer_cmp_power.rpt
+?? syn/reports/world_mem_writer_cmp_timing.rpt
+?? syn/reports/world_mem_writer_gain_cmp.cmd
+?? syn/reports/world_mem_writer_gain_cmp.cmd1
+?? syn/reports/world_mem_writer_gain_cmp.log
+?? syn/reports/world_mem_writer_gain_cmp.log1
+?? syn/reports/world_mem_writer_gain_cmp_area.rpt
+?? syn/reports/world_mem_writer_gain_cmp_power.rpt
+?? syn/reports/world_mem_writer_gain_cmp_timing.rpt
+?? syn/run_genus_payload.tcl
+?? syn/run_genus_payload1bit.tcl
+?? syn/run_genus_rate_decoder.tcl
+?? syn/sweep/
+?? tatus --porcelain=v1 --untracked-files=no
+?? timingReports/
+?? timing_fidelity_sweep/
+?? xcelium.d/
+?? yn -maxdepth 3 -type f | grep -E '(fovea|cluster2|steal|buf|rx|resynth|summary|result)' | sort | head -300
+2026-10-28 22:27:34.2911713610 53339 /home/aiasic26911/gf_mul56/w/rtl/coord_transform_cos1024.vh
+2026-10-28 22:27:34.2911713610 53339 /home/aiasic26911/gf_mul56/w/rtl/coord_transform_sin1024.vh
+2026-10-28 22:27:34.4221713490 913 /home/aiasic26911/gf_mul56/w/mmmc.tcl
+2026-10-28 23:05:58.5239557420 565600 /home/aiasic26911/gf_mul56/w/genus.out
+2026-10-28 23:05:55.6459560110 563890 /home/aiasic26911/gf_mul56/w/genus.log
+2026-10-28 22:27:53.4611695670 348 /home/aiasic26911/gf_mul56/w/genus.cmd
+2026-10-28 23:05:49.7289565650 822 /home/aiasic26911/gf_mul56/w/syn/area.rpt
+2026-10-28 23:05:50.5439564890 7662 /home/aiasic26911/gf_mul56/w/syn/timing.rpt
+2026-10-28 23:05:52.3669563180 1226 /home/aiasic26911/gf_mul56/w/syn/power.rpt
+2026-10-28 23:05:52.8779562710 7331 /home/aiasic26911/gf_mul56/w/syn/gates.rpt
+2026-10-28 23:05:53.2719562340 4896993 /home/aiasic26911/gf_mul56/w/syn/aer_tx16_coord_transform_mul1024.v
+2026-10-28 23:05:55.5739560180 10485 /home/aiasic26911/gf_mul56/w/syn/aer_tx16_coord_transform_mul1024.sdc
+2026-10-28 23:04:45.0179626210 12557 /home/aiasic26911/gf_mul56/w/.rs_aiasic26911.tstamp
+2026-10-28 23:41:30.9727561980 41 /home/aiasic26911/gf_mul56/w/times.txt
+2026-10-28 23:41:30.0127562880 924360 /home/aiasic26911/gf_mul56/w/innovus.out
+2026-10-28 23:41:28.2147564560 949429 /home/aiasic26911/gf_mul56/w/innovus.log
+2026-10-28 23:41:28.2147564560 3664325 /home/aiasic26911/gf_mul56/w/innovus.logv
+2026-10-28 23:41:23.3477569120 4087 /home/aiasic26911/gf_mul56/w/innovus.cmd
+2026-10-28 23:14:51.2139058960 605 /home/aiasic26911/gf_mul56/w/pnr/place.enc
+2026-10-28 23:30:40.0918171040 605 /home/aiasic26911/gf_mul56/w/pnr/route.enc
+2026-10-28 23:36:47.6137827130 442 /home/aiasic26911/gf_mul56/w/pnr/drc_iter0.rpt
+2026-10-28 23:37:09.9977806190 442 /home/aiasic26911/gf_mul56/w/pnr/drc_iter1.rpt
+2026-10-28 23:37:32.2537785360 442 /home/aiasic26911/gf_mul56/w/pnr/drc_iter2.rpt
+2026-10-28 23:37:55.0737764010 608 /home/aiasic26911/gf_mul56/w/pnr/route2.enc
+2026-10-28 23:39:48.1887658160 59940516 /home/aiasic26911/gf_mul56/w/pnr/aer_tx16_coord_transform_mul1024.spef
+2026-10-28 23:40:26.1407622650 28512 /home/aiasic26911/gf_mul56/w/pnr/setup.rpt
+2026-10-28 23:40:34.8087614540 8851 /home/aiasic26911/gf_mul56/w/pnr/hold.rpt
+2026-10-28 23:40:35.3037614070 255 /home/aiasic26911/gf_mul56/w/pnr/area.rpt
+2026-10-28 23:40:51.8727598570 4376 /home/aiasic26911/gf_mul56/w/pnr/power.rpt
+2026-10-28 23:45:29.6167338670 1235 /home/aiasic26911/gf_mul56/w/pnr/.metrics
+2026-10-28 23:40:53.1317597390 368 /home/aiasic26911/gf_mul56/w/pnr/checkplace.rpt
+2026-10-28 23:40:58.5387592330 437 /home/aiasic26911/gf_mul56/w/pnr/drc.rpt
+2026-10-28 23:41:01.2137589830 595 /home/aiasic26911/gf_mul56/w/pnr/conn.rpt
+2026-10-28 23:41:04.4937586760 361 /home/aiasic26911/gf_mul56/w/pnr/antenna.rpt
+2026-10-28 23:41:19.9977572250 26331703 /home/aiasic26911/gf_mul56/w/pnr/aer_tx16_coord_transform_mul1024.sdf
+2026-10-28 23:41:20.4697571810 7687072 /home/aiasic26911/gf_mul56/w/pnr/aer_tx16_coord_transform_mul1024_pnr.v
+2026-10-28 23:41:20.8667571440 9183273 /home/aiasic26911/gf_mul56/w/pnr/aer_tx16_coord_transform_mul1024_pnr_pg.v
+2026-10-28 23:41:22.1117570270 50824009 /home/aiasic26911/gf_mul56/w/pnr/aer_tx16_coord_transform_mul1024.def
+2026-10-28 23:41:23.0677569380 53282638 /home/aiasic26911/gf_mul56/w/pnr/aer_tx16_coord_transform_mul1024.gds
+2026-10-28 23:41:23.3477569120 236340 /home/aiasic26911/gf_mul56/w/pnr/summary.rpt
+2026-10-28 23:41:27.8337564920 605 /home/aiasic26911/gf_mul56/w/pnr/final.enc
+2026-10-28 23:42:17.2077518720 87730574 /home/aiasic26911/gf_mul56/w/pnr/aer_tx16_coord_transform_mul1024_quantus.spef
+2026-10-28 23:42:18.4317517570 4967 /home/aiasic26911/gf_mul56/w/pnr/aer_tx16_coord_transform_mul1024_quantus.summary
+2026-10-28 23:42:12.9667522680 0 /home/aiasic26911/gf_mul56/w/pnr/aer_tx16_coord_transform_mul1024_quantus.incompletenets
+2026-10-28 23:44:31.0427393480 22481 /home/aiasic26911/gf_mul56/w/pnr/signoff_setup.rpt
+2026-10-28 23:44:54.3217371700 5342 /home/aiasic26911/gf_mul56/w/pnr/signoff_hold.rpt
+2026-10-28 23:45:29.6137338670 4475 /home/aiasic26911/gf_mul56/w/pnr/signoff_power.rpt
+2026-10-28 23:46:18.7567292690 26331714 /home/aiasic26911/gf_mul56/w/pnr/aer_tx16_coord_transform_mul1024_signoff.sdf
+2026-10-28 23:26:58.2958378590 301 /home/aiasic26911/gf_mul56/w/collectGenusLibrary.log
+2026-10-28 23:14:44.0899065620 134717 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS_all.tarpt.gz
+2026-10-28 23:14:44.2179065500 134717 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS_reg2reg.tarpt.gz
+2026-10-28 23:14:44.2669065460 31165 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS_default.tarpt.gz
+2026-10-28 23:14:44.2669065460 266 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS_tdgp_reg2reg_default.tarpt.gz
+2026-10-28 23:14:45.0669064710 287 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS.fanout.gz
+2026-10-28 23:14:45.5629064240 284 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS.tran.gz
+2026-10-28 23:14:45.8839063940 281 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS.cap.gz
+2026-10-28 23:14:46.1699063680 201 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS.length.gz
+2026-10-28 23:14:46.1839063660 511 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS.summary.gz
+2026-10-28 23:22:46.2698614420 143464 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_all.tarpt.gz
+2026-10-28 23:22:46.3948614310 143464 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_reg2reg.tarpt.gz
+2026-10-28 23:22:46.4488614250 40249 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_default.tarpt.gz
+2026-10-28 23:22:46.4498614250 271 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_tdgp_reg2reg_default.tarpt.gz
+2026-10-28 23:22:47.3988613370 295 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS.fanout.gz
+2026-10-28 23:22:47.8988612900 510 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS.tran.gz
+2026-10-28 23:22:48.3218612500 289 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS.cap.gz
+2026-10-28 23:22:48.5828612260 208 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS.length.gz
+2026-10-28 23:22:48.6058612240 524 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS.summary.gz
+2026-10-28 23:22:41.5168618870 23928 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_all_hold.tarpt.gz
+2026-10-28 23:22:41.6018618790 23928 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_reg2reg_hold.tarpt.gz
+2026-10-28 23:22:41.6428618750 12937 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_default_hold.tarpt.gz
+2026-10-28 23:22:41.6438618750 271 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_tdgp_reg2reg_default_hold.tarpt.gz
+2026-10-28 23:22:48.6068612240 520 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_hold.summary.gz
+2026-10-28 23:36:33.3877840450 25307 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_all_hold.tarpt.gz
+2026-10-28 23:36:33.4757840360 25307 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_reg2reg_hold.tarpt.gz
+2026-10-28 23:36:33.5187840320 12325 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_default_hold.tarpt.gz
+2026-10-28 23:36:33.5197840320 272 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_tdgp_reg2reg_default_hold.tarpt.gz
+2026-10-28 23:36:36.5567837480 135575 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_all.tarpt.gz
+2026-10-28 23:36:36.7407837310 140284 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_reg2reg.tarpt.gz
+2026-10-28 23:36:36.8007837250 44947 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_default.tarpt.gz
+2026-10-28 23:36:36.8007837250 271 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_tdgp_reg2reg_default.tarpt.gz
+2026-10-28 23:36:38.1107836030 295 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute.fanout.gz
+2026-10-28 23:36:38.7167835460 3093 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute.tran.gz
+2026-10-28 23:36:39.2517834960 289 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute.cap.gz
+2026-10-28 23:36:39.4887834740 209 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute.length.gz
+2026-10-28 23:36:39.5057834720 522 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute.summary.gz
+2026-10-28 23:36:39.5057834720 528 /home/aiasic26911/gf_mul56/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_hold.summary.gz
+2026-10-28 23:24:37.4018510430 345608 /home/aiasic26911/gf_mul56/w/rc_model.bin
+2026-10-28 23:38:05.4997754250 26926 /home/aiasic26911/gf_mul56/w/qrc_243847_20261028_23:37:55_120.log
+2026-10-28 23:41:04.4937586760 53679 /home/aiasic26911/gf_mul56/w/aer_tx16_coord_transform_mul1024.antenna.lef
+2026-10-28 23:41:30.9837561970 1262 /home/aiasic26911/gf_mul56/w/quantus.ccl
+2026-10-28 23:42:19.1967516850 14028 /home/aiasic26911/gf_mul56/w/quantus.out
+2026-10-28 23:42:19.1967516850 14029 /home/aiasic26911/gf_mul56/w/qrc.log
+2026-10-28 23:46:20.0077291520 49037 /home/aiasic26911/gf_mul56/w/signoff.out
+2026-10-28 23:46:19.1857292280 48430 /home/aiasic26911/gf_mul56/w/signoff.log
+2026-10-28 23:46:19.1857292280 119107 /home/aiasic26911/gf_mul56/w/signoff.logv
+2026-10-28 23:45:29.9947338320 1584 /home/aiasic26911/gf_mul56/w/signoff.cmd
+2026-10-28 22:27:34.2891713610 480 /home/aiasic26911/gf_mul56/flow/README.txt
+2026-10-28 22:27:34.2891713610 178 /home/aiasic26911/gf_mul56/flow/corner.defs
+2026-10-28 22:27:34.2891713610 913 /home/aiasic26911/gf_mul56/flow/mmmc.tcl
+2026-10-28 22:27:34.2891713610 70 /home/aiasic26911/gf_mul56/flow/pvtech.lib
+2026-10-28 22:27:34.2891713610 1038 /home/aiasic26911/gf_mul56/flow/quantus.ccl.tmpl
+2026-10-28 22:27:34.2891713610 844 /home/aiasic26911/gf_mul56/flow/run_flow.sh
+2026-10-28 22:27:34.2891713610 464 /home/aiasic26911/gf_mul56/flow/run_quantus.sh
+2026-10-28 22:27:34.2891713610 366 /home/aiasic26911/gf_mul56/flow/run_signoff.sh
+2026-10-28 22:27:34.2891713610 1078 /home/aiasic26911/gf_mul56/flow/run_sim.sh
+2026-10-28 22:27:34.2891713610 784 /home/aiasic26911/gf_mul56/flow/signoff_sta.tcl
+2026-10-28 22:27:34.2891713610 1825 /home/aiasic26911/gf_mul56/flow/tb_v1_mem.sv
+2026-10-28 22:27:34.2891713610 4255 /home/aiasic26911/gf_mul56/flow/innovus.tcl
+2026-10-28 22:27:34.2891713610 1626 /home/aiasic26911/gf_mul56/flow/genus.tcl
+2026-10-28 22:27:34.2931713610 734 /home/aiasic26911/gf_mul56/run.csh
+2026-10-28 23:46:20.8257290750 136 /home/aiasic26911/gf_mul56/run.log
+2026-10-28 23:46:20.8277290750 0 /home/aiasic26911/gf_mul56/ALL_DONE
+2026-10-28 22:27:34.3091713590 53339 /home/aiasic26911/gf_mul60/w/rtl/coord_transform_cos1024.vh
+2026-10-28 22:27:34.3091713590 53339 /home/aiasic26911/gf_mul60/w/rtl/coord_transform_sin1024.vh
+2026-10-28 22:27:34.4251713490 913 /home/aiasic26911/gf_mul60/w/mmmc.tcl
+2026-10-28 23:05:42.5049572410 564171 /home/aiasic26911/gf_mul60/w/genus.out
+2026-10-28 23:05:39.7689574970 562461 /home/aiasic26911/gf_mul60/w/genus.log
+2026-10-28 22:27:51.4471697560 348 /home/aiasic26911/gf_mul60/w/genus.cmd
+2026-10-28 23:05:34.0069580360 822 /home/aiasic26911/gf_mul60/w/syn/area.rpt
+2026-10-28 23:05:34.8169579610 7661 /home/aiasic26911/gf_mul60/w/syn/timing.rpt
+2026-10-28 23:05:36.5349578000 1226 /home/aiasic26911/gf_mul60/w/syn/power.rpt
+2026-10-28 23:05:37.0339577530 6851 /home/aiasic26911/gf_mul60/w/syn/gates.rpt
+2026-10-28 23:05:37.4449577150 4799956 /home/aiasic26911/gf_mul60/w/syn/aer_tx16_coord_transform_mul1024.v
+2026-10-28 23:05:39.6989575040 10485 /home/aiasic26911/gf_mul60/w/syn/aer_tx16_coord_transform_mul1024.sdc
+2026-10-28 23:04:41.6769629330 12636 /home/aiasic26911/gf_mul60/w/.rs_aiasic26911.tstamp
+2026-10-28 23:40:24.1477624510 41 /home/aiasic26911/gf_mul60/w/times.txt
+2026-10-28 23:40:23.2817625320 907370 /home/aiasic26911/gf_mul60/w/innovus.out
+2026-10-28 23:40:22.0127626510 932439 /home/aiasic26911/gf_mul60/w/innovus.log
+2026-10-28 23:40:22.0127626510 3614644 /home/aiasic26911/gf_mul60/w/innovus.logv
+2026-10-28 23:40:17.3397630880 4087 /home/aiasic26911/gf_mul60/w/innovus.cmd
+2026-10-28 23:13:45.9499120030 605 /home/aiasic26911/gf_mul60/w/pnr/place.enc
+2026-10-28 23:29:28.6928237850 605 /home/aiasic26911/gf_mul60/w/pnr/route.enc
+2026-10-28 23:35:36.9337893270 442 /home/aiasic26911/gf_mul60/w/pnr/drc_iter0.rpt
+2026-10-28 23:35:58.0577873510 442 /home/aiasic26911/gf_mul60/w/pnr/drc_iter1.rpt
+2026-10-28 23:36:19.6607853290 442 /home/aiasic26911/gf_mul60/w/pnr/drc_iter2.rpt
+2026-10-28 23:36:39.2167834990 608 /home/aiasic26911/gf_mul60/w/pnr/route2.enc
+2026-10-28 23:38:42.8947719260 61012768 /home/aiasic26911/gf_mul60/w/pnr/aer_tx16_coord_transform_mul1024.spef
+2026-10-28 23:39:22.4047682290 39686 /home/aiasic26911/gf_mul60/w/pnr/setup.rpt
+2026-10-28 23:39:31.4217673850 8519 /home/aiasic26911/gf_mul60/w/pnr/hold.rpt
+2026-10-28 23:39:31.9097673390 255 /home/aiasic26911/gf_mul60/w/pnr/area.rpt
+2026-10-28 23:39:47.3387658960 4377 /home/aiasic26911/gf_mul60/w/pnr/power.rpt
+2026-10-28 23:44:25.7017398480 1235 /home/aiasic26911/gf_mul60/w/pnr/.metrics
+2026-10-28 23:39:48.5547657820 368 /home/aiasic26911/gf_mul60/w/pnr/checkplace.rpt
+2026-10-28 23:39:53.9387652780 437 /home/aiasic26911/gf_mul60/w/pnr/drc.rpt
+2026-10-28 23:39:56.5357650350 595 /home/aiasic26911/gf_mul60/w/pnr/conn.rpt
+2026-10-28 23:39:59.8177647280 361 /home/aiasic26911/gf_mul60/w/pnr/antenna.rpt
+2026-10-28 23:40:13.9397634060 26316114 /home/aiasic26911/gf_mul60/w/pnr/aer_tx16_coord_transform_mul1024.sdf
+2026-10-28 23:40:14.3287633700 7717264 /home/aiasic26911/gf_mul60/w/pnr/aer_tx16_coord_transform_mul1024_pnr.v
+2026-10-28 23:40:14.7497633310 9209100 /home/aiasic26911/gf_mul60/w/pnr/aer_tx16_coord_transform_mul1024_pnr_pg.v
+2026-10-28 23:40:16.0637632080 51532093 /home/aiasic26911/gf_mul60/w/pnr/aer_tx16_coord_transform_mul1024.def
+2026-10-28 23:40:17.0587631150 54156394 /home/aiasic26911/gf_mul60/w/pnr/aer_tx16_coord_transform_mul1024.gds
+2026-10-28 23:40:17.3397630880 236042 /home/aiasic26911/gf_mul60/w/pnr/summary.rpt
+2026-10-28 23:40:21.6257626870 605 /home/aiasic26911/gf_mul60/w/pnr/final.enc
+2026-10-28 23:41:09.4897582080 91316803 /home/aiasic26911/gf_mul60/w/pnr/aer_tx16_coord_transform_mul1024_quantus.spef
+2026-10-28 23:41:10.3167581310 4967 /home/aiasic26911/gf_mul60/w/pnr/aer_tx16_coord_transform_mul1024_quantus.summary
+2026-10-28 23:41:05.1587586140 0 /home/aiasic26911/gf_mul60/w/pnr/aer_tx16_coord_transform_mul1024_quantus.incompletenets
+2026-10-28 23:43:24.4317455810 24771 /home/aiasic26911/gf_mul60/w/pnr/signoff_setup.rpt
+2026-10-28 23:43:49.1477432680 5237 /home/aiasic26911/gf_mul60/w/pnr/signoff_hold.rpt
+2026-10-28 23:44:25.6987398480 4475 /home/aiasic26911/gf_mul60/w/pnr/signoff_power.rpt
+2026-10-28 23:45:14.9637352380 26316108 /home/aiasic26911/gf_mul60/w/pnr/aer_tx16_coord_transform_mul1024_signoff.sdf
+2026-10-28 23:25:47.2248445090 301 /home/aiasic26911/gf_mul60/w/collectGenusLibrary.log
+2026-10-28 23:13:38.6059126900 128057 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS_all.tarpt.gz
+2026-10-28 23:13:38.7329126780 128057 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS_reg2reg.tarpt.gz
+2026-10-28 23:13:38.7809126740 32131 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS_default.tarpt.gz
+2026-10-28 23:13:38.7819126730 266 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS_tdgp_reg2reg_default.tarpt.gz
+2026-10-28 23:13:39.5659126000 288 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS.fanout.gz
+2026-10-28 23:13:40.0649125530 285 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS.tran.gz
+2026-10-28 23:13:40.3969125220 281 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS.cap.gz
+2026-10-28 23:13:40.6529124980 202 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS.length.gz
+2026-10-28 23:13:40.6669124970 511 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_preCTS.summary.gz
+2026-10-28 23:21:22.7948692530 142537 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_all.tarpt.gz
+2026-10-28 23:21:22.9258692410 142537 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_reg2reg.tarpt.gz
+2026-10-28 23:21:22.9788692360 39430 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_default.tarpt.gz
+2026-10-28 23:21:22.9798692360 271 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_tdgp_reg2reg_default.tarpt.gz
+2026-10-28 23:21:23.9828691420 295 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS.fanout.gz
+2026-10-28 23:21:24.5118690930 291 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS.tran.gz
+2026-10-28 23:21:24.9398690530 288 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS.cap.gz
+2026-10-28 23:21:25.2378690250 208 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS.length.gz
+2026-10-28 23:21:25.2588690230 511 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS.summary.gz
+2026-10-28 23:21:18.2428696790 24324 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_all_hold.tarpt.gz
+2026-10-28 23:21:18.3048696740 24324 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_reg2reg_hold.tarpt.gz
+2026-10-28 23:21:18.3388696700 12563 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_default_hold.tarpt.gz
+2026-10-28 23:21:18.3388696700 271 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_tdgp_reg2reg_default_hold.tarpt.gz
+2026-10-28 23:21:25.2598690230 508 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postCTS_hold.summary.gz
+2026-10-28 23:35:23.9447905430 24834 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_all_hold.tarpt.gz
+2026-10-28 23:35:24.0157905360 24834 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_reg2reg_hold.tarpt.gz
+2026-10-28 23:35:24.0537905330 12955 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_default_hold.tarpt.gz
+2026-10-28 23:35:24.0537905330 272 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_tdgp_reg2reg_default_hold.tarpt.gz
+2026-10-28 23:35:27.0787902490 142912 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_all.tarpt.gz
+2026-10-28 23:35:27.2147902370 143889 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_reg2reg.tarpt.gz
+2026-10-28 23:35:27.2717902310 44310 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_default.tarpt.gz
+2026-10-28 23:35:27.2727902310 273 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_tdgp_reg2reg_default.tarpt.gz
+2026-10-28 23:35:28.4227901240 294 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute.fanout.gz
+2026-10-28 23:35:29.1777900530 2582 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute.tran.gz
+2026-10-28 23:35:29.7137900030 289 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute.cap.gz
+2026-10-28 23:35:29.9897899770 209 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute.length.gz
+2026-10-28 23:35:30.0097899750 523 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute.summary.gz
+2026-10-28 23:35:30.0097899750 528 /home/aiasic26911/gf_mul60/w/timingReports/aer_tx16_coord_transform_mul1024_postRoute_hold.summary.gz
+2026-10-28 23:23:25.3518577850 345608 /home/aiasic26911/gf_mul60/w/rc_model.bin
+2026-10-28 23:36:49.6807825200 26930 /home/aiasic26911/gf_mul60/w/qrc_243773_20261028_23:36:39_678.log
+2026-10-28 23:39:59.8177647280 61886 /home/aiasic26911/gf_mul60/w/aer_tx16_coord_transform_mul1024.antenna.lef
+2026-10-28 23:40:24.1597624500 1262 /home/aiasic26911/gf_mul60/w/quantus.ccl
+2026-10-28 23:41:10.9707580700 14112 /home/aiasic26911/gf_mul60/w/quantus.out
+2026-10-28 23:41:10.9707580700 14113 /home/aiasic26911/gf_mul60/w/qrc.log
+2026-10-28 23:45:16.1847351240 49123 /home/aiasic26911/gf_mul60/w/signoff.out
+2026-10-28 23:45:15.3197352050 48428 /home/aiasic26911/gf_mul60/w/signoff.log
+2026-10-28 23:45:15.3197352050 118935 /home/aiasic26911/gf_mul60/w/signoff.logv
+2026-10-28 23:44:26.2797397940 1584 /home/aiasic26911/gf_mul60/w/signoff.cmd
+2026-10-28 22:27:34.3061713600 480 /home/aiasic26911/gf_mul60/flow/README.txt
+2026-10-28 22:27:34.3061713600 178 /home/aiasic26911/gf_mul60/flow/corner.defs
+2026-10-28 22:27:34.3061713600 913 /home/aiasic26911/gf_mul60/flow/mmmc.tcl
+2026-10-28 22:27:34.3061713600 70 /home/aiasic26911/gf_mul60/flow/pvtech.lib
+2026-10-28 22:27:34.3061713600 1038 /home/aiasic26911/gf_mul60/flow/quantus.ccl.tmpl
+2026-10-28 22:27:34.3061713600 844 /home/aiasic26911/gf_mul60/flow/run_flow.sh
+2026-10-28 22:27:34.3061713600 464 /home/aiasic26911/gf_mul60/flow/run_quantus.sh
+2026-10-28 22:27:34.3061713600 366 /home/aiasic26911/gf_mul60/flow/run_signoff.sh
+2026-10-28 22:27:34.3061713600 1078 /home/aiasic26911/gf_mul60/flow/run_sim.sh
+2026-10-28 22:27:34.3071713600 784 /home/aiasic26911/gf_mul60/flow/signoff_sta.tcl
+2026-10-28 22:27:34.3071713600 1825 /home/aiasic26911/gf_mul60/flow/tb_v1_mem.sv
+2026-10-28 22:27:34.3071713600 4255 /home/aiasic26911/gf_mul60/flow/innovus.tcl
+2026-10-28 22:27:34.3071713600 1626 /home/aiasic26911/gf_mul60/flow/genus.tcl
+2026-10-28 22:27:34.3121713590 734 /home/aiasic26911/gf_mul60/run.csh
+2026-10-28 23:45:16.9247350550 136 /home/aiasic26911/gf_mul60/run.log
+2026-10-28 23:45:16.9267350540 0 /home/aiasic26911/gf_mul60/ALL_DONE
+   PID     ELAPSED COMMAND
+183325 70-01:51:40 csh
+183347 70-01:51:40 bash
+183367 70-01:51:40 grep
+183368 70-01:51:40 head
+253499 64-06:35:22 csh
+253510 64-06:35:22 grep
+281067       05:05 sshd
+281068       05:05 csh
+281079       05:05 rsync
+281206       04:50 sshd
+281208       04:50 csh
+281219       04:50 rsync
+281224       04:45 sshd
+281225       04:45 csh
+281236       04:45 rsync
+282674       00:01 sshd
+282675       00:00 csh
+282690       00:00 ps
+
+STDERR
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html

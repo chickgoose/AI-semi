@@ -1,0 +1,19 @@
+8번 메모리 — 반드시 수정
+SLIDE_CONTENT.json의 8번 슬라이드 items[28].text 및 lines:
+현재: "1,024×1,024×2bit 주소"
+교체: "1,024×1,024셀 × 2bit/셀"
+외부 포트의 주소 개수와 셀당 저장 비트를 구분해야 한다. "외부 배열 P&R 미포함"은 유지. 나머지 저장 용량·표현·동일 저장 FF 면적 및 발표 노트는 PASS.
+근거: /home/chickgoose/projects/a7/results/submission-comparison-20261029/physical_comparison.txt 의 C1 (2,097,152bit는 의도된 외부 저장 용량이며 P&R 저장 배열 미포함).
+
+9번 물리 — PASS
+클록, setup/hold, DRC, transition real nets/glitch, 행동 메모리 모델, ECO8 timing violation 24 및 전체 signoff 미완료 표현이 기존 근거와 일치한다.
+
+15번 PPA — 반드시 수정
+SLIDE_CONTENT.json의 15번 슬라이드 items[11].text 및 lines:
+현재: "전체 면적 (μm²)"
+교체: "셀·매크로 면적 (μm²)"
+해당 보고값은 die/core footprint가 아닌 cell/master area이므로 면적 종류를 명시해야 한다. 숫자, 통합 범위, 전력 모델 누락, 전력 순위 미판정 및 발표 노트는 PASS.
+근거: /home/chickgoose/projects/a7/results/submission-comparison-20261029/physical_comparison.txt 의 단위/새 비교 기준; /home/chickgoose/projects/a7/results/presentation-recovery-20261030/DELIVERY_REVIEW.txt 의 면적 원문 재대조.
+
+QA_KO.txt의 메모리·물리·PPA 관련 답변 9~14 — PASS
+용량·면적 분해·전력 수치·모델 한계·잔여 위반·외부 배열 미포함·조건부 추천이 기존 근거와 일치한다.

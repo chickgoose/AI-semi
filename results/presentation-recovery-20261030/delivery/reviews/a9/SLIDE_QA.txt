@@ -1,0 +1,28 @@
+반드시 수정
+
+1. 슬라이드 10 note 및 QA_KO.txt 6번: 최종 PNG 생성 구성을 확인한 것처럼 단정하지 않는다.
+현재: “이 최종 보정 갤러리는 앞의 깊이 보정 없는 B1 정량 비교와 생성 구성이 다릅니다.” / “FINAL_comparison.png는 다른 최종 보정 구성의 정성 사례입니다.”
+교체: “FINAL_comparison.png는 기존 최종 보정 갤러리의 정성 사례입니다. 정확한 생성 명령·궤적·depth/layer 구성과 B1 평가 결과의 연결은 미확인입니다. B1 정량 점수를 이 그림의 점수로 해석하지 않습니다.”
+슬라이드 10 화면 캡션의 “앞의 B1 정량 평가와 다른 구성”도 “B1 평가와 생성 구성 연결 미확인”으로 교체.
+근거: /home/chickgoose/projects/a3/results/presentation-recovery-20261030/DELIVERY_REVIEW.txt 의 ‘깊이 보정에서 남은 범위’ 및 주 그림 권장 캡션.
+
+2. 슬라이드 8 mul1024 저장 구성: 주소 수와 저장 비트 단위를 구분한다.
+현재: “1,024×1,024×2bit 주소”
+교체: “1,024×1,024 주소 · 각 2bit”
+기존 “외부 배열 P&R 미포함”은 유지.
+근거: /home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/physical_comparison.txt 의 C1: 외부 메모리 필요 용량이며 구현된 world 배열은 없음.
+
+3. QA_KO.txt 15번: SW 검증기에도 로컬 절대경로 의존성이 있음을 명시한다.
+현재: “저장된 projection에서 핵심 정합 수치를 다시 계산하는 검증기를 제공합니다.”
+교체: “저장된 projection의 핵심 정합 수치를 재계산한 원본 검증 코드를 제공합니다. 이 코드에는 원래 a3/a4 절대경로와 a3의 COMPARISON.json 의존성이 있어, 다른 환경에서 실행하려면 보관 경로 매핑이 필요합니다.”
+나머지 RTL/EDA 외부 의존성 한계는 유지.
+근거: /home/chickgoose/projects/a1/results/presentation-recovery-20261030/delivery/evidence/a1/verify_final_quality.py 의 G/H 및 reference 경로. 검토 시점 delivery에서 별도 이식 검증기는 확인하지 못함. 원본 코드는 실행하지 않았음.
+
+4. 슬라이드 12 note: 서버 보관·해시 확인은 실제 전달 receipt 확보 전에는 예정으로 표시한다.
+현재: “서버에는 발표 묶음과 기존 수집본의 전체 일반 파일을 보관하고 파일 해시로 확인합니다.”
+전달 검증 전 교체: “서버 보관 대상은 발표 묶음과 기존 수집본의 전체 일반 파일이며, 실제 전달 완료 여부와 원격 해시 확인 결과는 전달 기록으로 별도 명시합니다.”
+완료 후에는 root가 실제 원격 경로·검증 receipt를 근거로 완료형으로 갱신 가능. SOURCE_SNAPSHOT_MANIFEST.json 및 로컬 inventory receipt만으로 원격 보관 완료를 증명할 수 없음.
+근거: /home/chickgoose/projects/a1/results/presentation-recovery-20261030/delivery/SLIDE_CONTENT.json 의 슬라이드 12 source/note. 이번 읽기 전용 검토에서는 원격 전달 완료 증거를 확인하지 않았음.
+
+PASS — 슬라이드 16 Q&A의 다섯 핵심 답변은 기존 조건부 결론과 일치한다. B1 중앙값/p95 분리, 통합 범위와 signoff 구별, 최종 depth 미완료, native overrun 존재, 목표에 따른 조건부 선택을 유지한다. QA_KO.txt에는 1~15번만 있으며 ‘16번’은 슬라이드 16의 Q&A로 검토했다.
+근거: /home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt; /home/chickgoose/projects/a1/results/submission-comparison-20261029/QUALITY_FINAL_VERIFIED.json; /home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/physical_comparison.txt.

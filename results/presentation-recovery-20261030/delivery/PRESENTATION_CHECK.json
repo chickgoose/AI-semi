@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "slides": 16,
+  "main_slides": 12,
+  "appendix_slides": 4,
+  "planned_seconds": 600,
+  "pptx_text_matches_layout": true,
+  "notes_present": true,
+  "all_shapes_inside_slide": true,
+  "pdf_pages_rendered": 16,
+  "pdf_missing_character_replacement": false,
+  "rendering_note": "PDF and editable PPTX share measured layout. PDF visually inspected; PPTX XML/text/shape bounds checked, not rendered with Microsoft PowerPoint."
+}

@@ -1,0 +1,5807 @@
+[
+  {
+    "title": "이벤트를 넓은 공간의 지도로",
+    "kicker": "DESIGN / EVIDENCE / COMPARISON",
+    "source": "",
+    "seconds": 25,
+    "note": "안녕하세요. AI-SEMI 경진대회 팀 REDRED입니다. 저희는 제한된 센서 시야에서 들어오는 이벤트를 공간 좌표로 옮겨 더 넓은 지도로 누적하는 구조를 다뤘습니다. 오늘은 두 구현의 설계 범위와 실제 검증 결과를 비교하겠습니다. 소프트웨어 지도, RTL 처리, 물리 구현은 서로 다른 증거이므로 구분해서 설명하겠습니다.",
+    "dark": true,
+    "items": [
+      {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 960,
+        "h": 540,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 50,
+        "w": 48,
+        "h": 5,
+        "color": "32B6BC",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "TEAM REDRED",
+        "lines": [
+          "TEAM REDRED"
+        ],
+        "x": 40,
+        "y": 78,
+        "w": 800,
+        "h": 35,
+        "size": 18,
+        "color": "61D1D5",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "이벤트를\n넓은 공간의 지도로",
+        "lines": [
+          "이벤트를",
+          "넓은 공간의 지도로"
+        ],
+        "x": 40,
+        "y": 145,
+        "w": 830,
+        "h": 150,
+        "size": 43,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "좌표변환 · 저장 구조 · 실제 구현 비교",
+        "lines": [
+          "좌표변환 · 저장 구조 · 실제 구현 비교"
+        ],
+        "x": 43,
+        "y": 315,
+        "w": 830,
+        "h": 40,
+        "size": 23,
+        "color": "CBD9E6",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "현수 C/K8 · final3  |  강희 B1 · v1_rg · mul1024",
+        "lines": [
+          "현수 C/K8 · final3  |  강희 B1 · v1_rg · mul1024"
+        ],
+        "x": 43,
+        "y": 385,
+        "w": 850,
+        "h": 30,
+        "size": 16,
+        "color": "CBD9E6",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "10분 발표  ·  비교 결과 기반  ·  2026.10.30",
+        "lines": [
+          "10분 발표  ·  비교 결과 기반  ·  2026.10.30"
+        ],
+        "x": 43,
+        "y": 445,
+        "w": 850,
+        "h": 24,
+        "size": 13,
+        "color": "AFC1D2",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29",
+        "lines": [
+          "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29"
+        ],
+        "x": 40,
+        "y": 510,
+        "w": 700,
+        "h": 18,
+        "size": 9,
+        "color": "AFC1D2",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "01",
+        "lines": [
+          "01"
+        ],
+        "x": 890,
+        "y": 507,
+        "w": 35,
+        "h": 20,
+        "size": 12,
+        "color": "AFC1D2",
+        "bold": true
+      }
+    ]
+  },
+  {
+    "title": "좁은 센서 시야를 공간 메모리로 확장한다",
+    "kicker": "01  설계 목표",
+    "source": "evidence/a1/FINAL_COMPARISON_KO.txt §6–7",
+    "seconds": 50,
+    "note": "입력 이벤트는 센서 좌표와 극성을 가집니다. 센서가 고정된 위치에서 방향만 바꾸면 같은 물체도 다른 센서 좌표에 나타나므로 자세 정보를 이용해 공간 좌표로 변환하고 누적해야 합니다. 현수 구현은 센서 입력부터 내부 자세 추정과 메모리까지 연결한 통합 범위가 강점입니다. 강희 v1_rg는 작은 입력에서 더 많은 독립 저장 셀로 확장하는 회로를 보여줍니다. 넓은 공간을 표현하는 것과 독립 저장 셀 수가 늘어나는 것은 다른 조건입니다. 이 차이를 과제 대응에서 명확히 밝힙니다.",
+    "dark": false,
+    "items": [
+      {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 960,
+        "h": 540,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "01  설계 목표",
+        "lines": [
+          "01  설계 목표"
+        ],
+        "x": 40,
+        "y": 24,
+        "w": 850,
+        "h": 18,
+        "size": 10,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "좁은 센서 시야를 공간 메모리로 확장한다",
+        "lines": [
+          "좁은 센서 시야를 공간 메모리로 확장한다"
+        ],
+        "x": 40,
+        "y": 55,
+        "w": 880,
+        "h": 55,
+        "size": 27,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 119,
+        "w": 880,
+        "h": 2,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 163,
+        "w": 190,
+        "h": 186,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 163,
+        "w": 4,
+        "h": 186,
+        "color": "087F8C",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "이벤트 입력",
+        "lines": [
+          "이벤트 입력"
+        ],
+        "x": 58,
+        "y": 179,
+        "w": 154,
+        "h": 52,
+        "size": 18,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "센서 좌표 · 극성\n시간 순서",
+        "lines": [
+          "센서 좌표 · 극성",
+          "시간 순서"
+        ],
+        "x": 58,
+        "y": 238,
+        "w": 154,
+        "h": 99,
+        "size": 15,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 270,
+        "y": 163,
+        "w": 190,
+        "h": 186,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "rect",
+        "x": 270,
+        "y": 163,
+        "w": 4,
+        "h": 186,
+        "color": "087F8C",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "자세 / 좌표변환",
+        "lines": [
+          "자세 / 좌표변환"
+        ],
+        "x": 288,
+        "y": 179,
+        "w": 154,
+        "h": 52,
+        "size": 18,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "고정 위치의 회전 반영\n공간 주소 생성",
+        "lines": [
+          "고정 위치의 회전 반영",
+          "공간 주소 생성"
+        ],
+        "x": 288,
+        "y": 238,
+        "w": 154,
+        "h": 99,
+        "size": 15,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 500,
+        "y": 163,
+        "w": 190,
+        "h": 186,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "rect",
+        "x": 500,
+        "y": 163,
+        "w": 4,
+        "h": 186,
+        "color": "087F8C",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "저장 / 갱신",
+        "lines": [
+          "저장 / 갱신"
+        ],
+        "x": 518,
+        "y": 179,
+        "w": 154,
+        "h": 52,
+        "size": 18,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "충돌 · 버퍼 처리\n메모리 상태 누적",
+        "lines": [
+          "충돌 · 버퍼 처리",
+          "메모리 상태 누적"
+        ],
+        "x": 518,
+        "y": 238,
+        "w": 154,
+        "h": 99,
+        "size": 15,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 730,
+        "y": 163,
+        "w": 190,
+        "h": 186,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "rect",
+        "x": 730,
+        "y": 163,
+        "w": 4,
+        "h": 186,
+        "color": "087F8C",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "지도 출력",
+        "lines": [
+          "지도 출력"
+        ],
+        "x": 748,
+        "y": 179,
+        "w": 154,
+        "h": 52,
+        "size": 18,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "넓은 공간 표현\n독립 셀 수 확인",
+        "lines": [
+          "넓은 공간 표현",
+          "독립 셀 수 확인"
+        ],
+        "x": 748,
+        "y": 238,
+        "w": 154,
+        "h": 99,
+        "size": 15,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "→",
+        "lines": [
+          "→"
+        ],
+        "x": 238,
+        "y": 238,
+        "w": 26,
+        "h": 35,
+        "size": 23,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "→",
+        "lines": [
+          "→"
+        ],
+        "x": 468,
+        "y": 238,
+        "w": 26,
+        "h": 35,
+        "size": 23,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "→",
+        "lines": [
+          "→"
+        ],
+        "x": 698,
+        "y": 238,
+        "w": 26,
+        "h": 35,
+        "size": 23,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "구현의 핵심 질문",
+        "lines": [
+          "구현의 핵심 질문"
+        ],
+        "x": 40,
+        "y": 380,
+        "w": 250,
+        "h": 30,
+        "size": 18,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "얼마나 정확하게 옮기는가?  ·  얼마나 받아들이는가?  ·  무엇을 실제로 저장하는가?",
+        "lines": [
+          "얼마나 정확하게 옮기는가?  ·  얼마나 받아들이는가?  ·  무엇을 실제로 저장하는가?"
+        ],
+        "x": 40,
+        "y": 415,
+        "w": 880,
+        "h": 50,
+        "size": 18,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29",
+        "lines": [
+          "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29"
+        ],
+        "x": 40,
+        "y": 510,
+        "w": 700,
+        "h": 18,
+        "size": 9,
+        "color": "52677B",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "02",
+        "lines": [
+          "02"
+        ],
+        "x": 890,
+        "y": 507,
+        "w": 35,
+        "h": 20,
+        "size": 12,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "근거  evidence/a1/FINAL_COMPARISON_KO.txt §6–7",
+        "lines": [
+          "근거  evidence/a1/FINAL_COMPARISON_KO.txt §6–7"
+        ],
+        "x": 40,
+        "y": 490,
+        "w": 875,
+        "h": 17,
+        "size": 8,
+        "color": "52677B",
+        "bold": false
+      }
+    ]
+  },
+  {
+    "title": "비교에 사용한 버전을 먼저 고정했다",
+    "kicker": "02  후보와 검증 경계",
+    "source": "evidence/a1/FINAL_COMPARISON_KO.txt §2",
+    "seconds": 45,
+    "note": "이름이 비슷해도 동일한 결과물은 아닙니다. 소프트웨어의 현수 C/K8은 저장된 자세를 전체 입력에 적용한 파생 재생이며, 강희 B1은 깊이 보정이 없는 경로입니다. 공통 RTL 시험은 양쪽에 알려진 자세를 주입해 변환 이후 경로를 비교했습니다. 물리 결과는 현수 final3와 강희 v1_rg ECO8을 별도로 봅니다. 강희 mul1024는 다른 회로이고 외부 저장 배열이 포함되지 않습니다. 뒤에서 보여드리는 소프트웨어 그림을 특정 칩의 출력처럼 연결하지 않았습니다.",
+    "dark": false,
+    "items": [
+      {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 960,
+        "h": 540,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "02  후보와 검증 경계",
+        "lines": [
+          "02  후보와 검증 경계"
+        ],
+        "x": 40,
+        "y": 24,
+        "w": 850,
+        "h": 18,
+        "size": 10,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "비교에 사용한 버전을 먼저 고정했다",
+        "lines": [
+          "비교에 사용한 버전을 먼저 고정했다"
+        ],
+        "x": 40,
+        "y": 55,
+        "w": 880,
+        "h": 55,
+        "size": 27,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 119,
+        "w": 880,
+        "h": 2,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 150,
+        "w": 155,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "증거 층",
+        "lines": [
+          "증거 층"
+        ],
+        "x": 52,
+        "y": 160,
+        "w": 131,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 195,
+        "y": 150,
+        "w": 350,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "현수",
+        "lines": [
+          "현수"
+        ],
+        "x": 207,
+        "y": 160,
+        "w": 326,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 545,
+        "y": 150,
+        "w": 375,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "강희",
+        "lines": [
+          "강희"
+        ],
+        "x": 557,
+        "y": 160,
+        "w": 351,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 190,
+        "w": 155,
+        "h": 56,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "SW 정합",
+        "lines": [
+          "SW 정합"
+        ],
+        "x": 52,
+        "y": 201,
+        "w": 131,
+        "h": 42,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 195,
+        "y": 190,
+        "w": 350,
+        "h": 56,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "C/K8 파생 전체 재생",
+        "lines": [
+          "C/K8 파생 전체 재생"
+        ],
+        "x": 207,
+        "y": 201,
+        "w": 326,
+        "h": 42,
+        "size": 16,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 545,
+        "y": 190,
+        "w": 375,
+        "h": 56,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "document_current_B1",
+        "lines": [
+          "document_current_B1"
+        ],
+        "x": 557,
+        "y": 201,
+        "w": 351,
+        "h": 42,
+        "size": 16,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 246,
+        "w": 155,
+        "h": 56,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "공통 RTL",
+        "lines": [
+          "공통 RTL"
+        ],
+        "x": 52,
+        "y": 257,
+        "w": 131,
+        "h": 42,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 195,
+        "y": 246,
+        "w": 350,
+        "h": 56,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "chip_s_core 변환·writer",
+        "lines": [
+          "chip_s_core 변환·writer"
+        ],
+        "x": 207,
+        "y": 257,
+        "w": 326,
+        "h": 42,
+        "size": 16,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 545,
+        "y": 246,
+        "w": 375,
+        "h": 56,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "mul1024 외부 write 포트",
+        "lines": [
+          "mul1024 외부 write 포트"
+        ],
+        "x": 557,
+        "y": 257,
+        "w": 351,
+        "h": 42,
+        "size": 16,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 302,
+        "w": 155,
+        "h": 56,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "물리 구현",
+        "lines": [
+          "물리 구현"
+        ],
+        "x": 52,
+        "y": 313,
+        "w": 131,
+        "h": 42,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 195,
+        "y": 302,
+        "w": 350,
+        "h": 56,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "final3 / 내부 추정·메모리",
+        "lines": [
+          "final3 / 내부 추정·메모리"
+        ],
+        "x": 207,
+        "y": 313,
+        "w": 326,
+        "h": 42,
+        "size": 16,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 545,
+        "y": 302,
+        "w": 375,
+        "h": 56,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "v1_rg ECO8 / 작은 world",
+        "lines": [
+          "v1_rg ECO8 / 작은 world"
+        ],
+        "x": 557,
+        "y": 313,
+        "w": 351,
+        "h": 42,
+        "size": 16,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 358,
+        "w": 155,
+        "h": 56,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "별도 정성 데모",
+        "lines": [
+          "별도 정성 데모"
+        ],
+        "x": 52,
+        "y": 369,
+        "w": 131,
+        "h": 42,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 195,
+        "y": 358,
+        "w": 350,
+        "h": 56,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "이번 정량표와 구분",
+        "lines": [
+          "이번 정량표와 구분"
+        ],
+        "x": 207,
+        "y": 369,
+        "w": 326,
+        "h": 42,
+        "size": 16,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 545,
+        "y": 358,
+        "w": 375,
+        "h": 56,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "최종 보정 SW 지도",
+        "lines": [
+          "최종 보정 SW 지도"
+        ],
+        "x": 557,
+        "y": 369,
+        "w": 351,
+        "h": 42,
+        "size": 16,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 432,
+        "w": 880,
+        "h": 45,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "text",
+        "text": "SW 수치, RTL 처리량, 물리판의 결과를 하나의 칩 성능으로 합산하지 않았다.",
+        "lines": [
+          "SW 수치, RTL 처리량, 물리판의 결과를 하나의 칩 성능으로 합산하지 않았다."
+        ],
+        "x": 55,
+        "y": 443,
+        "w": 850,
+        "h": 30,
+        "size": 14,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29",
+        "lines": [
+          "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29"
+        ],
+        "x": 40,
+        "y": 510,
+        "w": 700,
+        "h": 18,
+        "size": 9,
+        "color": "52677B",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "03",
+        "lines": [
+          "03"
+        ],
+        "x": 890,
+        "y": 507,
+        "w": 35,
+        "h": 20,
+        "size": 12,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "근거  evidence/a1/FINAL_COMPARISON_KO.txt §2",
+        "lines": [
+          "근거  evidence/a1/FINAL_COMPARISON_KO.txt §2"
+        ],
+        "x": 40,
+        "y": 490,
+        "w": 875,
+        "h": 17,
+        "size": 8,
+        "color": "52677B",
+        "bold": false
+      }
+    ]
+  },
+  {
+    "title": "동일 조건을 만들 수 있는 범위에서 비교했다",
+    "kicker": "03  공통 평가 기준",
+    "source": "evidence/a1/PROTOCOL_KO.txt; evidence/a1/FINAL_COMPARISON_KO.txt",
+    "seconds": 40,
+    "note": "정합은 같은 특징 대응점에 대한 중앙값, 큰 오차를 보는 p95, 4픽셀 이내 비율로 나눴습니다. 4픽셀은 이번 개발용 기준이며 공식 합격선은 아닙니다. RTL은 같은 클록과 제공 이벤트를 사용하고 수락 수, 처리 수, 지연을 따로 세었습니다. 좌표변환은 동일 원호와 1픽셀 출력 격자에서 원본 RTL 수식을 재현했습니다. 자원은 같은 저장 비트만 직접 비교했습니다. 서로 다른 조건의 전체 면적과 전력으로 우승자를 만들지 않았습니다.",
+    "dark": false,
+    "items": [
+      {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 960,
+        "h": 540,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "03  공통 평가 기준",
+        "lines": [
+          "03  공통 평가 기준"
+        ],
+        "x": 40,
+        "y": 24,
+        "w": 850,
+        "h": 18,
+        "size": 10,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "동일 조건을 만들 수 있는 범위에서 비교했다",
+        "lines": [
+          "동일 조건을 만들 수 있는 범위에서 비교했다"
+        ],
+        "x": 40,
+        "y": 55,
+        "w": 880,
+        "h": 55,
+        "size": 27,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 119,
+        "w": 880,
+        "h": 2,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 153,
+        "w": 425,
+        "h": 126,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 153,
+        "w": 4,
+        "h": 126,
+        "color": "087F8C",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "정합 일관성",
+        "lines": [
+          "정합 일관성"
+        ],
+        "x": 58,
+        "y": 169,
+        "w": 389,
+        "h": 52,
+        "size": 18,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "같은 대응점 · median / p95 · 4px 이내",
+        "lines": [
+          "같은 대응점 · median / p95 · 4px 이내"
+        ],
+        "x": 58,
+        "y": 228,
+        "w": 389,
+        "h": 39,
+        "size": 15,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 495,
+        "y": 153,
+        "w": 425,
+        "h": 126,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "rect",
+        "x": 495,
+        "y": 153,
+        "w": 4,
+        "h": 126,
+        "color": "C95138",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "RTL 처리",
+        "lines": [
+          "RTL 처리"
+        ],
+        "x": 513,
+        "y": 169,
+        "w": 389,
+        "h": 52,
+        "size": 18,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "8ns 클록 · 제공 / 수락 / 출력 · 지연",
+        "lines": [
+          "8ns 클록 · 제공 / 수락 / 출력 · 지연"
+        ],
+        "x": 513,
+        "y": 228,
+        "w": 389,
+        "h": 39,
+        "size": 15,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 302,
+        "w": 425,
+        "h": 126,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 302,
+        "w": 4,
+        "h": 126,
+        "color": "087F8C",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "좌표변환",
+        "lines": [
+          "좌표변환"
+        ],
+        "x": 58,
+        "y": 318,
+        "w": 389,
+        "h": 52,
+        "size": 18,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "동일 원호 · 1px 격자 · RTL 수식 재현",
+        "lines": [
+          "동일 원호 · 1px 격자 · RTL 수식 재현"
+        ],
+        "x": 58,
+        "y": 377,
+        "w": 389,
+        "h": 39,
+        "size": 15,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 495,
+        "y": 302,
+        "w": 425,
+        "h": 126,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "rect",
+        "x": 495,
+        "y": 302,
+        "w": 4,
+        "h": 126,
+        "color": "C95138",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "자원과 물리",
+        "lines": [
+          "자원과 물리"
+        ],
+        "x": 513,
+        "y": 318,
+        "w": 389,
+        "h": 52,
+        "size": 18,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "동일 8,192bit 저장 FF · 나머지 범위 분리",
+        "lines": [
+          "동일 8,192bit 저장 FF · 나머지 범위 분리"
+        ],
+        "x": 513,
+        "y": 377,
+        "w": 389,
+        "h": 39,
+        "size": 15,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 442,
+        "w": 880,
+        "h": 45,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "text",
+        "text": "공통 비교와 각 회로의 native 시험은 별도의 증거로 보존했다.",
+        "lines": [
+          "공통 비교와 각 회로의 native 시험은 별도의 증거로 보존했다."
+        ],
+        "x": 55,
+        "y": 453,
+        "w": 850,
+        "h": 30,
+        "size": 14,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29",
+        "lines": [
+          "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29"
+        ],
+        "x": 40,
+        "y": 510,
+        "w": 700,
+        "h": 18,
+        "size": 9,
+        "color": "52677B",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "04",
+        "lines": [
+          "04"
+        ],
+        "x": 890,
+        "y": 507,
+        "w": 35,
+        "h": 20,
+        "size": 12,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "근거  evidence/a1/PROTOCOL_KO.txt; evidence/a1/FINAL_COMPARISON_KO.txt",
+        "lines": [
+          "근거  evidence/a1/PROTOCOL_KO.txt; evidence/a1/FINAL_COMPARISON_KO.txt"
+        ],
+        "x": 40,
+        "y": 490,
+        "w": 875,
+        "h": 17,
+        "size": 8,
+        "color": "52677B",
+        "bold": false
+      }
+    ]
+  },
+  {
+    "title": "일반적인 잔차와 큰 잔차에서 우열이 갈린다",
+    "kicker": "04  Sep22 소프트웨어 정합",
+    "source": "evidence/a1/QUALITY_FINAL_VERIFIED.json; reviews/a5/DELIVERY_REVIEW.txt",
+    "seconds": 65,
+    "note": "Sep22의 같은 대응점 7만763쌍을 비교했습니다. 강희 B1의 중앙값은 약 2.579픽셀로 현수의 2.798픽셀보다 작고, 4픽셀 이내 비율도 높았습니다. 반면 p95는 현수 약 15.207픽셀, 강희 약 17.680픽셀로 현수가 큰 잔차를 더 억제했습니다. 따라서 한쪽이 모든 정합 성능에서 우수하다고 말할 수 없습니다. 전체 고정 표본 7만1097쌍 중 시간 대응이 불명확한 334쌍은 양쪽 공통 비교에서 제외했습니다. 이것은 회로의 이벤트 손실이 아닙니다. 이 지표는 물리 정답 오차가 아닌 특징 정합의 일관성입니다.",
+    "dark": false,
+    "items": [
+      {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 960,
+        "h": 540,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "04  SEP22 소프트웨어 정합",
+        "lines": [
+          "04  SEP22 소프트웨어 정합"
+        ],
+        "x": 40,
+        "y": 24,
+        "w": 850,
+        "h": 18,
+        "size": 10,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "일반적인 잔차와 큰 잔차에서 우열이 갈린다",
+        "lines": [
+          "일반적인 잔차와 큰 잔차에서 우열이 갈린다"
+        ],
+        "x": 40,
+        "y": 55,
+        "w": 880,
+        "h": 55,
+        "size": 27,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 119,
+        "w": 880,
+        "h": 2,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 155,
+        "w": 280,
+        "h": 220,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "text",
+        "text": "중앙값 잔차 ↓",
+        "lines": [
+          "중앙값 잔차 ↓"
+        ],
+        "x": 58,
+        "y": 172,
+        "w": 245,
+        "h": 32,
+        "size": 18,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "현수",
+        "lines": [
+          "현수"
+        ],
+        "x": 58,
+        "y": 216,
+        "w": 45,
+        "h": 24,
+        "size": 12,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 110,
+        "y": 238,
+        "w": 170,
+        "h": 10,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 110,
+        "y": 238,
+        "w": 118.90642830017673,
+        "h": 10,
+        "color": "087F8C",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "2.798 px",
+        "lines": [
+          "2.798 px"
+        ],
+        "x": 110,
+        "y": 214,
+        "w": 190,
+        "h": 26,
+        "size": 17,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "강희",
+        "lines": [
+          "강희"
+        ],
+        "x": 58,
+        "y": 278,
+        "w": 45,
+        "h": 24,
+        "size": 12,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 110,
+        "y": 300,
+        "w": 170,
+        "h": 10,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 110,
+        "y": 300,
+        "w": 109.60325106097923,
+        "h": 10,
+        "color": "C95138",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "2.579 px",
+        "lines": [
+          "2.579 px"
+        ],
+        "x": 110,
+        "y": 276,
+        "w": 190,
+        "h": 26,
+        "size": 17,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 340,
+        "y": 155,
+        "w": 280,
+        "h": 220,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "text",
+        "text": "p95 잔차 ↓",
+        "lines": [
+          "p95 잔차 ↓"
+        ],
+        "x": 358,
+        "y": 172,
+        "w": 245,
+        "h": 32,
+        "size": 18,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "현수",
+        "lines": [
+          "현수"
+        ],
+        "x": 358,
+        "y": 216,
+        "w": 45,
+        "h": 24,
+        "size": 12,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 410,
+        "y": 238,
+        "w": 170,
+        "h": 10,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 410,
+        "y": 238,
+        "w": 129.2584305045153,
+        "h": 10,
+        "color": "087F8C",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "15.207 px",
+        "lines": [
+          "15.207 px"
+        ],
+        "x": 410,
+        "y": 214,
+        "w": 190,
+        "h": 26,
+        "size": 17,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "강희",
+        "lines": [
+          "강희"
+        ],
+        "x": 358,
+        "y": 278,
+        "w": 45,
+        "h": 24,
+        "size": 12,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 410,
+        "y": 300,
+        "w": 170,
+        "h": 10,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 410,
+        "y": 300,
+        "w": 150.2802722388841,
+        "h": 10,
+        "color": "C95138",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "17.680 px",
+        "lines": [
+          "17.680 px"
+        ],
+        "x": 410,
+        "y": 276,
+        "w": 190,
+        "h": 26,
+        "size": 17,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 640,
+        "y": 155,
+        "w": 280,
+        "h": 220,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "text",
+        "text": "4px 이내 비율 ↑",
+        "lines": [
+          "4px 이내 비율 ↑"
+        ],
+        "x": 658,
+        "y": 172,
+        "w": 245,
+        "h": 32,
+        "size": 18,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "현수",
+        "lines": [
+          "현수"
+        ],
+        "x": 658,
+        "y": 216,
+        "w": 45,
+        "h": 24,
+        "size": 12,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 710,
+        "y": 238,
+        "w": 170,
+        "h": 10,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 710,
+        "y": 238,
+        "w": 109.41904667693571,
+        "h": 10,
+        "color": "087F8C",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "64.364 %",
+        "lines": [
+          "64.364 %"
+        ],
+        "x": 710,
+        "y": 214,
+        "w": 190,
+        "h": 26,
+        "size": 17,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "강희",
+        "lines": [
+          "강희"
+        ],
+        "x": 658,
+        "y": 278,
+        "w": 45,
+        "h": 24,
+        "size": 12,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 710,
+        "y": 300,
+        "w": 170,
+        "h": 10,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 710,
+        "y": 300,
+        "w": 115.23522179670167,
+        "h": 10,
+        "color": "C95138",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "67.785 %",
+        "lines": [
+          "67.785 %"
+        ],
+        "x": 710,
+        "y": 276,
+        "w": 190,
+        "h": 26,
+        "size": 17,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "같은 70,763쌍  /  고정 71,097쌍 중 334쌍 UNKNOWN",
+        "lines": [
+          "같은 70,763쌍  /  고정 71,097쌍 중 334쌍 UNKNOWN"
+        ],
+        "x": 40,
+        "y": 393,
+        "w": 880,
+        "h": 30,
+        "size": 18,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 440,
+        "w": 880,
+        "h": 45,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "text",
+        "text": "특징 정합의 대리지표 · 물리 GT 오차 아님 · 최종 depth 지도 비교는 미완료",
+        "lines": [
+          "특징 정합의 대리지표 · 물리 GT 오차 아님 · 최종 depth 지도 비교는 미완료"
+        ],
+        "x": 55,
+        "y": 451,
+        "w": 850,
+        "h": 30,
+        "size": 14,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29",
+        "lines": [
+          "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29"
+        ],
+        "x": 40,
+        "y": 510,
+        "w": 700,
+        "h": 18,
+        "size": 9,
+        "color": "52677B",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "05",
+        "lines": [
+          "05"
+        ],
+        "x": 890,
+        "y": 507,
+        "w": 35,
+        "h": 20,
+        "size": 12,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "근거  evidence/a1/QUALITY_FINAL_VERIFIED.json; reviews/a5/DELIVERY_REVIEW.txt",
+        "lines": [
+          "근거  evidence/a1/QUALITY_FINAL_VERIFIED.json; reviews/a5/DELIVERY_REVIEW.txt"
+        ],
+        "x": 40,
+        "y": 490,
+        "w": 875,
+        "h": 17,
+        "size": 8,
+        "color": "52677B",
+        "bold": false
+      }
+    ]
+  },
+  {
+    "title": "공통 최대부하에서 수락 수 차이는 2건이었다",
+    "kicker": "05  실제 RTL 시뮬레이션",
+    "source": "evidence/a1/RTL_COMPARISON.json; evidence/a1/throughput/package/runs02/",
+    "seconds": 65,
+    "note": "공통 RTL 시험은 8나노초 클록에서 4096클록 동안 같은 픽셀을 반복 입력했습니다. 입력 간격이 8클록과 2클록일 때 양쪽 수락 수는 같았습니다. 매 클록 입력에서는 현수가 4094건, 강희가 4096건을 수락했습니다. 현수의 2건은 ready가 낮을 때 입력이 재시도되지 않아 수락되지 않은 것으로, 수락한 뒤 잃어버린 이벤트는 아닙니다. 현수의 측정 종점은 writer 캐시 수락이고 강희는 외부 write 포트입니다. 현수는 프레임 종료 flush를 확인했고 강희의 외부 저장 배열은 구현하지 않았습니다. 이 시험으로 전체 시스템 처리량이나 큰 배수 차이를 주장할 수는 없습니다.",
+    "dark": false,
+    "items": [
+      {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 960,
+        "h": 540,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "05  실제 RTL 시뮬레이션",
+        "lines": [
+          "05  실제 RTL 시뮬레이션"
+        ],
+        "x": 40,
+        "y": 24,
+        "w": 850,
+        "h": 18,
+        "size": 10,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "공통 최대부하에서 수락 수 차이는 2건이었다",
+        "lines": [
+          "공통 최대부하에서 수락 수 차이는 2건이었다"
+        ],
+        "x": 40,
+        "y": 55,
+        "w": 880,
+        "h": 55,
+        "size": 27,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 119,
+        "w": 880,
+        "h": 2,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 150,
+        "w": 140,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "입력 간격",
+        "lines": [
+          "입력 간격"
+        ],
+        "x": 52,
+        "y": 160,
+        "w": 116,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 180,
+        "y": 150,
+        "w": 120,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "제공",
+        "lines": [
+          "제공"
+        ],
+        "x": 192,
+        "y": 160,
+        "w": 96,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 300,
+        "y": 150,
+        "w": 310,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "현수 수락 / 처리",
+        "lines": [
+          "현수 수락 / 처리"
+        ],
+        "x": 312,
+        "y": 160,
+        "w": 286,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 610,
+        "y": 150,
+        "w": 310,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "강희 수락 / 출력",
+        "lines": [
+          "강희 수락 / 출력"
+        ],
+        "x": 622,
+        "y": 160,
+        "w": 286,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 190,
+        "w": 140,
+        "h": 48,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "8 cycles",
+        "lines": [
+          "8 cycles"
+        ],
+        "x": 52,
+        "y": 201,
+        "w": 116,
+        "h": 34,
+        "size": 18,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 180,
+        "y": 190,
+        "w": 120,
+        "h": 48,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "512",
+        "lines": [
+          "512"
+        ],
+        "x": 192,
+        "y": 201,
+        "w": 96,
+        "h": 34,
+        "size": 18,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 300,
+        "y": 190,
+        "w": 310,
+        "h": 48,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "512 / 512",
+        "lines": [
+          "512 / 512"
+        ],
+        "x": 312,
+        "y": 201,
+        "w": 286,
+        "h": 34,
+        "size": 18,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 610,
+        "y": 190,
+        "w": 310,
+        "h": 48,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "512 / 512",
+        "lines": [
+          "512 / 512"
+        ],
+        "x": 622,
+        "y": 201,
+        "w": 286,
+        "h": 34,
+        "size": 18,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 238,
+        "w": 140,
+        "h": 48,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "2 cycles",
+        "lines": [
+          "2 cycles"
+        ],
+        "x": 52,
+        "y": 249,
+        "w": 116,
+        "h": 34,
+        "size": 18,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 180,
+        "y": 238,
+        "w": 120,
+        "h": 48,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "2,048",
+        "lines": [
+          "2,048"
+        ],
+        "x": 192,
+        "y": 249,
+        "w": 96,
+        "h": 34,
+        "size": 18,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 300,
+        "y": 238,
+        "w": 310,
+        "h": 48,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "2,048 / 2,048",
+        "lines": [
+          "2,048 / 2,048"
+        ],
+        "x": 312,
+        "y": 249,
+        "w": 286,
+        "h": 34,
+        "size": 18,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 610,
+        "y": 238,
+        "w": 310,
+        "h": 48,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "2,048 / 2,048",
+        "lines": [
+          "2,048 / 2,048"
+        ],
+        "x": 622,
+        "y": 249,
+        "w": 286,
+        "h": 34,
+        "size": 18,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 286,
+        "w": 140,
+        "h": 48,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "1 cycle",
+        "lines": [
+          "1 cycle"
+        ],
+        "x": 52,
+        "y": 297,
+        "w": 116,
+        "h": 34,
+        "size": 18,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 180,
+        "y": 286,
+        "w": 120,
+        "h": 48,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "4,096",
+        "lines": [
+          "4,096"
+        ],
+        "x": 192,
+        "y": 297,
+        "w": 96,
+        "h": 34,
+        "size": 18,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 300,
+        "y": 286,
+        "w": 310,
+        "h": 48,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "4,094 / 4,094",
+        "lines": [
+          "4,094 / 4,094"
+        ],
+        "x": 312,
+        "y": 297,
+        "w": 286,
+        "h": 34,
+        "size": 18,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 610,
+        "y": 286,
+        "w": 310,
+        "h": 48,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "4,096 / 4,096",
+        "lines": [
+          "4,096 / 4,096"
+        ],
+        "x": 622,
+        "y": 297,
+        "w": 286,
+        "h": 34,
+        "size": 18,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "최대부하 지연",
+        "lines": [
+          "최대부하 지연"
+        ],
+        "x": 40,
+        "y": 353,
+        "w": 200,
+        "h": 28,
+        "size": 17,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "현수 평균 4.002 / 최대 6 cycles     강희 평균 4 / 최대 4 cycles",
+        "lines": [
+          "현수 평균 4.002 / 최대 6 cycles     강희 평균 4 / 최대 4 cycles"
+        ],
+        "x": 40,
+        "y": 387,
+        "w": 880,
+        "h": 31,
+        "size": 18,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 441,
+        "w": 880,
+        "h": 45,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "text",
+        "text": "8ns · 알려진 자세 · 동일 픽셀 · 종점 차이 있음 · 시스템 처리량 / Fmax 시험 아님",
+        "lines": [
+          "8ns · 알려진 자세 · 동일 픽셀 · 종점 차이 있음 · 시스템 처리량 / Fmax 시험 아님"
+        ],
+        "x": 55,
+        "y": 452,
+        "w": 850,
+        "h": 30,
+        "size": 14,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29",
+        "lines": [
+          "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29"
+        ],
+        "x": 40,
+        "y": 510,
+        "w": 700,
+        "h": 18,
+        "size": 9,
+        "color": "52677B",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "06",
+        "lines": [
+          "06"
+        ],
+        "x": 890,
+        "y": 507,
+        "w": 35,
+        "h": 20,
+        "size": 12,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "근거  evidence/a1/RTL_COMPARISON.json; evidence/a1/throughput/package/runs02/",
+        "lines": [
+          "근거  evidence/a1/RTL_COMPARISON.json; evidence/a1/throughput/package/runs02/"
+        ],
+        "x": 40,
+        "y": 490,
+        "w": 875,
+        "h": 17,
+        "size": 8,
+        "color": "52677B",
+        "bold": false
+      }
+    ]
+  },
+  {
+    "title": "같은 1px 격자에서 강희 변환 오차가 작았다",
+    "kicker": "06  공통 좌표변환 정확도",
+    "source": "evidence/a2/geometry/summary.json; evidence/a2/geometry/PROTOCOL.txt",
+    "seconds": 45,
+    "note": "좌표변환은 1024개 각도와 16개 좌표, 총 16384개 조건을 사용했습니다. 중심 512, 반경 504의 공통 원호에서 출력 격자를 1픽셀로 맞췄습니다. RTL 수식을 Python으로 재현했을 때 현수 Q10 CORDIC의 RMSE는 약 0.470픽셀, 강희 Q14 ROM은 약 0.414픽셀이었습니다. 이 조건에서는 강희가 유리합니다. 다만 현수에 별도의 고정밀 외부 이동값을 주면 격자화 전 우열이 달라집니다. 이번 결과는 실제 추정기 성능이나 전체 시스템의 일반적인 정확도 순위가 아닙니다.",
+    "dark": false,
+    "items": [
+      {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 960,
+        "h": 540,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "06  공통 좌표변환 정확도",
+        "lines": [
+          "06  공통 좌표변환 정확도"
+        ],
+        "x": 40,
+        "y": 24,
+        "w": 850,
+        "h": 18,
+        "size": 10,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "같은 1px 격자에서 강희 변환 오차가 작았다",
+        "lines": [
+          "같은 1px 격자에서 강희 변환 오차가 작았다"
+        ],
+        "x": 40,
+        "y": 55,
+        "w": 880,
+        "h": 55,
+        "size": 27,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 119,
+        "w": 880,
+        "h": 2,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 150,
+        "w": 220,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "공통 1px 출력",
+        "lines": [
+          "공통 1px 출력"
+        ],
+        "x": 52,
+        "y": 160,
+        "w": 196,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 260,
+        "y": 150,
+        "w": 330,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "현수 Q10 CORDIC",
+        "lines": [
+          "현수 Q10 CORDIC"
+        ],
+        "x": 272,
+        "y": 160,
+        "w": 306,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 590,
+        "y": 150,
+        "w": 330,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "강희 Q14 ROM",
+        "lines": [
+          "강희 Q14 ROM"
+        ],
+        "x": 602,
+        "y": 160,
+        "w": 306,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 190,
+        "w": 220,
+        "h": 60,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "RMSE",
+        "lines": [
+          "RMSE"
+        ],
+        "x": 52,
+        "y": 201,
+        "w": 196,
+        "h": 46,
+        "size": 23,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 260,
+        "y": 190,
+        "w": 330,
+        "h": 60,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "0.469552 px",
+        "lines": [
+          "0.469552 px"
+        ],
+        "x": 272,
+        "y": 201,
+        "w": 306,
+        "h": 46,
+        "size": 23,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 590,
+        "y": 190,
+        "w": 330,
+        "h": 60,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "0.413754 px",
+        "lines": [
+          "0.413754 px"
+        ],
+        "x": 602,
+        "y": 201,
+        "w": 306,
+        "h": 46,
+        "size": 23,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 250,
+        "w": 220,
+        "h": 60,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "최대 오차",
+        "lines": [
+          "최대 오차"
+        ],
+        "x": 52,
+        "y": 261,
+        "w": 196,
+        "h": 46,
+        "size": 23,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 260,
+        "y": 250,
+        "w": 330,
+        "h": 60,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "1.000431 px",
+        "lines": [
+          "1.000431 px"
+        ],
+        "x": 272,
+        "y": 261,
+        "w": 306,
+        "h": 46,
+        "size": 23,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 590,
+        "y": 250,
+        "w": 330,
+        "h": 60,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "0.707107 px",
+        "lines": [
+          "0.707107 px"
+        ],
+        "x": 602,
+        "y": 261,
+        "w": 306,
+        "h": 46,
+        "size": 23,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "16,384 조건",
+        "lines": [
+          "16,384 조건"
+        ],
+        "x": 40,
+        "y": 350,
+        "w": 300,
+        "h": 40,
+        "size": 25,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "1,024 각도 × 16 좌표  |  원호 중심 512 / 반경 504",
+        "lines": [
+          "1,024 각도 × 16 좌표  |  원호 중심 512 / 반경 504"
+        ],
+        "x": 40,
+        "y": 398,
+        "w": 880,
+        "h": 30,
+        "size": 18,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 441,
+        "w": 880,
+        "h": 45,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "text",
+        "text": "RTL 수식의 Python 재현 · 실제 RTL 실행 정확도 및 내부 자세 추정 성능과 구분",
+        "lines": [
+          "RTL 수식의 Python 재현 · 실제 RTL 실행 정확도 및 내부 자세 추정 성능과 구분"
+        ],
+        "x": 55,
+        "y": 452,
+        "w": 850,
+        "h": 30,
+        "size": 14,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29",
+        "lines": [
+          "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29"
+        ],
+        "x": 40,
+        "y": 510,
+        "w": 700,
+        "h": 18,
+        "size": 9,
+        "color": "52677B",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "07",
+        "lines": [
+          "07"
+        ],
+        "x": 890,
+        "y": 507,
+        "w": 35,
+        "h": 20,
+        "size": 12,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "근거  evidence/a2/geometry/summary.json; evidence/a2/geometry/PROTOCOL.txt",
+        "lines": [
+          "근거  evidence/a2/geometry/summary.json; evidence/a2/geometry/PROTOCOL.txt"
+        ],
+        "x": 40,
+        "y": 490,
+        "w": 875,
+        "h": 17,
+        "size": 8,
+        "color": "52677B",
+        "bold": false
+      }
+    ]
+  },
+  {
+    "title": "면적 차이의 대부분은 저장 범위와 통합 범위다",
+    "kicker": "07  메모리와 자원",
+    "source": "evidence/a1/reviews/physical_common_scope.json; evidence/a1/FINAL_COMPARISON_KO.txt §6",
+    "seconds": 50,
+    "note": "메모리 상태와 용량이 다르므로 전체 면적을 바로 비교하면 오해가 생깁니다. 동일한 8192비트 저장 플립플롭만 분리하면 두 구현의 면적은 모두 약 44827 제곱마이크로미터로 같습니다. 현수 world는 32768셀에 4비트 log-count를 저장하고 셀 하나가 8곱하기8픽셀 구간을 표현합니다. 강희 v1_rg는 4096셀에 valid와 polarity 두 비트를 저장합니다. mul1024는 1024곱하기1024 주소의 외부 포트이며 배열 자체는 물리 구현에 없습니다. 현수 전체 면적에는 내부 추정기와 메모리가 포함돼 있습니다.",
+    "dark": false,
+    "items": [
+      {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 960,
+        "h": 540,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "07  메모리와 자원",
+        "lines": [
+          "07  메모리와 자원"
+        ],
+        "x": 40,
+        "y": 24,
+        "w": 850,
+        "h": 18,
+        "size": 10,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "면적 차이의 대부분은 저장 범위와 통합 범위다",
+        "lines": [
+          "면적 차이의 대부분은 저장 범위와 통합 범위다"
+        ],
+        "x": 40,
+        "y": 55,
+        "w": 880,
+        "h": 55,
+        "size": 27,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 119,
+        "w": 880,
+        "h": 2,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "동일 8,192bit 저장 FF",
+        "lines": [
+          "동일 8,192bit 저장 FF"
+        ],
+        "x": 40,
+        "y": 149,
+        "w": 600,
+        "h": 34,
+        "size": 20,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "44,826.624 μm²  =  44,826.624 μm²",
+        "lines": [
+          "44,826.624 μm²  =  44,826.624 μm²"
+        ],
+        "x": 40,
+        "y": 198,
+        "w": 880,
+        "h": 48,
+        "size": 31,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "셀당 저장 의미, mux·decoder·제어·배치 비용은 별도",
+        "lines": [
+          "셀당 저장 의미, mux·decoder·제어·배치 비용은 별도"
+        ],
+        "x": 40,
+        "y": 254,
+        "w": 880,
+        "h": 28,
+        "size": 15,
+        "color": "52677B",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 300,
+        "w": 180,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "구현",
+        "lines": [
+          "구현"
+        ],
+        "x": 52,
+        "y": 310,
+        "w": 156,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 220,
+        "y": 300,
+        "w": 315,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "저장 구성",
+        "lines": [
+          "저장 구성"
+        ],
+        "x": 232,
+        "y": 310,
+        "w": 291,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 535,
+        "y": 300,
+        "w": 385,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "경계",
+        "lines": [
+          "경계"
+        ],
+        "x": 547,
+        "y": 310,
+        "w": 361,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 340,
+        "w": 180,
+        "h": 44,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "현수 world",
+        "lines": [
+          "현수 world"
+        ],
+        "x": 52,
+        "y": 351,
+        "w": 156,
+        "h": 30,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 220,
+        "y": 340,
+        "w": 315,
+        "h": 44,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "32,768 × 4bit",
+        "lines": [
+          "32,768 × 4bit"
+        ],
+        "x": 232,
+        "y": 351,
+        "w": 291,
+        "h": 30,
+        "size": 16,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 535,
+        "y": 340,
+        "w": 385,
+        "h": 44,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "8×8px 구간 log-count",
+        "lines": [
+          "8×8px 구간 log-count"
+        ],
+        "x": 547,
+        "y": 351,
+        "w": 361,
+        "h": 30,
+        "size": 16,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 384,
+        "w": 180,
+        "h": 44,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "강희 v1_rg",
+        "lines": [
+          "강희 v1_rg"
+        ],
+        "x": 52,
+        "y": 395,
+        "w": 156,
+        "h": 30,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 220,
+        "y": 384,
+        "w": 315,
+        "h": 44,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "4,096 × 2bit",
+        "lines": [
+          "4,096 × 2bit"
+        ],
+        "x": 232,
+        "y": 395,
+        "w": 291,
+        "h": 30,
+        "size": 16,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 535,
+        "y": 384,
+        "w": 385,
+        "h": 44,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "valid / polarity",
+        "lines": [
+          "valid / polarity"
+        ],
+        "x": 547,
+        "y": 395,
+        "w": 361,
+        "h": 30,
+        "size": 16,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 428,
+        "w": 180,
+        "h": 44,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "강희 mul1024",
+        "lines": [
+          "강희 mul1024"
+        ],
+        "x": 52,
+        "y": 439,
+        "w": 156,
+        "h": 30,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 220,
+        "y": 428,
+        "w": 315,
+        "h": 44,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "1,024×1,024 주소 · 각 2bit",
+        "lines": [
+          "1,024×1,024 주소 · 각 2bit"
+        ],
+        "x": 232,
+        "y": 439,
+        "w": 291,
+        "h": 30,
+        "size": 16,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 535,
+        "y": 428,
+        "w": 385,
+        "h": 44,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "외부 배열 P&R 미포함",
+        "lines": [
+          "외부 배열 P&R 미포함"
+        ],
+        "x": 547,
+        "y": 439,
+        "w": 361,
+        "h": 30,
+        "size": 16,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29",
+        "lines": [
+          "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29"
+        ],
+        "x": 40,
+        "y": 510,
+        "w": 700,
+        "h": 18,
+        "size": 9,
+        "color": "52677B",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "08",
+        "lines": [
+          "08"
+        ],
+        "x": 890,
+        "y": 507,
+        "w": 35,
+        "h": 20,
+        "size": 12,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "근거  evidence/a1/reviews/physical_common_scope.json; evidence/a1/FINAL_COMPARISON_KO.txt §6",
+        "lines": [
+          "근거  evidence/a1/reviews/physical_common_scope.json; evidence/a1/FINAL_COMPARISON_KO.txt §6"
+        ],
+        "x": 40,
+        "y": 490,
+        "w": 875,
+        "h": 17,
+        "size": 8,
+        "color": "52677B",
+        "bold": false
+      }
+    ]
+  },
+  {
+    "title": "타이밍 여유와 남은 물리 문제를 함께 공개한다",
+    "kicker": "08  물리 구현 검증",
+    "source": "evidence/a1/reviews/physical_comparison.txt; reviews/a7/DELIVERY_REVIEW.txt",
+    "seconds": 65,
+    "note": "현수 final3는 8나노초 제약에서 setup과 hold 여유가 각각 양수입니다. 강희 v1_rg ECO8도 5.2나노초 제약에서 양수입니다. 하지만 이것만으로 모든 검증이 끝난 것은 아닙니다. 현수는 DRC 10개와 transition 위반, glitch가 남고 gate 시험은 메모리 행동모델을 사용했습니다. 강희 v1_rg는 DRC가 0이지만 transition과 glitch, gate timing violation 24개가 남습니다. 또한 최신 mul1024는 확인된 물리 실행에 setup 또는 hold 위반이 남아 있습니다. 서로 다른 클록과 통합 범위, 빠진 메모리 전력 모델 때문에 전력 우승자를 정하지 않았습니다.",
+    "dark": false,
+    "items": [
+      {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 960,
+        "h": 540,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "08  물리 구현 검증",
+        "lines": [
+          "08  물리 구현 검증"
+        ],
+        "x": 40,
+        "y": 24,
+        "w": 850,
+        "h": 18,
+        "size": 10,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "타이밍 여유와 남은 물리 문제를 함께 공개한다",
+        "lines": [
+          "타이밍 여유와 남은 물리 문제를 함께 공개한다"
+        ],
+        "x": 40,
+        "y": 55,
+        "w": 880,
+        "h": 55,
+        "size": 27,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 119,
+        "w": 880,
+        "h": 2,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 143,
+        "w": 230,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "항목",
+        "lines": [
+          "항목"
+        ],
+        "x": 52,
+        "y": 153,
+        "w": 206,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 270,
+        "y": 143,
+        "w": 325,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "현수 final3",
+        "lines": [
+          "현수 final3"
+        ],
+        "x": 282,
+        "y": 153,
+        "w": 301,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 595,
+        "y": 143,
+        "w": 325,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "강희 v1_rg ECO8",
+        "lines": [
+          "강희 v1_rg ECO8"
+        ],
+        "x": 607,
+        "y": 153,
+        "w": 301,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 183,
+        "w": 230,
+        "h": 43,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "클록 제약",
+        "lines": [
+          "클록 제약"
+        ],
+        "x": 52,
+        "y": 194,
+        "w": 206,
+        "h": 29,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 270,
+        "y": 183,
+        "w": 325,
+        "h": 43,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "8ns",
+        "lines": [
+          "8ns"
+        ],
+        "x": 282,
+        "y": 194,
+        "w": 301,
+        "h": 29,
+        "size": 16,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 595,
+        "y": 183,
+        "w": 325,
+        "h": 43,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "5.2ns",
+        "lines": [
+          "5.2ns"
+        ],
+        "x": 607,
+        "y": 194,
+        "w": 301,
+        "h": 29,
+        "size": 16,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 226,
+        "w": 230,
+        "h": 43,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "setup / hold",
+        "lines": [
+          "setup / hold"
+        ],
+        "x": 52,
+        "y": 237,
+        "w": 206,
+        "h": 29,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 270,
+        "y": 226,
+        "w": 325,
+        "h": 43,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "+2.406 / +0.007ns",
+        "lines": [
+          "+2.406 / +0.007ns"
+        ],
+        "x": 282,
+        "y": 237,
+        "w": 301,
+        "h": 29,
+        "size": 16,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 595,
+        "y": 226,
+        "w": 325,
+        "h": 43,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "+0.028 / +0.003ns",
+        "lines": [
+          "+0.028 / +0.003ns"
+        ],
+        "x": 607,
+        "y": 237,
+        "w": 301,
+        "h": 29,
+        "size": 16,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 269,
+        "w": 230,
+        "h": 43,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "DRC",
+        "lines": [
+          "DRC"
+        ],
+        "x": 52,
+        "y": 280,
+        "w": 206,
+        "h": 29,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 270,
+        "y": 269,
+        "w": 325,
+        "h": 43,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "10",
+        "lines": [
+          "10"
+        ],
+        "x": 282,
+        "y": 280,
+        "w": 301,
+        "h": 29,
+        "size": 16,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 595,
+        "y": 269,
+        "w": 325,
+        "h": 43,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "0",
+        "lines": [
+          "0"
+        ],
+        "x": 607,
+        "y": 280,
+        "w": 301,
+        "h": 29,
+        "size": 16,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 312,
+        "w": 230,
+        "h": 43,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "transition / glitch",
+        "lines": [
+          "transition / glitch"
+        ],
+        "x": 52,
+        "y": 323,
+        "w": 206,
+        "h": 29,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 270,
+        "y": 312,
+        "w": 325,
+        "h": 43,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "321 nets / 7",
+        "lines": [
+          "321 nets / 7"
+        ],
+        "x": 282,
+        "y": 323,
+        "w": 301,
+        "h": 29,
+        "size": 16,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 595,
+        "y": 312,
+        "w": 325,
+        "h": 43,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "68 nets / 2",
+        "lines": [
+          "68 nets / 2"
+        ],
+        "x": 607,
+        "y": 323,
+        "w": 301,
+        "h": 29,
+        "size": 16,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 355,
+        "w": 230,
+        "h": 43,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "gate 검증 제한",
+        "lines": [
+          "gate 검증 제한"
+        ],
+        "x": 52,
+        "y": 366,
+        "w": 206,
+        "h": 29,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 270,
+        "y": 355,
+        "w": 325,
+        "h": 43,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "메모리 행동모델",
+        "lines": [
+          "메모리 행동모델"
+        ],
+        "x": 282,
+        "y": 366,
+        "w": 301,
+        "h": 29,
+        "size": 16,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 595,
+        "y": 355,
+        "w": 325,
+        "h": 43,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "timing violation 24",
+        "lines": [
+          "timing violation 24"
+        ],
+        "x": 607,
+        "y": 366,
+        "w": 301,
+        "h": 29,
+        "size": 16,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 440,
+        "w": 880,
+        "h": 45,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "text",
+        "text": "두 후보 모두 전체 signoff 완료로 표현할 수 없음 · mul1024 물리판은 별도",
+        "lines": [
+          "두 후보 모두 전체 signoff 완료로 표현할 수 없음 · mul1024 물리판은 별도"
+        ],
+        "x": 55,
+        "y": 451,
+        "w": 850,
+        "h": 30,
+        "size": 14,
+        "color": "946217",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29",
+        "lines": [
+          "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29"
+        ],
+        "x": 40,
+        "y": 510,
+        "w": 700,
+        "h": 18,
+        "size": 9,
+        "color": "52677B",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "09",
+        "lines": [
+          "09"
+        ],
+        "x": 890,
+        "y": 507,
+        "w": 35,
+        "h": 20,
+        "size": 12,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "근거  evidence/a1/reviews/physical_comparison.txt; reviews/a7/DELIVERY_REVIEW.txt",
+        "lines": [
+          "근거  evidence/a1/reviews/physical_comparison.txt; reviews/a7/DELIVERY_REVIEW.txt"
+        ],
+        "x": 40,
+        "y": 490,
+        "w": 875,
+        "h": 17,
+        "size": 8,
+        "color": "52677B",
+        "bold": false
+      }
+    ]
+  },
+  {
+    "title": "실제 센서 지도는 정성 사례로 별도 제시한다",
+    "kicker": "09  강희 SW 데모",
+    "source": "assets/FINAL_comparison.png; reviews/a3/DELIVERY_REVIEW.txt",
+    "seconds": 40,
+    "note": "이 그림은 강희 소프트웨어의 실제 센서 지도 정성 사례입니다. 회전 보정의 초기 결과, 균형형과 정제형 보정, 참조 프레임이 나란히 있습니다. 번짐이 줄어드는 모습을 볼 수 있지만, 선명함만으로 정확도나 이벤트 보존을 증명할 수는 없습니다. 이 그림의 정확한 생성 명령·궤적·depth 구성과 B1 평가 결과의 연결은 미확인입니다. B1 정량 점수를 이 그림의 점수로 해석하지 않습니다. 현수 칩이나 강희 RTL에서 나온 지도라고 주장하지 않으며 최종 depth 지도와 물리 정답을 연결한 정량 평가는 남아 있습니다.",
+    "dark": false,
+    "items": [
+      {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 960,
+        "h": 540,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "09  강희 SW 데모",
+        "lines": [
+          "09  강희 SW 데모"
+        ],
+        "x": 40,
+        "y": 24,
+        "w": 850,
+        "h": 18,
+        "size": 10,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "실제 센서 지도는 정성 사례로 별도 제시한다",
+        "lines": [
+          "실제 센서 지도는 정성 사례로 별도 제시한다"
+        ],
+        "x": 40,
+        "y": 55,
+        "w": 880,
+        "h": 55,
+        "size": 27,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 119,
+        "w": 880,
+        "h": 2,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "image",
+        "path": "/home/chickgoose/projects/a1/results/presentation-recovery-20261030/delivery/assets/FINAL_comparison.png",
+        "x": 40.0,
+        "y": 167.0,
+        "w": 880.0,
+        "h": 220.0
+      },
+      {
+        "kind": "text",
+        "text": "초기 회전 보정 → 최종 보정 사례 → 참조 프레임",
+        "lines": [
+          "초기 회전 보정 → 최종 보정 사례 → 참조 프레임"
+        ],
+        "x": 40,
+        "y": 402,
+        "w": 880,
+        "h": 28,
+        "size": 18,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 441,
+        "w": 880,
+        "h": 45,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "text",
+        "text": "정성 SW 사례 · B1 평가와 생성 구성 연결 미확인 · 현수 / 강희 칩 출력 증거 아님",
+        "lines": [
+          "정성 SW 사례 · B1 평가와 생성 구성 연결 미확인 · 현수 / 강희 칩 출력 증거 아님"
+        ],
+        "x": 55,
+        "y": 452,
+        "w": 850,
+        "h": 30,
+        "size": 14,
+        "color": "946217",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29",
+        "lines": [
+          "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29"
+        ],
+        "x": 40,
+        "y": 510,
+        "w": 700,
+        "h": 18,
+        "size": 9,
+        "color": "52677B",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "10",
+        "lines": [
+          "10"
+        ],
+        "x": 890,
+        "y": 507,
+        "w": 35,
+        "h": 20,
+        "size": 12,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "근거  assets/FINAL_comparison.png; reviews/a3/DELIVERY_REVIEW.txt",
+        "lines": [
+          "근거  assets/FINAL_comparison.png; reviews/a3/DELIVERY_REVIEW.txt"
+        ],
+        "x": 40,
+        "y": 490,
+        "w": 875,
+        "h": 17,
+        "size": 8,
+        "color": "52677B",
+        "bold": false
+      }
+    ]
+  },
+  {
+    "title": "어떤 목표를 우선하는지에 따라 선택이 달라진다",
+    "kicker": "10  비교 결과와 설계 판단",
+    "source": "evidence/a1/FINAL_COMPARISON_KO.txt §7",
+    "seconds": 60,
+    "note": "종합하면 강희는 이번 B1 소프트웨어 비교에서 정합 중앙값과 4픽셀 이내 비율이 유리했습니다. 별도로 공통 원호 조건의 변환 수식 재현과 mul1024의 동일 한 픽셀 최대부하 RTL 시험에서도 각각 변환 정확도와 수락 수가 유리했습니다. 현수는 정합 p95와 센서부터 내부 자세 추정, 메모리까지 연결한 통합 범위가 강점입니다. 실제 큰 센서 입력과 통합 구현을 중심에 두면 현수 final3가 메인 후보입니다. 하지만 과제의 n곱하기m보다 N곱하기M이 훨씬 크다는 조건을 독립 저장 셀 수로 엄격하게 해석하면, 4곱하기4에서 64곱하기64로 확장한 강희 v1_rg가 직접 대응합니다. 따라서 하나의 성능 점수로 선택을 정당화하지 않았으며 최종 메인 선택은 팀의 판단 사항으로 남겨 둡니다.",
+    "dark": false,
+    "items": [
+      {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 960,
+        "h": 540,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "10  비교 결과와 설계 판단",
+        "lines": [
+          "10  비교 결과와 설계 판단"
+        ],
+        "x": 40,
+        "y": 24,
+        "w": 850,
+        "h": 18,
+        "size": 10,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "어떤 목표를 우선하는지에 따라 선택이 달라진다",
+        "lines": [
+          "어떤 목표를 우선하는지에 따라 선택이 달라진다"
+        ],
+        "x": 40,
+        "y": 55,
+        "w": 880,
+        "h": 55,
+        "size": 27,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 119,
+        "w": 880,
+        "h": 2,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 154,
+        "w": 425,
+        "h": 250,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 154,
+        "w": 4,
+        "h": 250,
+        "color": "087F8C",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "통합 구현을 우선하면",
+        "lines": [
+          "통합 구현을 우선하면"
+        ],
+        "x": 58,
+        "y": 170,
+        "w": 389,
+        "h": 52,
+        "size": 18,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "현수 final3\n큰 센서 입력 → 내부 자세 추정 → 메모리\n\n별도 C/K8 SW: 정합 p95에 강점\n물리 검증 잔여 항목 공개",
+        "lines": [
+          "현수 final3",
+          "큰 센서 입력 → 내부 자세 추정 → 메모리",
+          "",
+          "별도 C/K8 SW: 정합 p95에 강점",
+          "물리 검증 잔여 항목 공개"
+        ],
+        "x": 58,
+        "y": 229,
+        "w": 389,
+        "h": 163,
+        "size": 15,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 495,
+        "y": 154,
+        "w": 425,
+        "h": 250,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "rect",
+        "x": 495,
+        "y": 154,
+        "w": 4,
+        "h": 250,
+        "color": "C95138",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "독립 저장 셀 확장을 우선하면",
+        "lines": [
+          "독립 저장 셀 확장을 우선하면"
+        ],
+        "x": 513,
+        "y": 170,
+        "w": 389,
+        "h": 52,
+        "size": 18,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "강희 v1_rg\n4×4 입력 → 64×64 저장 셀\n\n작은 회로의 직접 명세 대응\n최신 mul1024와 구분",
+        "lines": [
+          "강희 v1_rg",
+          "4×4 입력 → 64×64 저장 셀",
+          "",
+          "작은 회로의 직접 명세 대응",
+          "최신 mul1024와 구분"
+        ],
+        "x": 513,
+        "y": 229,
+        "w": 389,
+        "h": 163,
+        "size": 15,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 441,
+        "w": 880,
+        "h": 45,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "text",
+        "text": "조건부 추천이며 팀의 최종 메인 선택은 미확정이다.",
+        "lines": [
+          "조건부 추천이며 팀의 최종 메인 선택은 미확정이다."
+        ],
+        "x": 55,
+        "y": 452,
+        "w": 850,
+        "h": 30,
+        "size": 14,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29",
+        "lines": [
+          "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29"
+        ],
+        "x": 40,
+        "y": 510,
+        "w": 700,
+        "h": 18,
+        "size": 9,
+        "color": "52677B",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "11",
+        "lines": [
+          "11"
+        ],
+        "x": 890,
+        "y": 507,
+        "w": 35,
+        "h": 20,
+        "size": 12,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "근거  evidence/a1/FINAL_COMPARISON_KO.txt §7",
+        "lines": [
+          "근거  evidence/a1/FINAL_COMPARISON_KO.txt §7"
+        ],
+        "x": 40,
+        "y": 490,
+        "w": 875,
+        "h": 17,
+        "size": 8,
+        "color": "52677B",
+        "bold": false
+      }
+    ]
+  },
+  {
+    "title": "결과와 원시 근거를 함께 전달한다",
+    "kicker": "11  전달물과 남은 검증",
+    "source": "FINAL_COMPARISON_KO.txt; SOURCE_SNAPSHOT_MANIFEST.json; evidence/a1/",
+    "seconds": 50,
+    "note": "이번 전달물에는 발표자료와 대본뿐 아니라 비교 프로토콜, 원시 로그, 저장된 투영 데이터, 수식 재현 코드, 팀별 검토 기록을 함께 묶었습니다. 서버 보관 대상은 발표 묶음과 기존 수집본의 전체 일반 파일이며, 실제 전달 완료 여부와 원격 해시 확인 결과는 전달 기록으로 별도 명시합니다. 남은 검증은 최종 깊이 보정 지도와 Sep15의 공통 비교, 공간적으로 흩어진 이벤트 부하, 양쪽의 동일한 메모리 종점, 그리고 DRC와 timing violation 해소입니다. 오늘 발표의 핵심은 제한된 실제 비교에서 확인한 장점과 아직 검증되지 않은 범위를 동시에 제시하는 것입니다. 감사합니다.",
+    "dark": false,
+    "items": [
+      {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 960,
+        "h": 540,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "11  전달물과 남은 검증",
+        "lines": [
+          "11  전달물과 남은 검증"
+        ],
+        "x": 40,
+        "y": 24,
+        "w": 850,
+        "h": 18,
+        "size": 10,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "결과와 원시 근거를 함께 전달한다",
+        "lines": [
+          "결과와 원시 근거를 함께 전달한다"
+        ],
+        "x": 40,
+        "y": 55,
+        "w": 880,
+        "h": 55,
+        "size": 27,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 119,
+        "w": 880,
+        "h": 2,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 154,
+        "w": 425,
+        "h": 242,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 154,
+        "w": 4,
+        "h": 242,
+        "color": "087F8C",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "제공 자료",
+        "lines": [
+          "제공 자료"
+        ],
+        "x": 58,
+        "y": 170,
+        "w": 389,
+        "h": 52,
+        "size": 18,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "편집 가능한 PPTX · PDF\n10분 발표 대본 · 예상 Q&A\n비교 코드 · 원시 로그 · 수치 JSON\n원본 수집본 · 해시 목록\n작업자 8명의 근거 검토",
+        "lines": [
+          "편집 가능한 PPTX · PDF",
+          "10분 발표 대본 · 예상 Q&A",
+          "비교 코드 · 원시 로그 · 수치 JSON",
+          "원본 수집본 · 해시 목록",
+          "작업자 8명의 근거 검토"
+        ],
+        "x": 58,
+        "y": 229,
+        "w": 389,
+        "h": 155,
+        "size": 15,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 495,
+        "y": 154,
+        "w": 425,
+        "h": 242,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "rect",
+        "x": 495,
+        "y": 154,
+        "w": 4,
+        "h": 242,
+        "color": "C95138",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "남은 검증",
+        "lines": [
+          "남은 검증"
+        ],
+        "x": 513,
+        "y": 170,
+        "w": 389,
+        "h": 52,
+        "size": 18,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "최종 depth · Sep15 공통 비교\n서로 다른 픽셀의 지속 입력\n같은 메모리 종점의 시스템 시험\nDRC / timing violation 해소\n동일 조건의 energy/event",
+        "lines": [
+          "최종 depth · Sep15 공통 비교",
+          "서로 다른 픽셀의 지속 입력",
+          "같은 메모리 종점의 시스템 시험",
+          "DRC / timing violation 해소",
+          "동일 조건의 energy/event"
+        ],
+        "x": 513,
+        "y": 229,
+        "w": 389,
+        "h": 155,
+        "size": 15,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 441,
+        "w": 880,
+        "h": 45,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "text",
+        "text": "이 자료는 검증 결과 전달용이며 대회 공식 제출 완료를 의미하지 않는다.",
+        "lines": [
+          "이 자료는 검증 결과 전달용이며 대회 공식 제출 완료를 의미하지 않는다."
+        ],
+        "x": 55,
+        "y": 452,
+        "w": 850,
+        "h": 30,
+        "size": 14,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29",
+        "lines": [
+          "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29"
+        ],
+        "x": 40,
+        "y": 510,
+        "w": 700,
+        "h": 18,
+        "size": 9,
+        "color": "52677B",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "12",
+        "lines": [
+          "12"
+        ],
+        "x": 890,
+        "y": 507,
+        "w": 35,
+        "h": 20,
+        "size": 12,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "근거  FINAL_COMPARISON_KO.txt; SOURCE_SNAPSHOT_MANIFEST.json; evidence/a1/",
+        "lines": [
+          "근거  FINAL_COMPARISON_KO.txt; SOURCE_SNAPSHOT_MANIFEST.json; evidence/a1/"
+        ],
+        "x": 40,
+        "y": 490,
+        "w": 875,
+        "h": 17,
+        "size": 8,
+        "color": "52677B",
+        "bold": false
+      }
+    ]
+  },
+  {
+    "title": "시간축 대응과 UNKNOWN을 숨기지 않았다",
+    "kicker": "APPENDIX A  데이터 대응",
+    "source": "reviews/a5/DELIVERY_REVIEW.txt; evidence/a1/reviews/QUALITY_FINAL_SOURCE.json",
+    "seconds": 0,
+    "note": "질문이 있을 때만 설명합니다. 334는 이벤트 수가 아니라 제외된 특징 대응점 쌍 수입니다. SDK와 H5의 75,329,889개 이벤트는 순서·좌표·정규화 극성이 일치했습니다. raw 프레임은 중복을 유지한 좌표·정규화 극성의 multiset과 검증된 SDK 구간으로 대응시켰습니다. 시간 offset이나 비율 피팅은 하지 않았습니다.",
+    "dark": false,
+    "items": [
+      {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 960,
+        "h": 540,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "APPENDIX A  데이터 대응",
+        "lines": [
+          "APPENDIX A  데이터 대응"
+        ],
+        "x": 40,
+        "y": 24,
+        "w": 850,
+        "h": 18,
+        "size": 10,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "시간축 대응과 UNKNOWN을 숨기지 않았다",
+        "lines": [
+          "시간축 대응과 UNKNOWN을 숨기지 않았다"
+        ],
+        "x": 40,
+        "y": 55,
+        "w": 880,
+        "h": 55,
+        "size": 27,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 119,
+        "w": 880,
+        "h": 2,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 150,
+        "w": 240,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "단계",
+        "lines": [
+          "단계"
+        ],
+        "x": 52,
+        "y": 160,
+        "w": 216,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 280,
+        "y": 150,
+        "w": 640,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "확인 결과",
+        "lines": [
+          "확인 결과"
+        ],
+        "x": 292,
+        "y": 160,
+        "w": 616,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 190,
+        "w": 240,
+        "h": 49,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "SDK↔H5 이벤트 동일성",
+        "lines": [
+          "SDK↔H5 이벤트 동일성"
+        ],
+        "x": 52,
+        "y": 201,
+        "w": 216,
+        "h": 35,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 280,
+        "y": 190,
+        "w": 640,
+        "h": 49,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "75,329,889개 순서·좌표·정규화 극성 일치",
+        "lines": [
+          "75,329,889개 순서·좌표·정규화 극성 일치"
+        ],
+        "x": 292,
+        "y": 201,
+        "w": 616,
+        "h": 35,
+        "size": 16,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 239,
+        "w": 240,
+        "h": 49,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "raw 프레임 대응",
+        "lines": [
+          "raw 프레임 대응"
+        ],
+        "x": 52,
+        "y": 250,
+        "w": 216,
+        "h": 35,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 280,
+        "y": 239,
+        "w": 640,
+        "h": 49,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "2,063 중 2,049 확정 / 14 UNKNOWN",
+        "lines": [
+          "2,063 중 2,049 확정 / 14 UNKNOWN"
+        ],
+        "x": 292,
+        "y": 250,
+        "w": 616,
+        "h": 35,
+        "size": 16,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 288,
+        "w": 240,
+        "h": 49,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "고정 특징 대응점",
+        "lines": [
+          "고정 특징 대응점"
+        ],
+        "x": 52,
+        "y": 299,
+        "w": 216,
+        "h": 35,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 280,
+        "y": 288,
+        "w": 640,
+        "h": 49,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "71,097 중 공통 70,763 / 제외 334",
+        "lines": [
+          "71,097 중 공통 70,763 / 제외 334"
+        ],
+        "x": 292,
+        "y": 299,
+        "w": 616,
+        "h": 35,
+        "size": 16,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 337,
+        "w": 240,
+        "h": 49,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "제외의 의미",
+        "lines": [
+          "제외의 의미"
+        ],
+        "x": 52,
+        "y": 348,
+        "w": 216,
+        "h": 35,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 280,
+        "y": 337,
+        "w": 640,
+        "h": 49,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "시간 대응 불확실성 · 회로 손실 아님",
+        "lines": [
+          "시간 대응 불확실성 · 회로 손실 아님"
+        ],
+        "x": 292,
+        "y": 348,
+        "w": 616,
+        "h": 35,
+        "size": 16,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 386,
+        "w": 240,
+        "h": 49,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "정보 접근 차이",
+        "lines": [
+          "정보 접근 차이"
+        ],
+        "x": 52,
+        "y": 397,
+        "w": 216,
+        "h": 35,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 280,
+        "y": 386,
+        "w": 640,
+        "h": 49,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "G: 다음 pose 보간 / H: 프레임 단위 인과 적용",
+        "lines": [
+          "G: 다음 pose 보간 / H: 프레임 단위 인과 적용"
+        ],
+        "x": 292,
+        "y": 397,
+        "w": 616,
+        "h": 35,
+        "size": 16,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 442,
+        "w": 880,
+        "h": 45,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "text",
+        "text": "실제 정답 좌표 아님 · 통계적으로 독립인 70,763개 실험 아님",
+        "lines": [
+          "실제 정답 좌표 아님 · 통계적으로 독립인 70,763개 실험 아님"
+        ],
+        "x": 55,
+        "y": 453,
+        "w": 850,
+        "h": 30,
+        "size": 14,
+        "color": "946217",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29",
+        "lines": [
+          "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29"
+        ],
+        "x": 40,
+        "y": 510,
+        "w": 700,
+        "h": 18,
+        "size": 9,
+        "color": "52677B",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "13",
+        "lines": [
+          "13"
+        ],
+        "x": 890,
+        "y": 507,
+        "w": 35,
+        "h": 20,
+        "size": 12,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "근거  reviews/a5/DELIVERY_REVIEW.txt; evidence/a1/reviews/QUALITY_FINAL_SOURCE.json",
+        "lines": [
+          "근거  reviews/a5/DELIVERY_REVIEW.txt; evidence/a1/reviews/QUALITY_FINAL_SOURCE.json"
+        ],
+        "x": 40,
+        "y": 490,
+        "w": 875,
+        "h": 17,
+        "size": 8,
+        "color": "52677B",
+        "bold": false
+      }
+    ]
+  },
+  {
+    "title": "native 과부하 시험의 PASS는 무손실이 아니다",
+    "kicker": "APPENDIX B  공통시험과 분리",
+    "source": "evidence/a1/throughput/package/runs02/{native_rotate,native_burst}/console.log",
+    "seconds": 0,
+    "note": "강희 native 16소스 동시 발화 시험은 공통 비교 순위에 사용하지 않았습니다. 카운터 보존식 PASS와 무손실은 다릅니다.",
+    "dark": false,
+    "items": [
+      {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 960,
+        "h": 540,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "APPENDIX B  공통시험과 분리",
+        "lines": [
+          "APPENDIX B  공통시험과 분리"
+        ],
+        "x": 40,
+        "y": 24,
+        "w": 850,
+        "h": 18,
+        "size": 10,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "native 과부하 시험의 PASS는 무손실이 아니다",
+        "lines": [
+          "native 과부하 시험의 PASS는 무손실이 아니다"
+        ],
+        "x": 40,
+        "y": 55,
+        "w": 880,
+        "h": 55,
+        "size": 27,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 119,
+        "w": 880,
+        "h": 2,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 150,
+        "w": 330,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "강희 native 조건",
+        "lines": [
+          "강희 native 조건"
+        ],
+        "x": 52,
+        "y": 160,
+        "w": 306,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 370,
+        "y": 150,
+        "w": 240,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "수락 / 출력",
+        "lines": [
+          "수락 / 출력"
+        ],
+        "x": 382,
+        "y": 160,
+        "w": 216,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 610,
+        "y": 150,
+        "w": 310,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "입력 overrun(미수락)",
+        "lines": [
+          "입력 overrun(미수락)"
+        ],
+        "x": 622,
+        "y": 160,
+        "w": 286,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 190,
+        "w": 330,
+        "h": 66,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "매 클록 1소스 순환",
+        "lines": [
+          "매 클록 1소스 순환"
+        ],
+        "x": 52,
+        "y": 201,
+        "w": 306,
+        "h": 52,
+        "size": 17,
+        "color": "C95138",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 370,
+        "y": 190,
+        "w": 240,
+        "h": 66,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "4,096 / 4,096",
+        "lines": [
+          "4,096 / 4,096"
+        ],
+        "x": 382,
+        "y": 201,
+        "w": 216,
+        "h": 52,
+        "size": 17,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 610,
+        "y": 190,
+        "w": 310,
+        "h": 66,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "0",
+        "lines": [
+          "0"
+        ],
+        "x": 622,
+        "y": 201,
+        "w": 286,
+        "h": 52,
+        "size": 17,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 256,
+        "w": 330,
+        "h": 66,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "16소스 매 클록 동시",
+        "lines": [
+          "16소스 매 클록 동시"
+        ],
+        "x": 52,
+        "y": 267,
+        "w": 306,
+        "h": 52,
+        "size": 17,
+        "color": "C95138",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 370,
+        "y": 256,
+        "w": 240,
+        "h": 66,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "4,376 / 4,376",
+        "lines": [
+          "4,376 / 4,376"
+        ],
+        "x": 382,
+        "y": 267,
+        "w": 216,
+        "h": 52,
+        "size": 17,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 610,
+        "y": 256,
+        "w": 310,
+        "h": 66,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "61,160 / 65,536 제공",
+        "lines": [
+          "61,160 / 65,536 제공"
+        ],
+        "x": 622,
+        "y": 267,
+        "w": 286,
+        "h": 52,
+        "size": 17,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "93.3228%",
+        "lines": [
+          "93.3228%"
+        ],
+        "x": 40,
+        "y": 354,
+        "w": 450,
+        "h": 50,
+        "size": 34,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "동시 지속 과부하의 입력 overrun 비율  |  최대 지연 295 cycles",
+        "lines": [
+          "동시 지속 과부하의 입력 overrun 비율  |  최대 지연 295 cycles"
+        ],
+        "x": 40,
+        "y": 412,
+        "w": 880,
+        "h": 30,
+        "size": 17,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 449,
+        "w": 880,
+        "h": 45,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "text",
+        "text": "보존식 PASS · 현수와의 성능 순위에 사용하지 않음",
+        "lines": [
+          "보존식 PASS · 현수와의 성능 순위에 사용하지 않음"
+        ],
+        "x": 55,
+        "y": 460,
+        "w": 850,
+        "h": 30,
+        "size": 14,
+        "color": "946217",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29",
+        "lines": [
+          "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29"
+        ],
+        "x": 40,
+        "y": 510,
+        "w": 700,
+        "h": 18,
+        "size": 9,
+        "color": "52677B",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "14",
+        "lines": [
+          "14"
+        ],
+        "x": 890,
+        "y": 507,
+        "w": 35,
+        "h": 20,
+        "size": 12,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "근거  evidence/a1/throughput/package/runs02/{native_rotate,native_burst}/console.log",
+        "lines": [
+          "근거  evidence/a1/throughput/package/runs02/{native_rotate,native_burst}/console.log"
+        ],
+        "x": 40,
+        "y": 490,
+        "w": 875,
+        "h": 17,
+        "size": 8,
+        "color": "52677B",
+        "bold": false
+      }
+    ]
+  },
+  {
+    "title": "전체 면적과 전력은 동일 기능의 비교가 아니다",
+    "kicker": "APPENDIX C  PPA 범위",
+    "source": "evidence/a1/FINAL_COMPARISON_KO.txt §6; reviews/a7/DELIVERY_REVIEW.txt",
+    "seconds": 0,
+    "note": "전체 면적의 차이는 메모리 용량과 추정기 포함 여부의 영향을 받습니다. 현수 전력에는 macro 내부 동적 및 누설 모델이 빠져 있어 강희와 같은 기능의 에너지 비교를 할 수 없습니다.",
+    "dark": false,
+    "items": [
+      {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 960,
+        "h": 540,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "APPENDIX C  PPA 범위",
+        "lines": [
+          "APPENDIX C  PPA 범위"
+        ],
+        "x": 40,
+        "y": 24,
+        "w": 850,
+        "h": 18,
+        "size": 10,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "전체 면적과 전력은 동일 기능의 비교가 아니다",
+        "lines": [
+          "전체 면적과 전력은 동일 기능의 비교가 아니다"
+        ],
+        "x": 40,
+        "y": 55,
+        "w": 880,
+        "h": 55,
+        "size": 27,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 119,
+        "w": 880,
+        "h": 2,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 150,
+        "w": 230,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "항목",
+        "lines": [
+          "항목"
+        ],
+        "x": 52,
+        "y": 160,
+        "w": 206,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 270,
+        "y": 150,
+        "w": 325,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "현수 final3",
+        "lines": [
+          "현수 final3"
+        ],
+        "x": 282,
+        "y": 160,
+        "w": 301,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 595,
+        "y": 150,
+        "w": 325,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "강희 v1_rg ECO8",
+        "lines": [
+          "강희 v1_rg ECO8"
+        ],
+        "x": 607,
+        "y": 160,
+        "w": 301,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 190,
+        "w": 230,
+        "h": 46,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "셀·매크로 면적 (μm²)",
+        "lines": [
+          "셀·매크로 면적 (μm²)"
+        ],
+        "x": 52,
+        "y": 201,
+        "w": 206,
+        "h": 32,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 270,
+        "y": 190,
+        "w": 325,
+        "h": 46,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "4,521,228.334",
+        "lines": [
+          "4,521,228.334"
+        ],
+        "x": 282,
+        "y": 201,
+        "w": 301,
+        "h": 32,
+        "size": 16,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 595,
+        "y": 190,
+        "w": 325,
+        "h": 46,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "160,681.518",
+        "lines": [
+          "160,681.518"
+        ],
+        "x": 607,
+        "y": 201,
+        "w": 301,
+        "h": 32,
+        "size": 16,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 236,
+        "w": 230,
+        "h": 46,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "추정기",
+        "lines": [
+          "추정기"
+        ],
+        "x": 52,
+        "y": 247,
+        "w": 206,
+        "h": 32,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 270,
+        "y": 236,
+        "w": 325,
+        "h": 46,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "포함",
+        "lines": [
+          "포함"
+        ],
+        "x": 282,
+        "y": 247,
+        "w": 301,
+        "h": 32,
+        "size": 16,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 595,
+        "y": 236,
+        "w": 325,
+        "h": 46,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "미포함",
+        "lines": [
+          "미포함"
+        ],
+        "x": 607,
+        "y": 247,
+        "w": 301,
+        "h": 32,
+        "size": 16,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 282,
+        "w": 230,
+        "h": 46,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "world",
+        "lines": [
+          "world"
+        ],
+        "x": 52,
+        "y": 293,
+        "w": 206,
+        "h": 32,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 270,
+        "y": 282,
+        "w": 325,
+        "h": 46,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "131,072bit / log-count",
+        "lines": [
+          "131,072bit / log-count"
+        ],
+        "x": 282,
+        "y": 293,
+        "w": 301,
+        "h": 32,
+        "size": 16,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 595,
+        "y": 282,
+        "w": 325,
+        "h": 46,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "8,192bit / valid·polarity",
+        "lines": [
+          "8,192bit / valid·polarity"
+        ],
+        "x": 607,
+        "y": 293,
+        "w": 301,
+        "h": 32,
+        "size": 16,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 328,
+        "w": 230,
+        "h": 46,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "보고 전력",
+        "lines": [
+          "보고 전력"
+        ],
+        "x": 52,
+        "y": 339,
+        "w": 206,
+        "h": 32,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 270,
+        "y": 328,
+        "w": 325,
+        "h": 46,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "13.02496mW",
+        "lines": [
+          "13.02496mW"
+        ],
+        "x": 282,
+        "y": 339,
+        "w": 301,
+        "h": 32,
+        "size": 16,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 595,
+        "y": 328,
+        "w": 325,
+        "h": 46,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "5.75276mW",
+        "lines": [
+          "5.75276mW"
+        ],
+        "x": 607,
+        "y": 339,
+        "w": 301,
+        "h": 32,
+        "size": 16,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 374,
+        "w": 230,
+        "h": 46,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "전력 비교 제한",
+        "lines": [
+          "전력 비교 제한"
+        ],
+        "x": 52,
+        "y": 385,
+        "w": 206,
+        "h": 32,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 270,
+        "y": 374,
+        "w": 325,
+        "h": 46,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "macro 내부 모델 누락",
+        "lines": [
+          "macro 내부 모델 누락"
+        ],
+        "x": 282,
+        "y": 385,
+        "w": 301,
+        "h": 32,
+        "size": 16,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 595,
+        "y": 374,
+        "w": 325,
+        "h": 46,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "클록·활동도·범위 다름",
+        "lines": [
+          "클록·활동도·범위 다름"
+        ],
+        "x": 607,
+        "y": 385,
+        "w": 301,
+        "h": 32,
+        "size": 16,
+        "color": "C95138",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 442,
+        "w": 880,
+        "h": 45,
+        "color": "F3F6F9",
+        "radius": true
+      },
+      {
+        "kind": "text",
+        "text": "동일 메모리 모델 · 동일 기능 · 동일 활동도의 energy/event가 없어 전력 순위 미판정",
+        "lines": [
+          "동일 메모리 모델 · 동일 기능 · 동일 활동도의 energy/event가 없어 전력 순위 미판정"
+        ],
+        "x": 55,
+        "y": 453,
+        "w": 850,
+        "h": 30,
+        "size": 14,
+        "color": "946217",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29",
+        "lines": [
+          "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29"
+        ],
+        "x": 40,
+        "y": 510,
+        "w": 700,
+        "h": 18,
+        "size": 9,
+        "color": "52677B",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "15",
+        "lines": [
+          "15"
+        ],
+        "x": 890,
+        "y": 507,
+        "w": 35,
+        "h": 20,
+        "size": 12,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "근거  evidence/a1/FINAL_COMPARISON_KO.txt §6; reviews/a7/DELIVERY_REVIEW.txt",
+        "lines": [
+          "근거  evidence/a1/FINAL_COMPARISON_KO.txt §6; reviews/a7/DELIVERY_REVIEW.txt"
+        ],
+        "x": 40,
+        "y": 490,
+        "w": 875,
+        "h": 17,
+        "size": 8,
+        "color": "52677B",
+        "bold": false
+      }
+    ]
+  },
+  {
+    "title": "질문에는 측정 조건까지 함께 답한다",
+    "kicker": "APPENDIX D  예상 Q&A",
+    "source": "QA_KO.txt; evidence/a1/FINAL_COMPARISON_KO.txt",
+    "seconds": 0,
+    "note": "상세 답변은 QA_KO.txt에 있습니다. 짧게 결론을 답한 뒤 측정 조건과 아직 확인하지 못한 범위를 덧붙입니다.",
+    "dark": false,
+    "items": [
+      {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 960,
+        "h": 540,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "APPENDIX D  예상 Q&A",
+        "lines": [
+          "APPENDIX D  예상 Q&A"
+        ],
+        "x": 40,
+        "y": 24,
+        "w": 850,
+        "h": 18,
+        "size": 10,
+        "color": "087F8C",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "질문에는 측정 조건까지 함께 답한다",
+        "lines": [
+          "질문에는 측정 조건까지 함께 답한다"
+        ],
+        "x": 40,
+        "y": 55,
+        "w": 880,
+        "h": 55,
+        "size": 27,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 119,
+        "w": 880,
+        "h": 2,
+        "color": "DCE4EC",
+        "radius": false
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 150,
+        "w": 260,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "질문",
+        "lines": [
+          "질문"
+        ],
+        "x": 52,
+        "y": 160,
+        "w": 236,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 300,
+        "y": 150,
+        "w": 620,
+        "h": 40,
+        "color": "142A43",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "핵심 답변",
+        "lines": [
+          "핵심 답변"
+        ],
+        "x": 312,
+        "y": 160,
+        "w": 596,
+        "h": 28,
+        "size": 13,
+        "color": "FFFFFF",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 190,
+        "w": 260,
+        "h": 53,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "강희가 더 정확한가?",
+        "lines": [
+          "강희가 더 정확한가?"
+        ],
+        "x": 52,
+        "y": 201,
+        "w": 236,
+        "h": 39,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 300,
+        "y": 190,
+        "w": 620,
+        "h": 53,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "이번 B1 중앙값은 유리 / p95는 현수 유리",
+        "lines": [
+          "이번 B1 중앙값은 유리 / p95는 현수 유리"
+        ],
+        "x": 312,
+        "y": 201,
+        "w": 596,
+        "h": 39,
+        "size": 16,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 243,
+        "w": 260,
+        "h": 53,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "현수가 더 완성됐는가?",
+        "lines": [
+          "현수가 더 완성됐는가?"
+        ],
+        "x": 52,
+        "y": 254,
+        "w": 236,
+        "h": 39,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 300,
+        "y": 243,
+        "w": 620,
+        "h": 53,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "통합 범위는 넓음 / 전체 signoff 완료 아님",
+        "lines": [
+          "통합 범위는 넓음 / 전체 signoff 완료 아님"
+        ],
+        "x": 312,
+        "y": 254,
+        "w": 596,
+        "h": 39,
+        "size": 16,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 296,
+        "w": 260,
+        "h": 53,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "최종 지도도 비교했는가?",
+        "lines": [
+          "최종 지도도 비교했는가?"
+        ],
+        "x": 52,
+        "y": 307,
+        "w": 236,
+        "h": 39,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 300,
+        "y": 296,
+        "w": 620,
+        "h": 53,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "최신 depth 지도 공통 정량 비교는 미완료",
+        "lines": [
+          "최신 depth 지도 공통 정량 비교는 미완료"
+        ],
+        "x": 312,
+        "y": 307,
+        "w": 596,
+        "h": 39,
+        "size": 16,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 349,
+        "w": 260,
+        "h": 53,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "강희는 무손실인가?",
+        "lines": [
+          "강희는 무손실인가?"
+        ],
+        "x": 52,
+        "y": 360,
+        "w": 236,
+        "h": 39,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 300,
+        "y": 349,
+        "w": 620,
+        "h": 53,
+        "color": "FFFFFF",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "공통 시험 통과 / native 과부하 overrun 존재",
+        "lines": [
+          "공통 시험 통과 / native 과부하 overrun 존재"
+        ],
+        "x": 312,
+        "y": 360,
+        "w": 596,
+        "h": 39,
+        "size": 16,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "rect",
+        "x": 40,
+        "y": 402,
+        "w": 260,
+        "h": 53,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "어느 회로를 제출할 것인가?",
+        "lines": [
+          "어느 회로를 제출할 것인가?"
+        ],
+        "x": 52,
+        "y": 413,
+        "w": 236,
+        "h": 39,
+        "size": 16,
+        "color": "203449",
+        "bold": false
+      },
+      {
+        "kind": "rect",
+        "x": 300,
+        "y": 402,
+        "w": 620,
+        "h": 53,
+        "color": "F3F6F9",
+        "radius": false
+      },
+      {
+        "kind": "text",
+        "text": "통합 범위와 독립 셀 확장 중 우선 목표로 결정",
+        "lines": [
+          "통합 범위와 독립 셀 확장 중 우선 목표로 결정"
+        ],
+        "x": 312,
+        "y": 413,
+        "w": 596,
+        "h": 39,
+        "size": 16,
+        "color": "203449",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29",
+        "lines": [
+          "REDRED  /  AI-SEMI 2026  /  검증 기준: 2026.10.29"
+        ],
+        "x": 40,
+        "y": 510,
+        "w": 700,
+        "h": 18,
+        "size": 9,
+        "color": "52677B",
+        "bold": false
+      },
+      {
+        "kind": "text",
+        "text": "16",
+        "lines": [
+          "16"
+        ],
+        "x": 890,
+        "y": 507,
+        "w": 35,
+        "h": 20,
+        "size": 12,
+        "color": "52677B",
+        "bold": true
+      },
+      {
+        "kind": "text",
+        "text": "근거  QA_KO.txt; evidence/a1/FINAL_COMPARISON_KO.txt",
+        "lines": [
+          "근거  QA_KO.txt; evidence/a1/FINAL_COMPARISON_KO.txt"
+        ],
+        "x": 40,
+        "y": 490,
+        "w": 875,
+        "h": 17,
+        "size": 8,
+        "color": "52677B",
+        "bold": false
+      }
+    ]
+  }
+]

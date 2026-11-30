@@ -1,0 +1,15 @@
+5번 정합 수치: PASS. 중앙값·p95·4px 이내 비율의 반올림, 공통 70,763쌍과 전체 71,097쌍/제외 334쌍, 대리지표와 최신 depth 비교 미완료 설명이 기존 근거와 일치한다.
+
+13번 시간축 대응: 수치는 PASS. 반드시 수정할 문구는 이벤트 동일성의 비교 대상을 명시하는 부분이다.
+- 표의 “이벤트 내용 동일성” → “SDK↔H5 이벤트 동일성”
+- 발표 노트의 “시간 offset이나 비율을 피팅하지 않고 이벤트의 순서, 좌표, 정규화 극성을 대조했습니다.” → “SDK와 H5의 75,329,889개 이벤트는 순서·좌표·정규화 극성이 일치했습니다. raw 프레임은 중복을 유지한 좌표·정규화 극성의 multiset과 검증된 SDK 구간으로 대응시켰습니다. 시간 offset이나 비율 피팅은 하지 않았습니다.”
+이 수정은 SDK↔H5 전체 순서 동일성 증거를 raw↔H5 전체 시각·순서 동일성으로 확대해서 읽는 것을 막기 위한 것이다. raw 2,063개 중 2,049 확정/14 UNKNOWN 및 특징 대응점 334쌍 제외 설명은 PASS.
+
+QA_KO.txt의 정합·시간 대응 관련 답변 1~6번: PASS. 334쌍/raw frame 1896, 개발용 4px, 대리지표, 정보 접근 차이, Sep15 및 최종 depth 비교 미완료 설명이 기존 근거와 일치한다.
+
+대조 근거:
+/home/chickgoose/projects/a1/results/submission-comparison-20261029/QUALITY_FINAL_VERIFIED.json
+/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json
+/home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/frame_mapping.json
+/home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/SDK_H5_IDENTITY.json
+/home/chickgoose/projects/a5/results/presentation-recovery-20261030/DELIVERY_REVIEW.txt

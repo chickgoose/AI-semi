@@ -1,0 +1,29 @@
+{
+  "status": "COMPLETE",
+  "server": "aiasic26911@210.126.11.79",
+  "remote_directory": "/home/aiasic26911/REDRED_presentation_20261030_1411",
+  "verified_at_utc": "2026-10-30T05:39:03Z",
+  "verified_regular_files": 27860,
+  "verified_regular_bytes": 26997131501,
+  "all_regular_files_sha256_verified": true,
+  "archive_sha256": "7b5073fd69a632aaa5c04c58214a6eb96820a57ff9b3e1ef73b41f7e9e417b3f",
+  "server_verify_receipt_sha256": "fe07f16dc7492c4f1af314a8f4d3acb1347e45e612e5a3abcc260bc1178edcc6",
+  "presentation": {
+    "main_slides": 12,
+    "appendix_slides": 4,
+    "planned_seconds": 600,
+    "files": [
+      "REDRED_비교발표_20261030.pptx",
+      "REDRED_비교발표_20261030.pdf",
+      "발표대본_10분_KO.txt",
+      "QA_KO.txt"
+    ]
+  },
+  "external_library_links": {
+    "count": 94,
+    "preserved": 94,
+    "resolved": 94
+  },
+  "original_team_directories_modified": false,
+  "official_contest_submission": false
+}

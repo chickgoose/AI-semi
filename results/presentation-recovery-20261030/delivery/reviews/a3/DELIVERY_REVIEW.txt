@@ -1,0 +1,81 @@
+강희 SW 품질·깊이 보정 범위 — 발표 제작 전달용 최종 검토
+
+검토 상태
+배정된 기존 자료의 검토 완료. 기존 REVIEW.txt는 보존했다. 이번 작업은 읽기와 본 파일 작성만 수행했으며, 원본 수정·SSH·업로드·새 실험·EDA·추가 에이전트 생성은 하지 않았다. 서버 보관이나 공식 제출 완료를 의미하지 않는다.
+이 결론은 /home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt에 기록된 이전 날짜 비교의 범위다. 이번 복원으로 최신 depth 최종지도 검증이나 새로운 성능 측정이 추가된 것은 아니다.
+
+발표 핵심 결론
+“같은 대응점을 사용한 깊이 보정 없는 SW 비교에서 강희 B1은 중앙값 잔차와 문턱 이내 비율, 현수는 큰 잔차 쪽 p95에서 유리했다. 별도로 제시하는 강희 최종 지도는 정성 사례이며 해당 수치의 평가 대상과 다르다. 최종 깊이 보정 지도와 Sep15 전체 최종 경로의 공통 비교는 미완료다.”
+
+정량 표에 넣을 확정 수치
+평가 대상: Sep22 기존 SW projection. 강희 document_current_B1 / 현수 C(K8 계열).
+공통 유효 대응점: 70,763쌍.
+중앙값 잔차: 강희 2.578900 px / 현수 2.797798 px.
+p95 잔차: 강희 17.680032 px / 현수 15.206874 px.
+4px 이내 비율: 강희 67.7854% / 현수 64.3641%.
+전체 고정 표본 71,097쌍 중 공통 비교 제외 334쌍. 이는 시간 대응 UNKNOWN이며 RTL 이벤트 손실이 아니다.
+위 모든 숫자 출처: /home/chickgoose/projects/a1/results/submission-comparison-20261029/QUALITY_FINAL_VERIFIED.json 의 rows, common_rows, excluded_rows, results.G_B1, results.H_C. 비율은 within4_fraction × 100, 소수점 반올림이다. independent_reduction_pass=true는 기존 별도 재계산 기록이며 이번 재실행 결과가 아니다.
+4px는 개발용 문턱이며 공식 합격선이 아니다. 근거: /home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt §2–3.
+초기 69,274쌍 결과는 /home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_COMMON.json에 보존된 이전 결과다. 위 확정 표와 혼용하지 않는다. 전환 근거: /home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt §3.
+
+수치가 뜻하는 것과 뜻하지 않는 것
+고정 특징 대응점의 정합 일관성 대리지표다. 물리 정답 대비 정확도, 통계적으로 독립인 반복 실험, 최종 지도 우승 판정, RTL 출력 품질을 뜻하지 않는다. 특징점별 발생 시각을 알 수 없어 누적 구간 대표 프레임을 사용했다.
+강희 B1은 CMax와 누적 지도 tracker의 저장 궤적이며 선택 후보에는 ECC 융합과 per-event depth 보정이 없다. B1은 4ms 창 및 다음 pose를 이용하는 midpoint 보간으로 미래 정보를 사용한다. 현수는 whole-frame applied/input-causal SW 기록이다. 양쪽 이번 projection에 이벤트별 깊이층이 없지만 정보 접근 비용은 다르다.
+출처와 4ms 근거: /home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/COMPARISON.json 의 information_access 및 /home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/REPORT.md.
+raw 프레임 2,063개 중 2,049개 확정, 14개 UNKNOWN이다. SDK/H5 이벤트 75,329,889개의 순서·좌표·정규화 극성 동일성을 확인한 기존 감사에 근거하며, offset 또는 비율 피팅으로 정합한 것이 아니다.
+숫자 출처: /home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/REPORT.md, /home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/frame_mapping.json, /home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/SDK_H5_IDENTITY.json.
+
+정량 비교의 실제 파일 연결
+원본 궤적: /home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/syn/reports/keyframe_slam/delta_K_theta_b1.npy
+고정 사본: /home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/document_current_B1.npy
+실제 평가 projection: /home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/sep22_G_B1_projection.npz
+좌표·입력 계약: /home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/sep22_G_B1_contract.json
+상세 결과: /home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/COMPARISON.json
+원본 연결 목록: /home/chickgoose/projects/a3/results/submission-comparison-20261029/manifest.json
+projection 파일의 SHA-256이 위 QUALITY_FINAL_VERIFIED.json의 source_sha256 기록과 현재도 일치함을 읽기 전용 확인했다.
+파일명 delta_K_theta_b1.npy의 K를 기각된 K 보정 후보 채택으로 해석하지 않는다. B1 유지/K·K-global 기각 근거: /home/chickgoose/projects/a3/results/submission-comparison-20261029/evidence/progress.md §226 및 followup/REPORT.md(위 절대 경로).
+
+깊이 보정에서 남은 범위
+최종 PNG에 대응하는 정확한 생성 명령, 융합 궤적, 이벤트별 depth/layer 선택, 원래 float count map의 연결이 미확인이다. B1 궤적이 최종 갤러리 PNG를 생성했다는 연결도 미확인이다. Sep15 전체 최종 경로의 현수와의 공통 비교는 완료되지 않았다. PNG 밝기를 원 이벤트 질량으로 환산하거나 B1 수치를 최종 PNG 점수로 표시하면 안 된다.
+출처: /home/chickgoose/projects/a3/results/submission-comparison-20261029/REPORT.md 및 /home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/REPORT.md.
+선명도·번짐 지표 개선이 구조 보존이나 정확도 개선과 항상 일치하지 않는다. pan 오른쪽 영역의 사례는 /home/chickgoose/projects/a3/results/submission-comparison-20261029/evidence/progress.md §182에 기록돼 있다.
+합성 NCC 0.766은 참 theta 조건이었다는 원문 정정을 유지한다. 추정 theta 조건의 일치 필터 NCC 0.707은 별도 과거 합성 결과이며 실제 센서 정확도나 이번 재실행 결과가 아니다.
+숫자 출처: /home/chickgoose/projects/a3/results/submission-comparison-20261029/evidence/progress.md 3735행 및 3740행.
+
+기존 실제 이미지 후보와 권장 캡션
+아래 각 파일의 존재, PNG 헤더, 서버 스냅샷 동일 파일과 바이트 해시 일치를 이번 검토에서 확인했다. 서버 스냅샷 공통 원본 디렉터리는 /home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/results_delta/ 이며 각 후보와 같은 파일명이다. 이미지 설명은 보존된 REVIEW.txt와 기존 발표 코드에 근거한다. 이번 작업에서 이미지 생성·편집은 하지 않았다.
+
+주 그림:
+/home/chickgoose/projects/a3/results/submission-comparison-20261029/evidence/results_delta/FINAL_comparison.png
+내용: 회전 보정 첫 결과, 균형형 최종, 정제형 최종, 참조 프레임을 나란히 담은 기존 그림.
+캡션: “강희 SW 실제 센서 지도 정성 사례. 최종 보정 이미지의 생성 구성 연결과 독립 정답 평가는 미완료이며, B1 정량 비교와 구분한다.”
+근거: /home/chickgoose/projects/a3/results/submission-comparison-20261029/evidence/build_deck.js 280–285행. 그림 안의 ‘최종’은 기존 문서의 명칭이며 재현성·제출 상태 보증이 아니다.
+
+확대용 개별 지도:
+/home/chickgoose/projects/a3/results/submission-comparison-20261029/evidence/results_delta/FINAL_worldmap.png
+/home/chickgoose/projects/a3/results/submission-comparison-20261029/evidence/results_delta/FINAL_worldmap_clean.png
+캡션: “강희 SW 최종 갤러리 지도 확대 — 정성 사례, B1 평가 지도와의 동일성 미확인.”
+보존 근거: /home/chickgoose/projects/a3/results/submission-comparison-20261029/REPORT.md 및 /home/chickgoose/projects/a3/results/submission-comparison-20261029/manifest.json.
+
+별도 장면:
+/home/chickgoose/projects/a3/results/submission-comparison-20261029/evidence/results_delta/PAN_FINAL_worldmap.png
+캡션: “Sep15 강희 SW 파노라마 정성 사례. 전체 최종 경로의 공통 정량 비교와 정확 depth 구성 연결은 미완료.”
+근거: /home/chickgoose/projects/a3/results/submission-comparison-20261029/evidence/build_deck.js 294–298행. 순수 평행이동 촬영으로 확정하지 않는다. 촬영 해석 정정: /home/chickgoose/projects/a3/results/submission-comparison-20261029/evidence/progress.md §184.
+
+한계 설명용:
+/home/chickgoose/projects/a3/results/submission-comparison-20261029/evidence/results_delta/PAN_right_edge_check.png
+캡션: “pan 오른쪽 영역: 번짐 지표와 구조 보존의 상충 사례.”
+해석 근거: /home/chickgoose/projects/a3/results/submission-comparison-20261029/evidence/progress.md §182. 최종 개선 결과로 소개하지 않는다.
+
+대표 성능 그림에서 제외:
+/home/chickgoose/projects/a3/results/submission-comparison-20261029/evidence/results_delta/worldmap_current_best.png
+이전 focus stack이다. 이벤트 질량 179.9% 중복 및 층 좌표계 불일치가 지적됐다. 필요하면 실패 사례로만 사용한다.
+숫자·해석 출처: /home/chickgoose/projects/a3/results/submission-comparison-20261029/evidence/progress.md §196-a, 3759–3761행.
+
+발표·질의응답에 유지할 구분
+“이 지도는 현수 칩으로 생성했나?” → 이 자료는 강희 SW 정성 결과이며 현수 칩에서 생성했다는 근거가 없다.
+“B1 점수가 depth 최종 결과인가?” → 아니다. 표는 깊이 보정 없는 저장 궤적 projection 비교다.
+“강희가 전체 성능에서 우수한가?” → 중앙값과 문턱 이내 비율은 유리하지만 p95는 현수가 유리하다. 최종 depth 지도의 공통 비교도 남아 있다.
+“최종 결과를 제출했나?” → 이 파일은 기존 근거를 검토한 전달 자료이며 제출 또는 서버 업로드 상태를 확인하지 않았다.
+
+root 수집 대상은 본 DELIVERY_REVIEW.txt다. 기존 REVIEW.txt는 재부팅 전 상세 검토 기록으로 보존한다.

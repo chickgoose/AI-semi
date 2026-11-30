@@ -1,0 +1,56 @@
+REDRED 비교 발표·근거 전달 묶음 — 2026-10-30
+
+발표 파일
+  REDRED_비교발표_20261030.pptx : 본문 12장 + 질의응답 부록 4장, 편집 가능한 텍스트/도형
+  REDRED_비교발표_20261030.pdf  : 같은 레이아웃의 PDF, 한글 폰트 포함
+  발표대본_10분_KO.txt         : 본문 계획 시간 합계 600초, PPTX 발표자 노트에도 수록
+  QA_KO.txt                  : 예상 질문 15개와 조건을 포함한 답변
+  preview/                   : 전체 페이지 PNG와 8장씩 모은 검수 이미지
+
+근거와 원본
+  FINAL_COMPARISON_KO.txt     : 2026-10-29 최종 비교 보고서 원문
+  evidence/a1 ~ a9/          : root와 8명 작업자의 비교 결과, 원시 로그, projection, 코드 전체
+  reviews/a2 ~ a9/           : 이번 발표 제작에 사용한 분담 검토와 슬라이드 검수
+  REVIEW_RESOLUTION.txt      : 검수 지적과 최종 반영 내역
+  original_presentation/    : 기존 2차 발표 PPTX/PDF/DOCX/생성 자료를 그대로 보존
+  source_inventory/        : 기존 서버 수집·검증 기록
+  SOURCE_SNAPSHOT_MANIFEST.json : 기존 서버 수집본 일반 파일 26,597개 전부의 SHA-256
+  server_snapshot/         : 서버 배포 폴더에 있는 원본 수집본의 바이트 일치 사본
+
+로컬에서는 server_snapshot을 중복 복사하지 않았다. 동일한 원본은
+  /home/chickgoose/projects/a1/results/team-sync-20261029/server/
+에 있고, 서버에는 별도의 server_snapshot/ 사본을 만들었다.
+서버 원본과 달라진 파일은 로컬 고정 수집본으로 채워 원본 버전을 보존한다.
+원본 서버 작업 폴더는 덮어쓰지 않는다. 외부 PDK/EDA 라이브러리의 링크는
+manifest와 원격 검증 기록에 따로 기록한다. 도구/라이선스 자체는 이 묶음에 포함하지 않는다.
+
+서버 보관 위치
+  aiasic26911@210.126.11.79:/home/aiasic26911/REDRED_presentation_20261030_1411/
+전달 완료와 파일 해시 결과는 DELIVERY_RECEIPT.json 및 SERVER_FINAL_VERIFY.json으로 확인한다.
+이 문서나 로컬 파일의 존재만으로 업로드 완료를 판단하지 않는다.
+
+검증과 재계산
+  python3 verify_delivery.py
+numpy가 있는 환경에서 저장된 projection만 읽어 핵심 정합 수치를 다시 계산한다.
+현재 폴더 상대경로를 사용하며 원본 RTL/추정기/EDA를 재실행하지 않는다.
+QUALITY_REPLAY_CHECK.json이 해당 검증 결과다.
+evidence/a1/verify_final_quality.py는 원본 그대로이므로 a3/a4 절대경로 의존성이 있다.
+
+  python3 check_presentation.py
+python-pptx, PyMuPDF, Pillow가 필요하다. PPTX 텍스트·노트·도형 경계와 PDF 페이지를 검사한다.
+PRESENTATION_CHECK.json은 검사 결과다. PDF를 전 페이지 렌더링해 시각 검수했고,
+PPTX는 OOXML/텍스트/도형 경계를 검사했다. Microsoft PowerPoint 렌더링 검수는 하지 않았다.
+
+  python3 build_deck.py
+python-pptx, reportlab, Pillow와 한글 TTF 폰트가 필요하다.
+REDRED_FONT / REDRED_FONT_BOLD 환경변수로 보유한 한글 TTF 파일을 지정할 수 있다.
+기본값은 Windows Fonts의 malgun.ttf / malgunbd.ttf이다. 폰트 파일은 배포하지 않는다.
+PPTX를 다른 PC에서 편집할 때는 맑은 고딕 또는 대응 한글 폰트를 준비한다.
+표준 배포 PDF는 글꼴이 포함돼 있다.
+
+해석 범위
+이번 수치는 2026-10-29 비교 버전 기준이다. 소프트웨어 정합, RTL, 물리판은 서로 다르다.
+공통 정합은 물리 GT가 아닌 특징 대응점 일관성이며, G B1은 깊이 보정 없는 조건이다.
+최신 depth 지도·Sep15 전체 최종 경로 공통 비교와 전체 물리 signoff는 미완료다.
+메인 회로의 팀 최종 선택은 미확정이며, 서버 보관은 대회 공식 접수를 의미하지 않는다.
+수집한 원시 데이터·도구·PDK를 포함한 전체 EDA 재실행 독립 패키지라는 주장은 하지 않는다.

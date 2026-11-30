@@ -1,0 +1,140 @@
+a8 발표 구성 최종 검토 — 2026-10-30
+
+상태와 범위
+지정 작업 a8_resume.txt에 따라 기존 자료만 읽어 내용안을 작성했다. 기존 REVIEW.txt는 현재 본인 worktree에 없었으며 생성·복원하지 않았다. 이 DELIVERY_REVIEW.txt만 새로 작성한다. PPTX/PDF/영상 생성, 원본 수정, SSH, 업로드, 실험 실행은 하지 않았다. 팀 최종 메인 선택과 공식 제출 여부는 미확정이다. root의 후속 제작·서버 보관과 공식 대회 제출은 별개다.
+비교 수치는 2026-10-29에 정리된 기존 버전의 결과다. 현재 최신 회로/최신 깊이 보정 최종지도 전체를 다시 비교한 결과로 표현하지 않는다.
+
+출처 키: 아래 키는 정확한 절대경로를 뜻한다. 슬라이드와 대본 제작 시 키를 각 수치의 각주 경로로 확장한다.
+[S1] /home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt
+[S2] /home/chickgoose/projects/a1/results/submission-comparison-20261029/QUALITY_FINAL_VERIFIED.json
+[S3] /home/chickgoose/projects/a1/results/submission-comparison-20261029/RTL_COMPARISON.json
+[S4] /home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/geometry_report.md
+[S5] /home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/physical_comparison.txt
+[S6] /home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/physical_common_scope.json
+[S7] /home/chickgoose/projects/a8/results/submission-comparison-20261029/ot_extracted.txt
+[S8] /home/chickgoose/projects/a8/results/submission-comparison-20261029/evidence/official/2026년 반도체설계경진대회 오리엔테이션 (2026-07-23).pdf
+[S9] /home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/submission/REDRED_2차_발표자료.pptx
+[S10] /home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/submission/REDRED_제출설명_1쪽.docx
+[S11] /home/chickgoose/projects/a1/results/submission-comparison-20261029/PROTOCOL_KO.txt
+
+기존 자료 확인 결과
+S9를 ZIP으로 열어 ppt/slides/slide1.xml부터 slide19.xml까지 텍스트를 읽었다. S10의 word/document.xml도 확인했다. 렌더링·시각적 배치 검수는 하지 않았다.
+- 기존 발표는 19장이다(S9). 전개는 문제→로봇팔 목표→구조→변환→검증→메모리/전력→물리검증→추정기/SW 지도→한계다. 비교 발표에서는 목표 제안, 구형 전력 최적화 사례, 생체모방 기각 목록을 압축하고 공통조건 비교와 선택 기준을 중심에 둔다.
+- S9 slide3/18은 통합 4×4 입력·64×64 월드·256각도와 확장 1024 좌표/각도 구성을 구분한다. 이 구분을 유지한다. slide2의 960×720 실제 영상 입력을 통합 v1_rg 하드웨어 입력 크기로 연결하지 않는다.
+- S9 slide6의 게이트 출력 일치, slide12/19의 setup/hold/DRC 표기는 검사 항목별로 읽어야 한다. 이를 '모든 검증 통과'로 확장하면 안 된다. S1의 v1_rg ECO8 GLS timing violation 24건과 함께 제시한다.
+- S10 재현 명령과 설계 조건은 5.0ns, S9 slide12 ECO 최종 열은 5.2ns다. 제출 설명서 후속 편집에서는 실제 묶을 버전의 RTL/netlist/SDC/SDF/report 경로와 조건을 일치시켜야 한다. 기존 문서 존재는 제출 완료 증거가 아니다.
+- S9 slide13의 '미래가 필요한 방법은 버렸다'는 해당 추정기 설명이다. 이번 G-SW B1은 다음 pose를 이용하는 보간을 포함하므로 이를 B1의 순수 인과적 실시간 성능 주장에 재사용하지 않는다(S1).
+- S9 slide10의 전력 절감 수치는 해당 메모리 실험 내부 비교다. H 대 G 전체 시스템 전력 순위 근거로 재사용하지 않는다.
+- 공식 요구는 회로도·Layout·Po-Sim·기능점검·면적·전력·설계분석·발표자료와 10분 녹화 제출이며, OT 일정에는 10월 30일이 기재되어 있다(S7 PAGE 2, 원본 S8). 접수 시각·채널 및 변경 공지는 이번 검토에서 확인하지 못했다.
+
+10분, 12장 비교 발표 내용안
+아래 장수와 시간은 편집 제안이며 실험 측정값이 아니다. 시간 합계 600초. Q&A는 별도 부록/문답지로 둔다.
+
+1장 / 30초 / 제목: 회전 이벤트를 월드 메모리로 — 두 구현의 비교와 선택 기준
+핵심 문장: '두 구현은 서로 다른 통합 범위와 정밀도·저장 구조를 갖습니다. 공통으로 비교할 수 있는 부분을 나누어 검증했습니다.'
+하단 고정 표기: 기존 결과 비교 / 팀 최종 선택 미확정 / 공식 제출 상태 미확인.
+출처 S1. 제목에서 '최종 우승 설계', '제출 완료'를 쓰지 않는다.
+
+2장 / 45초 / 과제: 넓은 월드와 많은 저장 셀은 다르다
+OT의 pixel coordinate→world coordinate, 고정 위치 방향 회전, n×m << N×M을 제시한다(S7 PAGE 3, S8).
+H는 960×720 센서와 32768개 저장 셀, 8×8픽셀 구간 log-count; G v1_rg는 4×4→64×64, valid/polarity 저장이다(S1 §6~7).
+발표 문장: '넓은 영역 표현과 독립 저장 셀 수 확대를 구분해야 합니다. 엄격한 셀 수 해석에는 v1_rg가 직접 대응합니다.'
+시각안: 센서→좌표변환→world의 단순 도식. 저장 셀 수와 공간 범위를 별도 줄로 표기.
+
+3장 / 50초 / 무엇을 비교했는가: SW·RTL·물리판 버전 지도
+H-SW=C/K8 파생 projection, G-SW=B1 깊이 보정 없음.
+H-RTL=알려진 자세를 입력한 chip_s_core 변환/writer, G-RTL=mul1024 외부 쓰기 포트.
+물리판=H final3 / G v1_rg ECO8 / G mul1024를 별도 행에 둔다(S1 §2).
+말할 내용: '소프트웨어 지도, 변환 회로, 배치배선 결과는 같은 완성 시스템 하나가 아닙니다.'
+
+4장 / 45초 / 비교 원칙과 미확정 영역
+동일 대응점 정합, 동일 클록 공통 부하, 동일 격자 수식 오차, 동일 저장 bit 면적을 각각 비교한다(S11, S1).
+4px는 개발용 문턱으로 공식 합격선이 아니다. 실제 정답 없는 영상의 정합 일관성 대리지표다(S1).
+Sep22 기존 projection 비교이며 Sep15 최종 경로 및 최신 depth 지도까지 완전 공통 비교하지 않았다(S1).
+
+5장 / 65초 / SW 정합: 중앙값과 꼬리 오차의 승자가 다르다
+공통 70,763쌍. H/G 순서로 median 2.797798/2.578900px, p95 15.206874/17.680032px, 4px 이내 64.3641/67.7854%(S2, 비율×100 후 소수점 4자리 반올림).
+71,097쌍 중 334쌍은 시간 대응 UNKNOWN으로 제외(S2). 회로 이벤트 손실로 부르지 않는다.
+결론: '전형적인 정합 오차와 문턱 이내 비율은 G, 큰 오차 쪽은 H가 유리합니다.'
+하단: G의 다음 pose 보간과 H의 프레임 단위 인과 적용은 정보 접근 비용이 다름. 독립 실험 횟수가 아님(S1).
+시각안: 지표별 분리 막대 또는 표. 서로 단위가 다른 값을 한 축에 합치지 않는다.
+
+6장 / 60초 / RTL 공통 부하: 수락과 분실을 구분한다
+8ns, 고정 자세, 동일 한 픽셀, 4096클록 입력 구간(S3).
+간격 8/2/1클록에서 제공 512/2048/4096; H 수락 512/2048/4094, G 수락 512/2048/4096; 공통 시험 오류 0(S3).
+최대부하 H 평균/최대 4.001954/6 cycles, G 4/4 cycles(S3, 평균 소수점 6자리 반올림).
+H의 2건은 ready low에서 미수락, 수락 후 분실 아님. H 종점은 cache admission, G는 외부 write 포트이며 G 외부 배열 미구현(S3).
+문장: '이 시험에서 G가 더 수락했지만 전체 시스템 처리량 배수나 Fmax를 뜻하지는 않습니다.'
+
+7장 / 45초 / 좌표 변환 정확도: 같은 출력 격자에서 비교
+1024각도×16좌표, 중심512/반경504, 출력 1px 격자 조건에서 H Q10 CORDIC / G Q14 ROM의 RMSE 0.469552431/0.413754004px, 최대 1.000430984/0.707106781px(S1 §5; 세부 S4).
+RTL 수식의 Python 재현이며 실제 RTL 실행 수치와 구분한다.
+다른 b0 공급·좌표 조건에서는 순위가 바뀔 수 있다. 'Q14가 항상 전체 시스템 우월'은 금지(S1).
+
+8장 / 55초 / 면적: 구현 기능과 저장 용량을 맞춰야 한다
+동일 저장 FF 8192bit만 분리하면 양쪽 44,826.624um², 5.472um²/bit로 동일(S1 §6; 세부 S6). mux/decoder/제어/배치 제외.
+H final3 전체 4,521,228.334um²와 G v1_rg ECO8 160,681.518um²는 추정기·메모리 범위가 달라 단순 우열 비교 불가(S1 §6; 세부 S5).
+G mul1024의 외부 메모리 저장 배열은 P&R 범위 밖이다(S1).
+시각안: 포함 기능 체크표 + 동일 bit 저장부 표. 전체 면적 배수를 성능 순위처럼 표시하지 않는다.
+
+9장 / 60초 / 물리 검증: 통과 항목과 남은 문제를 같이 공개
+H final3: 8ns, setup/hold +2.406/+0.007ns, DRC10.
+G v1_rg ECO8: 5.2ns, setup/hold +0.028/+0.003ns, DRC0, GLS timing violation24.
+출처: S1 §6, 세부 S5. GLS 출력 일치와 timing-clean은 다른 주장이다.
+H gate 검증에는 메모리 행동모델 한계. G mul1024 확인된 물리 실행은 setup/hold 위반이 남는다(S1).
+전력 H 13.02496mW/G 5.75276mW는 macro 모델/활동도/기능/클록이 달라 승자를 정하지 않는다(S1).
+
+10장 / 50초 / 실제 결과의 의미와 남은 확장 과제
+실제 지도·기존 파형은 해당 SW/RTL/물리 버전을 명시하여 사용한다. G 소프트웨어 depth 보정을 H 칩 결과로 묶지 않는다(S1).
+동일 픽셀 공통 시험은 공간 분산 부하와 내부 추정 포함 시스템을 대표하지 않는다(S3).
+기존 파형/메모리 이미지는 동작 사례로만 쓰고 이번 공통 비교 수치의 원시 증거처럼 표시하지 않는다.
+
+11장 / 55초 / 선택은 우선순위에 달려 있다
+통합 범위(실제 큰 센서, 내부 자세 추정, 메모리 기록)를 우선하면 H final3 메인 유지 추천.
+명세의 독립 저장 셀 수 확대를 최우선이면 G v1_rg가 직접적.
+G SW 정합 결과와 G v1_rg 회로는 독립 보조 증거로 병기. mul1024를 메모리 포함 최종 시스템이라고 부르지 않는다(S1 §7).
+화면 문구: '검토 권고이며 팀 최종 선택은 미확정'. 어느 조건부 추천도 사용자 결정으로 기록하지 않는다.
+
+12장 / 40초 / 마무리: 확인된 강점과 제출 전 정합성
+'G는 이번 중앙값 정합·공통 변환 정확도·연속 입력 시험에서, H는 p95와 통합 범위에서 강점을 보였습니다. 최종 선택은 과제 해석과 우선순위에 따라 확정해야 합니다.'(S1)
+후속 제작 시 같은 버전 RTL/netlist/SDC/SDF/report를 묶고 발표·설명서·영상의 클록/메모리 범위/잔여 문제 표기를 일치시킨다.
+접수 채널·시각과 업로드 완료는 별도 증거가 필요하다. 발표자료에 제출 완료 문구를 넣지 않는다.
+
+Q&A 핵심 답변
+Q. 그래서 누가 더 좋은가?
+A. 지표별로 다르다. 중앙값은 G, p95는 H. 통합 범위를 우선하면 H를 권고하되 엄격한 저장 셀 확대 명세에는 G v1_rg가 직접 대응한다. 팀의 확정 선택은 기록되어 있지 않다(S1).
+Q. H의 2건은 회로가 잃었나?
+A. ready가 낮을 때 재시도하지 않은 입력의 미수락이다. 수락 후 분실과 다르다. 한 픽셀 공통 시험만의 결과다(S3).
+Q. G는 매 클록 입력이면 무손실인가?
+A. 공통 단일 이벤트 시험에서는 그렇지만 지속 동시 과부하는 다르다. 별도 16소스 동시 발화에서 제공 65,536, 수락/출력 4,376, 입력 overrun 61,160(93.3228%)이었다. 보존식 PASS는 무손실이 아니다. H와 순위 비교에 쓰지 않았다(S3, 비율×100 반올림).
+Q. 정합 표본을 제외해 결과를 유리하게 만든 것 아닌가?
+A. 공통 시간 대응 불명확 334쌍을 양쪽 동일 분모에서 제외했고 UNKNOWN으로 남겼다. 초기 표본과 최종 표본을 혼용하지 않는다. 정합 대리지표라 물리 정답 정확도라는 주장도 하지 않는다(S1, S2).
+Q. 미래 pose를 쓰는데 실시간 비교가 공정한가?
+A. 계산된 projection의 정합 품질 비교다. 정보 접근 비용이 같다고 주장하지 않으며 인과적 전체 실시간 시스템 비교로 확대하지 않는다(S1).
+Q. 더 작은 칩과 낮은 전력이 우승 아닌가?
+A. 추정기·메모리 용량·모델·활동도·클록이 다르다. 같은 FF bit 면적은 동일하며 전체 에너지/event 공정 비교는 없다(S1, S6).
+Q. GLS 출력이 같으면 타이밍도 통과 아닌가?
+A. 출력 일치와 timing violation 유무는 별도다. v1_rg ECO8 출력 일치와 timing violation24를 함께 공개한다(S1).
+Q. 최신 depth 지도와 Sep15도 이 결론인가?
+A. 아니다. 이번 결론은 기존 Sep22 B1/C/K8 projection 조건이다. 최신 depth와 Sep15 최종 경로의 완전 공통 비교는 미완료다(S1, S2).
+Q. 실제 영상 지도는 칩이 만든 것인가?
+A. 각 그림에 SW/RTL 구분을 표시한다. 깊이 보정은 소프트웨어 결과이며 다른 칩의 하드웨어 구현 증거로 합치지 않는다(S1, S9 slide16/18).
+Q. 이미 제출한 설계인가?
+A. 로컬 제출 폴더와 설명서는 있지만 공식 접수 완료 증거를 확인하지 않았다. 이번 문서는 비교 발표 내용안이다.
+
+기존 실제 결과 그림 후보 — 존재 확인, 시각 검수 미실시
+아래는 기존 PNG 파일 경로이며 새로 만들거나 추출하지 않았다. 공통 비교 실험 그림이 아니라 기존 G 계열 동작/물리 설명용이다. 최종 사용 전 원본 생성 스크립트 및 연결된 로그로 버전을 확인해야 한다.
+1) /home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/submission/figs/wave_coord_pipeline.png
+   용도: 10장 이벤트→world write 경로 설명. 출처 S9 slide7. 이번 H/G 공통 부하 파형이라고 쓰지 않는다.
+2) /home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/submission/figs/worldmem_rtl.png
+   용도: 10장 기존 RTL world 기록 사례. 출처 S9 slide8. H의 메모리 지도와 혼동 금지.
+3) /home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/submission/figs/pnr_layout.png
+   용도: 9장 기존 물리 배치 설명. 출처 S9 slide12. 최종 ECO8와 그림 버전 일치 확인 전에는 ECO8 최종 배치도라 단정 금지.
+4) /home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/submission/figs/wave_row_gating.png
+   용도: 메모리 행 게이팅 원리 보조. 출처 S9 slide10. H/G 전체 전력 승자 증거로 사용 금지.
+5) /home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/submission/figs/wave_blink.png
+   용도: 유휴 코어 클록 설명용 부록. 출처 S9 slide11. 실제 workload 전체 절감률로 일반화 금지.
+공통 정합·RTL·면적 비교는 S2/S3/S6의 표를 root가 새로 도식화하는 것이 출처 연결에 명확하다. 새 그림은 기존 결과 재표현임을 적는다.
+
+인계 완료 기준
+이 문서는 기존 PPTX XML·제출 DOCX XML·OT 추출문·최종 비교문·품질 JSON·RTL JSON을 읽고 만든 내용안이다. 수치 전체를 원시 로그에서 새로 독립 재검증한 것은 아니다. 물리·기하 세부 값은 S1의 통합 검토 결과를 인용했다. 원본 문서의 오래된 주장과 비교 결과의 한계를 분리해 root가 발표 제작에 사용할 수 있도록 정리했다.

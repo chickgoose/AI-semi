@@ -1,0 +1,611 @@
+{
+  "status": "읽기 전용 대조 완료; 수집 대상 목록이며 업로드/제출 영수증 아님",
+  "method": "기존 CSV 집계와 저장 JSON 대조, 파일 SHA256 대조. compare.py/RTL/EDA 실행하지 않음.",
+  "files": [
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/FINAL_CHECKS.txt",
+      "bytes": 484,
+      "sha256": "2e38500c5bdef8e4fda9827084de9478533d3f01881764744e83b17be5010183",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/FOLLOWUP_PROTOCOL.freeze.json",
+      "bytes": 127,
+      "sha256": "499c6f9e8a93197a56db5a5e9062f95a076ef5709d249606a11c12dc9aacb7fc",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/FOLLOWUP_PROTOCOL.txt",
+      "bytes": 479,
+      "sha256": "76da58658c56cd06c6086a038d8563657afedceb7a609e2ecca6169e79876274",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/PROTOCOL.sha256",
+      "bytes": 79,
+      "sha256": "926c7bd4cdb612ea4c9b1413249d0f7325a431f71a1c2bbc365cc89c6bccc6b3",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/PROTOCOL.txt",
+      "bytes": 3888,
+      "sha256": "6f037fb140b459c0d20463fcb7d590cb7bef8313d446f1f4ae846f5662be51fb",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/REPORT.md",
+      "bytes": 12231,
+      "sha256": "fc2ffb4846d45d2b5ef47bb72015bc6bafb02e00f21aee652887354cb73ffae4",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/checks.json",
+      "bytes": 423,
+      "sha256": "8ff4d49719af0a102d73bfbde7cbeb36e73265a5cb491b5307c3a91a0321aee9",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/compare.py",
+      "bytes": 7553,
+      "sha256": "a4f45822107ff88d86aec00ff71c5a6faa7296e954cabfb2479fde342a7fe35e",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/followup_sources_manifest.json",
+      "bytes": 1133,
+      "sha256": "25906de102964123a407e57ce2e458e9ac088342ec371ac049d9ebb9f20cd38f",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/freeze.json",
+      "bytes": 136,
+      "sha256": "a4a5de308a00afd9163c2f23778da06ce7084c4b9abc78cf2e3e042912e95abf",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/inspect_versions.py",
+      "bytes": 1906,
+      "sha256": "f4f8e85ecc3b2195d012ea517563865f6742851c2784e192bcf612a42674d5e5",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/mismatches.json",
+      "bytes": 2,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/raw_cases.csv",
+      "bytes": 3980967,
+      "sha256": "6879ec72636696b0455d983a2326d2261e89e351e5248cb2bc92df1e477827a3",
+      "role": "원시 개별 좌표 결과; 반드시 수집"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/run.log",
+      "bytes": 3035,
+      "sha256": "66d3af680023c02d44bf503d1a328f7d4f0eb386951346799d9e57e7f0f75aeb",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/run.sh",
+      "bytes": 237,
+      "sha256": "b7f23896b8ce6d0b33f499e183846f36328060a5c27334a3134cada3e258c8e8",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/run_environment.json",
+      "bytes": 469,
+      "sha256": "c051f4a58cff3cbec5e59c11da5ac53c76037d20800677e2f4133236c607e47e",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/ganghee_final/syn_run/rtl/coord_transform_rmcm.v",
+      "bytes": 2259,
+      "sha256": "3bbe7b904c6a9480d87fb5e7a4cf3be1100045c11ec4cab08b3c9061cbf38476",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/ganghee_final/syn_run/rtl/coord_transform_rmcm_lut.vh",
+      "bytes": 1049721,
+      "sha256": "957620a47f32cb9471f190865f6febdadef204ebb729d821a16b4a51d0e95ced",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/gf_rot1024/rtl/coord_transform_cos1024.vh",
+      "bytes": 53339,
+      "sha256": "5f92a3494e058e065188d39fe5dadaa0bd0fe23a872e62f38ed41b52afb2fc58",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/gf_rot1024/rtl/coord_transform_rotate2d_1024.v",
+      "bytes": 4351,
+      "sha256": "e2483432d2900732de8f76e29f8b24fe77cfa04515aaea8ab95912726286fb61",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/gf_rot1024/rtl/coord_transform_sin1024.vh",
+      "bytes": 53339,
+      "sha256": "ae07fb12fb10835aaf36b3232f00b0bade34ab9cdc8d53c8ae7d1c27bd22c7d9",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/code/rtl/chip_s_full.sv",
+      "bytes": 4826,
+      "sha256": "06a0472cc07bc85c9dfdcf293aa00be35791cb215ffb046b526508cdf288bee5",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/code/rtl/est_cordic.sv",
+      "bytes": 2815,
+      "sha256": "53941cf5c0f3e73bce40ab729a10c42f901ea44ab4a2fa5a370b9e16dc1203e4",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/code/rtl/est_core.sv",
+      "bytes": 22318,
+      "sha256": "a30a7a6f2a01f4a3bbf222bd32fe371926f63bf6e35286320c801e7806805379",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/code/rtl/pix_serializer.sv",
+      "bytes": 1424,
+      "sha256": "7259568b843b34389869d4c9841dcdf2123a94c0e491ce5da4cb5864785e298d",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/code/rtl/world_writer.sv",
+      "bytes": 5860,
+      "sha256": "ee991ab944ff4bec718b6da03c9cb045d7bbc882597eba07df73363d299e3221",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/code/rtl/xf_b8.sv",
+      "bytes": 5319,
+      "sha256": "d3191a7b26e5a88a751b8984c3ab3c521192db59d422c4c1df37d8bd66e52169",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/job25/rtl/chip_s_full.sv",
+      "bytes": 4826,
+      "sha256": "06a0472cc07bc85c9dfdcf293aa00be35791cb215ffb046b526508cdf288bee5",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/job25/rtl/est_cordic.sv",
+      "bytes": 2815,
+      "sha256": "53941cf5c0f3e73bce40ab729a10c42f901ea44ab4a2fa5a370b9e16dc1203e4",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/job25/rtl/est_core.sv",
+      "bytes": 22318,
+      "sha256": "a30a7a6f2a01f4a3bbf222bd32fe371926f63bf6e35286320c801e7806805379",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/job25/rtl/pix_serializer.sv",
+      "bytes": 1424,
+      "sha256": "7259568b843b34389869d4c9841dcdf2123a94c0e491ce5da4cb5864785e298d",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/job25/rtl/world_writer.sv",
+      "bytes": 5860,
+      "sha256": "ee991ab944ff4bec718b6da03c9cb045d7bbc882597eba07df73363d299e3221",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/job25/rtl/xf_b8.sv",
+      "bytes": 5319,
+      "sha256": "d3191a7b26e5a88a751b8984c3ab3c521192db59d422c4c1df37d8bd66e52169",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/aer_tx16_coord_transform_mul1024.v",
+      "bytes": 3916,
+      "sha256": "dbd28ad170de9ff1c249c41d18befe593f5b5fb4d5341286abfc37436e73e14d",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/aer_tx16_coord_transform_v1.v",
+      "bytes": 4038,
+      "sha256": "6b025e6ceae406077bcd7d89ba12a60b810a733bbbb0d26c0726fec2d0551588",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_cos1024.vh",
+      "bytes": 53339,
+      "sha256": "5f92a3494e058e065188d39fe5dadaa0bd0fe23a872e62f38ed41b52afb2fc58",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_cos_lut.vh",
+      "bytes": 13123,
+      "sha256": "026f128380eb6711258975b29a77d145db66bf4480741657cc3e202ce85c49f2",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_rmcm.v",
+      "bytes": 2259,
+      "sha256": "3bbe7b904c6a9480d87fb5e7a4cf3be1100045c11ec4cab08b3c9061cbf38476",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_rmcm_lut.vh",
+      "bytes": 1033328,
+      "sha256": "3363f3a6a6991bd5232aa5b09fdfd17987ce44b42746d8a74507dab670df8e85",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_rmcm_lut_v1.vh",
+      "bytes": 253110,
+      "sha256": "e1171f80bad7ebc19256bfb52a2f3396b0f5848e6391281d1d003626f474d579",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_rmcm_v1.v",
+      "bytes": 1675,
+      "sha256": "dab5810d1d442d569b328e4b91eda2bc3c7ebda15ae75b4dd3c15199c799548d",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_rotate2d.v",
+      "bytes": 4341,
+      "sha256": "1e1e252a71da484cc2aa5655fcded64919d286cdf9b81f1a8e1a0c761bf83f67",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_rotate2d_1024.v",
+      "bytes": 4351,
+      "sha256": "e2483432d2900732de8f76e29f8b24fe77cfa04515aaea8ab95912726286fb61",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_sin1024.vh",
+      "bytes": 53339,
+      "sha256": "ae07fb12fb10835aaf36b3232f00b0bade34ab9cdc8d53c8ae7d1c27bd22c7d9",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_sin_lut.vh",
+      "bytes": 13123,
+      "sha256": "d448115f53fe493ba854fdbf39c34986ed747510c259b07f895b16269d5e7c20",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/scripts/coord_transform_model.py",
+      "bytes": 10165,
+      "sha256": "ca2b442ee458ec917b4fc5bad149a3939bd4b0ce2324dd8e26a60d5bf67b9aec",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources_manifest.json",
+      "bytes": 9297,
+      "sha256": "acf49e4244c834169cc0a9fb0059442318fc96eca02f0964c2ab8534b2ce285c",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/summary.json",
+      "bytes": 7987,
+      "sha256": "227bc822f0dd71a942a8f294efd99bcdd2395ff39e437d925eab8ecdaa09aae3",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/version_checks.json",
+      "bytes": 753,
+      "sha256": "fd70ea962703842a845605c39c77b9fd1bf19968cb25655ee4e3ffdab3d217ae",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/version_checks.log",
+      "bytes": 754,
+      "sha256": "0ebc4040c7e364c7665b59c580f89a60765e4fcff72f25c62e6c78792960f575",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/write_report.py",
+      "bytes": 12920,
+      "sha256": "d1002cd606439975e4dfacc66cbcadf15561b905d66f88ebc0122709c7349266",
+      "role": "기하 재현 및 출처 보존"
+    },
+    {
+      "path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt",
+      "bytes": 11298,
+      "sha256": "75d0f4f72a9fcbfbad327ea6293e44b4ccd6a911d20402900e9c09b2fc513493",
+      "role": "최종 결론 및 공통 기준"
+    },
+    {
+      "path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/geometry_report.md",
+      "bytes": 12231,
+      "sha256": "fc2ffb4846d45d2b5ef47bb72015bc6bafb02e00f21aee652887354cb73ffae4",
+      "role": "최종 결론 및 공통 기준"
+    },
+    {
+      "path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/PROTOCOL_KO.txt",
+      "bytes": 3314,
+      "sha256": "658e57205a6c41247cac404ae1cb01b7e5052f1655cacc4f3ccfe22207b44bb1",
+      "role": "최종 결론 및 공통 기준"
+    }
+  ],
+  "source_integrity": [
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/code/rtl/xf_b8.sv",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/code/rtl/xf_b8.sv",
+      "recorded_sha256": "d3191a7b26e5a88a751b8984c3ab3c521192db59d422c4c1df37d8bd66e52169",
+      "source_sha256_now": "d3191a7b26e5a88a751b8984c3ab3c521192db59d422c4c1df37d8bd66e52169",
+      "copy_sha256_now": "d3191a7b26e5a88a751b8984c3ab3c521192db59d422c4c1df37d8bd66e52169",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/code/rtl/est_cordic.sv",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/code/rtl/est_cordic.sv",
+      "recorded_sha256": "53941cf5c0f3e73bce40ab729a10c42f901ea44ab4a2fa5a370b9e16dc1203e4",
+      "source_sha256_now": "53941cf5c0f3e73bce40ab729a10c42f901ea44ab4a2fa5a370b9e16dc1203e4",
+      "copy_sha256_now": "53941cf5c0f3e73bce40ab729a10c42f901ea44ab4a2fa5a370b9e16dc1203e4",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/code/rtl/est_core.sv",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/code/rtl/est_core.sv",
+      "recorded_sha256": "a30a7a6f2a01f4a3bbf222bd32fe371926f63bf6e35286320c801e7806805379",
+      "source_sha256_now": "a30a7a6f2a01f4a3bbf222bd32fe371926f63bf6e35286320c801e7806805379",
+      "copy_sha256_now": "a30a7a6f2a01f4a3bbf222bd32fe371926f63bf6e35286320c801e7806805379",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/code/rtl/world_writer.sv",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/code/rtl/world_writer.sv",
+      "recorded_sha256": "ee991ab944ff4bec718b6da03c9cb045d7bbc882597eba07df73363d299e3221",
+      "source_sha256_now": "ee991ab944ff4bec718b6da03c9cb045d7bbc882597eba07df73363d299e3221",
+      "copy_sha256_now": "ee991ab944ff4bec718b6da03c9cb045d7bbc882597eba07df73363d299e3221",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/code/rtl/pix_serializer.sv",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/code/rtl/pix_serializer.sv",
+      "recorded_sha256": "7259568b843b34389869d4c9841dcdf2123a94c0e491ce5da4cb5864785e298d",
+      "source_sha256_now": "7259568b843b34389869d4c9841dcdf2123a94c0e491ce5da4cb5864785e298d",
+      "copy_sha256_now": "7259568b843b34389869d4c9841dcdf2123a94c0e491ce5da4cb5864785e298d",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/code/rtl/chip_s_full.sv",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/code/rtl/chip_s_full.sv",
+      "recorded_sha256": "06a0472cc07bc85c9dfdcf293aa00be35791cb215ffb046b526508cdf288bee5",
+      "source_sha256_now": "06a0472cc07bc85c9dfdcf293aa00be35791cb215ffb046b526508cdf288bee5",
+      "copy_sha256_now": "06a0472cc07bc85c9dfdcf293aa00be35791cb215ffb046b526508cdf288bee5",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/rtl/xf_b8.sv",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/job25/rtl/xf_b8.sv",
+      "recorded_sha256": "d3191a7b26e5a88a751b8984c3ab3c521192db59d422c4c1df37d8bd66e52169",
+      "source_sha256_now": "d3191a7b26e5a88a751b8984c3ab3c521192db59d422c4c1df37d8bd66e52169",
+      "copy_sha256_now": "d3191a7b26e5a88a751b8984c3ab3c521192db59d422c4c1df37d8bd66e52169",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/rtl/est_cordic.sv",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/job25/rtl/est_cordic.sv",
+      "recorded_sha256": "53941cf5c0f3e73bce40ab729a10c42f901ea44ab4a2fa5a370b9e16dc1203e4",
+      "source_sha256_now": "53941cf5c0f3e73bce40ab729a10c42f901ea44ab4a2fa5a370b9e16dc1203e4",
+      "copy_sha256_now": "53941cf5c0f3e73bce40ab729a10c42f901ea44ab4a2fa5a370b9e16dc1203e4",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/rtl/est_core.sv",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/job25/rtl/est_core.sv",
+      "recorded_sha256": "a30a7a6f2a01f4a3bbf222bd32fe371926f63bf6e35286320c801e7806805379",
+      "source_sha256_now": "a30a7a6f2a01f4a3bbf222bd32fe371926f63bf6e35286320c801e7806805379",
+      "copy_sha256_now": "a30a7a6f2a01f4a3bbf222bd32fe371926f63bf6e35286320c801e7806805379",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/rtl/world_writer.sv",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/job25/rtl/world_writer.sv",
+      "recorded_sha256": "ee991ab944ff4bec718b6da03c9cb045d7bbc882597eba07df73363d299e3221",
+      "source_sha256_now": "ee991ab944ff4bec718b6da03c9cb045d7bbc882597eba07df73363d299e3221",
+      "copy_sha256_now": "ee991ab944ff4bec718b6da03c9cb045d7bbc882597eba07df73363d299e3221",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/rtl/pix_serializer.sv",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/job25/rtl/pix_serializer.sv",
+      "recorded_sha256": "7259568b843b34389869d4c9841dcdf2123a94c0e491ce5da4cb5864785e298d",
+      "source_sha256_now": "7259568b843b34389869d4c9841dcdf2123a94c0e491ce5da4cb5864785e298d",
+      "copy_sha256_now": "7259568b843b34389869d4c9841dcdf2123a94c0e491ce5da4cb5864785e298d",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/hyunsu_round2/job25/rtl/chip_s_full.sv",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/hyunsu_round2/job25/rtl/chip_s_full.sv",
+      "recorded_sha256": "06a0472cc07bc85c9dfdcf293aa00be35791cb215ffb046b526508cdf288bee5",
+      "source_sha256_now": "06a0472cc07bc85c9dfdcf293aa00be35791cb215ffb046b526508cdf288bee5",
+      "copy_sha256_now": "06a0472cc07bc85c9dfdcf293aa00be35791cb215ffb046b526508cdf288bee5",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/coord_transform_rmcm.v",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_rmcm.v",
+      "recorded_sha256": "3bbe7b904c6a9480d87fb5e7a4cf3be1100045c11ec4cab08b3c9061cbf38476",
+      "source_sha256_now": "3bbe7b904c6a9480d87fb5e7a4cf3be1100045c11ec4cab08b3c9061cbf38476",
+      "copy_sha256_now": "3bbe7b904c6a9480d87fb5e7a4cf3be1100045c11ec4cab08b3c9061cbf38476",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/coord_transform_rmcm_v1.v",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_rmcm_v1.v",
+      "recorded_sha256": "dab5810d1d442d569b328e4b91eda2bc3c7ebda15ae75b4dd3c15199c799548d",
+      "source_sha256_now": "dab5810d1d442d569b328e4b91eda2bc3c7ebda15ae75b4dd3c15199c799548d",
+      "copy_sha256_now": "dab5810d1d442d569b328e4b91eda2bc3c7ebda15ae75b4dd3c15199c799548d",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/coord_transform_rmcm_lut.vh",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_rmcm_lut.vh",
+      "recorded_sha256": "3363f3a6a6991bd5232aa5b09fdfd17987ce44b42746d8a74507dab670df8e85",
+      "source_sha256_now": "3363f3a6a6991bd5232aa5b09fdfd17987ce44b42746d8a74507dab670df8e85",
+      "copy_sha256_now": "3363f3a6a6991bd5232aa5b09fdfd17987ce44b42746d8a74507dab670df8e85",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/coord_transform_rmcm_lut_v1.vh",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_rmcm_lut_v1.vh",
+      "recorded_sha256": "e1171f80bad7ebc19256bfb52a2f3396b0f5848e6391281d1d003626f474d579",
+      "source_sha256_now": "e1171f80bad7ebc19256bfb52a2f3396b0f5848e6391281d1d003626f474d579",
+      "copy_sha256_now": "e1171f80bad7ebc19256bfb52a2f3396b0f5848e6391281d1d003626f474d579",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/coord_transform_rotate2d_1024.v",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_rotate2d_1024.v",
+      "recorded_sha256": "e2483432d2900732de8f76e29f8b24fe77cfa04515aaea8ab95912726286fb61",
+      "source_sha256_now": "e2483432d2900732de8f76e29f8b24fe77cfa04515aaea8ab95912726286fb61",
+      "copy_sha256_now": "e2483432d2900732de8f76e29f8b24fe77cfa04515aaea8ab95912726286fb61",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/coord_transform_rotate2d.v",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_rotate2d.v",
+      "recorded_sha256": "1e1e252a71da484cc2aa5655fcded64919d286cdf9b81f1a8e1a0c761bf83f67",
+      "source_sha256_now": "1e1e252a71da484cc2aa5655fcded64919d286cdf9b81f1a8e1a0c761bf83f67",
+      "copy_sha256_now": "1e1e252a71da484cc2aa5655fcded64919d286cdf9b81f1a8e1a0c761bf83f67",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/coord_transform_cos1024.vh",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_cos1024.vh",
+      "recorded_sha256": "5f92a3494e058e065188d39fe5dadaa0bd0fe23a872e62f38ed41b52afb2fc58",
+      "source_sha256_now": "5f92a3494e058e065188d39fe5dadaa0bd0fe23a872e62f38ed41b52afb2fc58",
+      "copy_sha256_now": "5f92a3494e058e065188d39fe5dadaa0bd0fe23a872e62f38ed41b52afb2fc58",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/coord_transform_sin1024.vh",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_sin1024.vh",
+      "recorded_sha256": "ae07fb12fb10835aaf36b3232f00b0bade34ab9cdc8d53c8ae7d1c27bd22c7d9",
+      "source_sha256_now": "ae07fb12fb10835aaf36b3232f00b0bade34ab9cdc8d53c8ae7d1c27bd22c7d9",
+      "copy_sha256_now": "ae07fb12fb10835aaf36b3232f00b0bade34ab9cdc8d53c8ae7d1c27bd22c7d9",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/coord_transform_cos_lut.vh",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_cos_lut.vh",
+      "recorded_sha256": "026f128380eb6711258975b29a77d145db66bf4480741657cc3e202ce85c49f2",
+      "source_sha256_now": "026f128380eb6711258975b29a77d145db66bf4480741657cc3e202ce85c49f2",
+      "copy_sha256_now": "026f128380eb6711258975b29a77d145db66bf4480741657cc3e202ce85c49f2",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/coord_transform_sin_lut.vh",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/coord_transform_sin_lut.vh",
+      "recorded_sha256": "d448115f53fe493ba854fdbf39c34986ed747510c259b07f895b16269d5e7c20",
+      "source_sha256_now": "d448115f53fe493ba854fdbf39c34986ed747510c259b07f895b16269d5e7c20",
+      "copy_sha256_now": "d448115f53fe493ba854fdbf39c34986ed747510c259b07f895b16269d5e7c20",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/aer_tx16_coord_transform_mul1024.v",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/aer_tx16_coord_transform_mul1024.v",
+      "recorded_sha256": "dbd28ad170de9ff1c249c41d18befe593f5b5fb4d5341286abfc37436e73e14d",
+      "source_sha256_now": "dbd28ad170de9ff1c249c41d18befe593f5b5fb4d5341286abfc37436e73e14d",
+      "copy_sha256_now": "dbd28ad170de9ff1c249c41d18befe593f5b5fb4d5341286abfc37436e73e14d",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/rtl/aer_tx16_coord_transform_v1.v",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/rtl/aer_tx16_coord_transform_v1.v",
+      "recorded_sha256": "6b025e6ceae406077bcd7d89ba12a60b810a733bbbb0d26c0726fec2d0551588",
+      "source_sha256_now": "6b025e6ceae406077bcd7d89ba12a60b810a733bbbb0d26c0726fec2d0551588",
+      "copy_sha256_now": "6b025e6ceae406077bcd7d89ba12a60b810a733bbbb0d26c0726fec2d0551588",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/scripts/coord_transform_model.py",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/redred-faer/scripts/coord_transform_model.py",
+      "recorded_sha256": "ca2b442ee458ec917b4fc5bad149a3939bd4b0ce2324dd8e26a60d5bf67b9aec",
+      "source_sha256_now": "ca2b442ee458ec917b4fc5bad149a3939bd4b0ce2324dd8e26a60d5bf67b9aec",
+      "copy_sha256_now": "ca2b442ee458ec917b4fc5bad149a3939bd4b0ce2324dd8e26a60d5bf67b9aec",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/ganghee_final/syn_run/rtl/coord_transform_rmcm.v",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/ganghee_final/syn_run/rtl/coord_transform_rmcm.v",
+      "recorded_sha256": "3bbe7b904c6a9480d87fb5e7a4cf3be1100045c11ec4cab08b3c9061cbf38476",
+      "source_sha256_now": "3bbe7b904c6a9480d87fb5e7a4cf3be1100045c11ec4cab08b3c9061cbf38476",
+      "copy_sha256_now": "3bbe7b904c6a9480d87fb5e7a4cf3be1100045c11ec4cab08b3c9061cbf38476",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/ganghee_final/syn_run/rtl/coord_transform_rmcm_lut.vh",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/ganghee_final/syn_run/rtl/coord_transform_rmcm_lut.vh",
+      "recorded_sha256": "957620a47f32cb9471f190865f6febdadef204ebb729d821a16b4a51d0e95ced",
+      "source_sha256_now": "957620a47f32cb9471f190865f6febdadef204ebb729d821a16b4a51d0e95ced",
+      "copy_sha256_now": "957620a47f32cb9471f190865f6febdadef204ebb729d821a16b4a51d0e95ced",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_rot1024/rtl/coord_transform_rotate2d_1024.v",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/gf_rot1024/rtl/coord_transform_rotate2d_1024.v",
+      "recorded_sha256": "e2483432d2900732de8f76e29f8b24fe77cfa04515aaea8ab95912726286fb61",
+      "source_sha256_now": "e2483432d2900732de8f76e29f8b24fe77cfa04515aaea8ab95912726286fb61",
+      "copy_sha256_now": "e2483432d2900732de8f76e29f8b24fe77cfa04515aaea8ab95912726286fb61",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_rot1024/rtl/coord_transform_cos1024.vh",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/gf_rot1024/rtl/coord_transform_cos1024.vh",
+      "recorded_sha256": "5f92a3494e058e065188d39fe5dadaa0bd0fe23a872e62f38ed41b52afb2fc58",
+      "source_sha256_now": "5f92a3494e058e065188d39fe5dadaa0bd0fe23a872e62f38ed41b52afb2fc58",
+      "copy_sha256_now": "5f92a3494e058e065188d39fe5dadaa0bd0fe23a872e62f38ed41b52afb2fc58",
+      "unchanged": true
+    },
+    {
+      "source": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/gf_rot1024/rtl/coord_transform_sin1024.vh",
+      "copy": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry/sources/gf_rot1024/rtl/coord_transform_sin1024.vh",
+      "recorded_sha256": "ae07fb12fb10835aaf36b3232f00b0bade34ab9cdc8d53c8ae7d1c27bd22c7d9",
+      "source_sha256_now": "ae07fb12fb10835aaf36b3232f00b0bade34ab9cdc8d53c8ae7d1c27bd22c7d9",
+      "copy_sha256_now": "ae07fb12fb10835aaf36b3232f00b0bade34ab9cdc8d53c8ae7d1c27bd22c7d9",
+      "unchanged": true
+    }
+  ],
+  "csv_audit": [
+    {
+      "scenario": "orbit1024",
+      "metric": "h_common_grid1_pixel",
+      "count": 16384,
+      "csv_rmse": 0.46955243092262694,
+      "csv_max": 1.0004309843265233,
+      "summary_agrees": true
+    },
+    {
+      "scenario": "orbit1024",
+      "metric": "g_native_grid1_pixel",
+      "count": 16384,
+      "csv_rmse": 0.41375400368691323,
+      "csv_max": 0.7071067811865476,
+      "summary_agrees": true
+    },
+    {
+      "scenario": "legacy256",
+      "metric": "h_common_grid1_pixel",
+      "count": 4096,
+      "csv_rmse": 0.4298363657229665,
+      "csv_max": 0.7071067811865476,
+      "summary_agrees": true
+    },
+    {
+      "scenario": "legacy256",
+      "metric": "g_native_grid1_pixel",
+      "count": 4096,
+      "csv_rmse": 0.4297400311796973,
+      "csv_max": 0.7071067811865476,
+      "summary_agrees": true
+    }
+  ],
+  "csv_counts": {
+    "orbit1024": 16384,
+    "legacy256": 4096
+  },
+  "csv_multiply_rmcm_mismatches": 0
+}

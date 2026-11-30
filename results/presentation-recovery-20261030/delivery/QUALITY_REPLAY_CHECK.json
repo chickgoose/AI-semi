@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "common_rows": 70763,
+  "excluded_rows": 334,
+  "projection_sha256": {
+    "G_B1": "2d8c4e964b2e47f9483763274b60cdead33f65a7a9a3ad85036831e33d4471eb",
+    "H_C": "932af269bbdb5c59844f8650894b718d7f5cdae9bb4c749dab62bcb266827c83"
+  },
+  "results": {
+    "G_B1": {
+      "median_px": 2.5789000249642173,
+      "p95_px": 17.680032028104012,
+      "within4_fraction": 0.677854245862951
+    },
+    "H_C": {
+      "median_px": 2.7977983129453348,
+      "p95_px": 15.2068741770018,
+      "within4_fraction": 0.6436414510407982
+    }
+  },
+  "scope": "Replay of saved Sep22 SW projections only; no new estimator, RTL or EDA experiment."
+}

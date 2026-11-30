@@ -1,0 +1,24 @@
+1번: PASS.
+
+2번: 반드시 수정 — 회전만 허용하는 과제 전제를 대본과 화면에 명시.
+SLIDE_CONTENT.json [1].note의 “센서가 움직이면 같은 물체도 다른 센서 좌표에 나타나므로”를 “센서가 고정된 위치에서 방향만 바꾸면 같은 물체도 다른 센서 좌표에 나타나므로”로 교체.
+[1].items[11]의 “센서 움직임 반영\n공간 주소 생성”을 “고정 위치의 회전 반영\n공간 주소 생성”으로 교체(text와 lines 모두).
+근거: /home/chickgoose/projects/a8/results/submission-comparison-20261029/ot_extracted.txt PAGE 3의 “단, 센서는고정된 위치에서 방향만 바꾼다.” 일반 병진 운동까지 처리하는 과제로 읽히지 않도록 한정해야 한다.
+
+4번: PASS. 정합·RTL·수식 재현·동일 저장 FF 비교가 구분되고 개발용 문턱을 공식 기준으로 오인시키지 않는다.
+
+11번: 반드시 수정 — SW B1, 변환 수식, RTL 시험의 버전을 종합 문장에서 분리.
+[10].note 첫 문장 “종합하면 강희는 이번 B1 비교에서 중앙값과 4픽셀 이내 비율, 제한된 변환 정확도와 최대부하 수락 수에서 유리했습니다.”를 아래로 교체:
+“종합하면 강희는 이번 B1 소프트웨어 비교에서 정합 중앙값과 4픽셀 이내 비율이 유리했습니다. 별도로 공통 원호 조건의 변환 수식 재현과 mul1024의 동일 한 픽셀 최대부하 RTL 시험에서도 각각 변환 정확도와 수락 수가 유리했습니다.”
+근거: /home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt §2~5. B1 소프트웨어 비교가 RTL/수식 결과까지 낸 것처럼 묶지 않는다.
+
+11번: 반드시 수정 — final3 선택 카드의 p95를 SW 결과로 명시.
+[10].items[7] 중 “정합 p95에 강점”을 “별도 C/K8 SW 비교: 정합 p95에 강점”으로 교체(text와 lines 모두).
+근거: /home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt §2~3. p95는 C/K8 파생 projection 측정이고 final3 칩 출력의 정합 측정이 아니다.
+11번 나머지 조건부 추천 및 최종 선택 미확정 표현: PASS.
+
+12번: PASS — 기존 비교의 미완료 영역과 공식 제출 완료 아님을 유지한다. 서버 보관·해시 확인 문장은 수행 계획으로 읽히며, 이 PASS는 서버 업로드 완료 사실의 검증을 뜻하지 않는다.
+
+QA_KO.txt: 담당 발표 흐름 관련 답변 PASS. 지표별 강점, 인과성 차이, 최종 depth/Sep15 비교 미완료, 독립 셀 확대와 공간 확대의 구분, 조건부 추천 및 최종 선택 미확정이 기존 근거와 일치한다. Q2의 raw frame 1896 연결은 /home/chickgoose/projects/a1/results/presentation-recovery-20261030/delivery/reviews/a5/DELIVERY_REVIEW.txt의 대조 기록과 일치한다.
+
+1→2→4→11→12 흐름: 위 필수 문구 수정 후 PASS. 문제·과제 범위→비교 기준→조건부 선택→남은 검증 순서에 근거상 모순 없음.

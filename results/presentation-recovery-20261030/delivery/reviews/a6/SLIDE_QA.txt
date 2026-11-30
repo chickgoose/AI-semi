@@ -1,0 +1,18 @@
+6번 공통 RTL: PASS. 표의 제공·수락·처리/출력 수, 최대부하 평균 지연 4.002 cycles 반올림과 최대 지연, note의 미수락·종점 차이·일반화 제한이 기존 원시 로그 및 RTL_COMPARISON.json과 일치한다.
+
+14번 native 과부하: 수치와 PASS 해석은 PASS. 반드시 수정할 문구:
+- 표 머리글 “손실 또는 overrun” → “입력 overrun(미수락)”. 해당 61,160건은 입력 거절이며 수락 후 writer 손실이 아니다.
+- source 및 화면 근거에 “evidence/a1/throughput/package/runs02/native_rotate/console.log” 추가. 현재 native_burst 로그만 인용하여 매 클록 1소스 순환 행의 출처가 빠져 있다.
+
+QA_KO.txt: 7·8번 PASS. 9번은 반드시 다음 문장으로 교체:
+“현수는 writer cache admission이고 강희는 외부 write 포트입니다. 현수는 frame-end flush를 완료했고 TB 행동 메모리 모델의 read/write가 각각 1회 관찰됐습니다. 강희 외부 배열은 구현하지 않았습니다. 물리 SRAM 검증이나 동일한 시스템 메모리 완료 처리량으로 해석하지 않습니다.”
+교체 대상: 기존 9번 답변의 “실제 memory read/write 각 1회”는 행동 모델 접근이라는 경계를 명시해야 한다.
+
+대조 근거:
+/home/chickgoose/projects/a1/results/submission-comparison-20261029/RTL_COMPARISON.json
+/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/common_gap8/console.log
+/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/common_gap2/console.log
+/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/common_gap1/console.log
+/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/native_rotate/console.log
+/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/native_burst/console.log
+/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/tb_common_poseknown.sv

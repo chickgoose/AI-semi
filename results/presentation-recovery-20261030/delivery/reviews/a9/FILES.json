@@ -1,0 +1,1319 @@
+{
+  "purpose": "증거 수집 의존성 목록. 복사 완료나 서버 전달 receipt가 아님. directory 항목은 하위 전체 수집 대상이며 파일별 해시가 아님.",
+  "existing_review_sha256": "e7ca721bf201b93d04087ebba38cd8ba67420d5974d11e74dd2802e5dba6ee43",
+  "entries": [
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/QUALITY_FINAL_VERIFIED.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/QUALITY_FINAL_VERIFIED.json",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/sep22_G_B1_projection.npz",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/QUALITY_FINAL_VERIFIED.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "2d8c4e964b2e47f9483763274b60cdead33f65a7a9a3ad85036831e33d4471eb",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a4/results/submission-comparison-20261029/sep22_H_C_a5_snapshot_projection.npz",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/QUALITY_FINAL_VERIFIED.json",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "932af269bbdb5c59844f8650894b718d7f5cdae9bb4c749dab62bcb266827c83",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/Q&A/3차/extracted/2026-09-22-16-42-32-DELTA.h5",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "20179fff747260a770c563fee63e564a3649d4996f19dca1907bc96138d9468c",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/Q&A/3차/extracted/2026-09-22-16-42-32-DELTA.dvs",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "3f0e2021e77e7244a84a3caa2163b59e8d6d9dfd500dc55785517c602358a643",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/syn/reports/keyframe_slam/delta_K_theta_b1.npy",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "2ed69ead60dcd71de8d6045bae1b1ec4e192e4e51162699128aa0de899cc829c",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a4/results/submission-comparison-20261029/raw_frames/sep22.jsonl",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "2d38039e14bdecd70a2a0dbdce740bb8aaef1a6b50c90be328d1ff36a2b8ca68",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a4/results/submission-comparison-20261029/READY.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "df5e2c79c6c18382b24f3abcf3593414c305c7249755d4a48cac372892e10e7c",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a7/results/full-closure-20261029/followup/sep22_frame_audit.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "7e1a294da8ac4cd712e76287b1c8e48570aa2ce573e20e97d668b92d8b9b4f92",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a5/results/submission-comparison-20261029/sep22_queries.npz",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "f4be8448c3ea5c3c3b0b801f8765ea8ad88100842d82d0eaf41991d1a6ebbf9b",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a5/results/submission-comparison-20261029/FREEZE.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "f990718629027bc1708e109e4d9bd1b82970a1afa81e0ad3921358f48ce3d2fa",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a5/results/submission-comparison-20261029/sep22_frozen.json.gz",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "ae6b1fcafce612f66c2ec68f46054d21e73a569d457172d6c0249c8298e9a017",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a5/results/submission-comparison-20261029/PROTOCOL.txt",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "0eedb73ee3ab0841867514a8ac927e5e402a171fbe6a01f7662daa13422ad605",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a5/results/submission-comparison-20261029/runner.py",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "fdd2c7976daf0352820a039a8e238bc5cfca9e7cfd7e31675b8abb6deed96b65",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a4/results/submission-comparison-20261029/sep22_H_C_a5_snapshot_projection.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "d694c4a5010fd0e734aa20eeeeb60a8037e3900c7eb136c4c691adbc33e96fcd",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a4/results/submission-comparison-20261029/trajectories/H_C_a5_snapshot_sep22.jsonl",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "eef403b52bb33c6f844906372f5154dca27d735a0c974de08f6e36da2a4dad89",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/scripts/keyframe_slam_delta.py",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "b387a38d157998f4b9e06aea074995a35312d991ecbd83189d816d19d525e7e4",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/scripts/delta_rotation_cmax.py",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "681f0f1f6851cd769d18921bfd4488782ddc18b43047a20ef136e4034e5498b5",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/scripts/delta_map_track.py",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "00168d04df6e094350d308792796e7eb9571d21b81800cb045863ff01145c09c",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/team-sync-20261029/server/redred-faer/scripts/external/hyunsu_decode_dvs.py",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "09c5eaab98f4bef488914a8df6be5d33a216fd20c28800d71c1f260975fd52ae",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a3/results/submission-comparison-20261029/check_time_relation.py",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "f26b353397c5b998c6ab4bd3edaa15d977bbe17907a2a12a63dc4b767fd3df0a",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a3/results/submission-comparison-20261029/h5_provenance.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "2976e9b8a7b667f99c3d06ec356e3eb5c99b12bce5956a9de1eaf320bbd52d77",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/adapter.py",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "3120e109b011cf23b7aa71b92d9dca014ab7c6bcecb64f93f34605f6065695a5",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/run_followup.py",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "943de46be40e1b95d6197d60f4f5c9ed3c8e0810c263a570f92ebbbe1ff23beb",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/frame_mapping.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "5f1d14e03bae5ecc6748f48fd71dfdb619836309326dd1330af085755e2bed12",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/document_current_B1.npy",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "2ed69ead60dcd71de8d6045bae1b1ec4e192e4e51162699128aa0de899cc829c",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/SDK_H5_IDENTITY.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "cc7c6b44d291bc632edd40fa7c549fd31de0f972d9f7cd8767a6149ce985e4a1",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/delta-integration-20260925/sdk-output/sep22-full.bin",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_FINAL_SOURCE.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "f12681219b71fa0f563c5ab9b93a3aa79040d3076542ade233eddbe9bfd16441",
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json",
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_submit_closure_20261029.JRCnzJ/replay_bundle/rtl/aer_decoder.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "975b8569aa939e09c237bdfb37a114c3da9125d25e15a9e644e918f10e1ef09c",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_submit_closure_20261029.JRCnzJ/replay_bundle/rtl/chip_s_full.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "06a0472cc07bc85c9dfdcf293aa00be35791cb215ffb046b526508cdf288bee5",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_submit_closure_20261029.JRCnzJ/replay_bundle/rtl/chip_s_top.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "5d55d008a8eca9183f0ebcb501943f9df4df254b5c07de22565f06043c4dbd90",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_submit_closure_20261029.JRCnzJ/replay_bundle/rtl/est_cordic.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "53941cf5c0f3e73bce40ab729a10c42f901ea44ab4a2fa5a370b9e16dc1203e4",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_submit_closure_20261029.JRCnzJ/replay_bundle/rtl/est_core.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "a30a7a6f2a01f4a3bbf222bd32fe371926f63bf6e35286320c801e7806805379",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_submit_closure_20261029.JRCnzJ/replay_bundle/rtl/est_plane.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "543408d6df77be9ff7e3e74e91345e7f1ad2a5828ec2c8ce035f80f5c78baf86",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_submit_closure_20261029.JRCnzJ/replay_bundle/rtl/est_tok_expand.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "d1cdf56a00057bbb29dde8696a9ec38a56791e83475fe1617f544ca41b73a640",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_submit_closure_20261029.JRCnzJ/replay_bundle/rtl/est_top.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "b233e95bea475218bd95b464e9617c193ab575c79ff0bb191ef7ba82dd0af203",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_submit_closure_20261029.JRCnzJ/replay_bundle/rtl/mem_bank_8k.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "bfbfa6970166bfcd15f158fee22f1258a6d040426c876e61738ff2c28452d2e3",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_submit_closure_20261029.JRCnzJ/replay_bundle/rtl/pix_serializer.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "7259568b843b34389869d4c9841dcdf2123a94c0e491ce5da4cb5864785e298d",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_submit_closure_20261029.JRCnzJ/replay_bundle/rtl/world_mem.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "769f20482f9e8c67ca59ad7b8728c11a37a5817a54c8cf91885b4f278c9bd616",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_submit_closure_20261029.JRCnzJ/replay_bundle/rtl/world_writer.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "ee991ab944ff4bec718b6da03c9cb045d7bbc882597eba07df73363d299e3221",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_submit_closure_20261029.JRCnzJ/replay_bundle/rtl/xf_b8.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "d3191a7b26e5a88a751b8984c3ab3c521192db59d422c4c1df37d8bd66e52169",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_full_closure_20261029.4dg7Zh/a4_v2/tb_cold_full.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "c5ddd980589cded78e9299229cb05686c1843d6eaed9f9d8f72d074631dd61e9",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_full_closure_20261029.4dg7Zh/a4_v2/run_rtl.py",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "4578dc21ebf109bcccd421ecd8cc9202db773a18872bbeedf59bd5ead42ad107",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_full_closure_20261029.4dg7Zh/a4_v2/full_pan/meta.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "e7107dc5a23aabb2bf4d941f2eb71f76eb32289bbc4e3a15d45b888efa69f923",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_full_closure_20261029.4dg7Zh/a4_v2/full_pan/words.hex",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "2c4b2f0313c0a14d9029fa474a6ee0ce66dcd8631504be2aeb7f4c15042598cf",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_full_closure_20261029.4dg7Zh/a4_v2/full_pan/mem_final_w.hex",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "763496b3e052c83a87130c8cc48bdf3948c9da5406ebe47e8279ed6d8fa03c5d",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_full_closure_20261029.4dg7Zh/a4_v2/full_pan/wgrid.hex",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "04d7b3b2ccc100ab6a3fd452eaf1d054ca0c4487e0d78a70c2247204fee056c6",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_full_closure_20261029.4dg7Zh/a4_v2/full_pan/cfg.hex",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "1b364d8f3624be9c442c49c0e64366a8f57ffbcd1fbc8ce0a5f8d2abef1838e6",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_full_closure_20261029.4dg7Zh/a4_v2/full_pan/exp_fp.hex",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "3d189aeeb43769335bcf71adaa37b84a1313d5fd4937fd52f482953accf9901a",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_full_closure_20261029.4dg7Zh/a4_v2/full_pan/counts.hex",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "91558b9ac1aaa4c7ff5b2a97e25f08de00ddf01e87dfef471948b7b55b86996d",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/aiasic26911/junyoung_full_closure_20261029.4dg7Zh/a4_v2/full_pan/exp_win.hex",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/H_FULL_PAN_RTL_RECEIPT.json"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "recorded_sha256": "bbbc4b769974238af6a74fd4997a048fa4b69a61ba99178ad08861a4c0a1c8d5",
+      "local_status": "과거 서버 경로: 원격 현존 여부 미확인"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/verify_final_quality.py",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput_text02.tar.gz",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/PROTOCOL_KO.txt",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/RTL_COMPARISON.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/summarize_rtl.py",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput.tar.gz",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/run_server.sh",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_SOURCE.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/geometry_summary.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/physical_common_scope.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/QUALITY_COMMON.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/physical_comparison.txt",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/geometry_report.md",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/tb_common_poseknown.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/SOURCE_MANIFEST.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/tb_mul1024_native.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/coord_transform_sin1024.vh",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/arbiter8.v",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/world_mem_writer.v",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/coord_transform_cos1024.vh",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/arbiter4_tree.v",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/coord_transform_rotate2d_1024.v",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/aer_tx16_trad_rowcol_fovea_cluster2_steal_buf_polarity_pose_w.v",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/small_fifo.v",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/aer_tx16_coord_transform_mul1024.v",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/rtl/arbiter2.v",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/hyunsu/chip_s_top.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/hyunsu/pix_serializer.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/hyunsu/xf_b8.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/hyunsu/world_writer.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/hyunsu/aer_decoder.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/hyunsu/mem_bank_8k.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/hyunsu/world_mem.sv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/common_gap2/command.txt",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/common_gap2/console.log",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/common_gap2/exit_code.txt",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/native_rotate/command.txt",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/native_rotate/console.log",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/native_rotate/exit_code.txt",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/common_gap1/command.txt",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/common_gap1/console.log",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/common_gap1/exit_code.txt",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/common_gap8/command.txt",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/common_gap8/console.log",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/common_gap8/exit_code.txt",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/native_burst/command.txt",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/native_burst/console.log",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/package/runs02/native_burst/exit_code.txt",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/FINAL_COMPARISON_KO.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a3/results/submission-comparison-20261029/followup/COMPARISON.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a9/results/presentation-recovery-20261030/REVIEW.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a2/results/submission-comparison-20261029/geometry",
+      "source_documents": [
+        "/home/chickgoose/projects/a9/results/presentation-recovery-20261030/REVIEW.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "directory"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a7/results/submission-comparison-20261029",
+      "source_documents": [
+        "/home/chickgoose/projects/a9/results/presentation-recovery-20261030/REVIEW.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "directory"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a9/results/submission-comparison-20261029",
+      "source_documents": [
+        "/home/chickgoose/projects/a9/results/presentation-recovery-20261030/REVIEW.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "directory"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a1/results/team-sync-20261029/server",
+      "source_documents": [
+        "/home/chickgoose/projects/a9/results/presentation-recovery-20261030/REVIEW.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "directory"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a7/results/submission-comparison-20261029/source_manifest.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/physical_comparison.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a7/results/submission-comparison-20261029/physical_reports.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/physical_comparison.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a7/results/submission-comparison-20261029/originals",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/physical_comparison.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "directory"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a7/results/submission-comparison-20261029/validation.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/physical_comparison.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a7/results/submission-comparison-20261029/area_rows.csv",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/physical_comparison.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a7/results/submission-comparison-20261029/execution.json",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/physical_comparison.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a7/results/submission-comparison-20261029/extract_physical.py",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/physical_comparison.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    },
+    {
+      "original_path": "/home/chickgoose/projects/a7/results/submission-comparison-20261029/make_comparison.py",
+      "source_documents": [
+        "/home/chickgoose/projects/a1/results/submission-comparison-20261029/reviews/physical_comparison.txt"
+      ],
+      "archive_relative_path": null,
+      "collection_status": "미수집: root 전달용 목록",
+      "hash_verified_this_review": false,
+      "local_status": "로컬 존재",
+      "kind": "file"
+    }
+  ],
+  "external_dependencies": [
+    {
+      "path": "/tools/cadence/XCELIUMMAIN2309/tools/bin/xrun",
+      "status": "서버 도구·라이선스 미확인",
+      "source": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/throughput/run_server.sh"
+    },
+    {
+      "dependency": "Python, NumPy; a3/a4 절대경로 및 a3 followup/COMPARISON.json",
+      "source": "/home/chickgoose/projects/a1/results/submission-comparison-20261029/verify_final_quality.py",
+      "status": "재실행하지 않음"
+    },
+    {
+      "dependency": "동일 물리 run의 netlist/SDC/SDF/library 및 macro 모델; source_manifest.json의 원본 경로 연결 필요",
+      "source": "/home/chickgoose/projects/a7/results/submission-comparison-20261029/source_manifest.json",
+      "status": "모든 library 존재·사용권·재현 환경 미확인"
+    }
+  ]
+}
