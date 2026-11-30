@@ -1,0 +1,6 @@
+tb/clean/aer_bench_if.sv
+rtl/candidates/a3_exact_scalar_prefix_k2/rtl/a3_exact_scalar_prefix_k2.sv
+rtl/candidates/a3_exact_scalar_prefix_k2/promotion/rtl/a3_k2_zero_feature_wrapper.sv
+rtl/candidates/a3_exact_scalar_prefix_k2/promotion/binding/a3_k2_clean_binding.sv
+tb/clean/aer_clean_assertions.sv
+tb/clean/aer_clean_tb.sv
