@@ -1,0 +1,260 @@
+{
+  "schema": "a9.k2-final-candidate-capability-manifest.v1",
+  "owner": "A9",
+  "scope": "FINAL_A2_A3_P6_DIGITAL_COMPONENT_CONTRACT",
+  "source_count": 16,
+  "address_width_bits": 4,
+  "integration": {
+    "scheduler_choice": [
+      "a2_batched_iwrr_k2",
+      "a3_exact_scalar_prefix_k2"
+    ],
+    "endpoint": "a7_p6_exact_pair_endpoint",
+    "scheduler_to_endpoint_mapping": {
+      "bundle_valid": "grant_count != 0",
+      "grant_count": "unchanged_0_1_2",
+      "ordered_addresses": "lane0_then_lane1",
+      "commit": "one_bundle_fire_advances_exactly_grant_count_policy_microsteps"
+    },
+    "RETIRE_LANES": 2,
+    "partial_scheduler_commit": false,
+    "independent_retire_stalls": "require_a_separate_charged_buffer_after_p6",
+    "always_ready_request_to_retire_latency_cycles": {
+      "a2_batched_iwrr_k2_plus_p6": 1,
+      "a3_exact_scalar_prefix_k2_plus_p6": 2
+    }
+  },
+  "candidates": {
+    "a2_batched_iwrr_k2": {
+      "kind": "scheduler",
+      "repository": {
+        "root_key": "a2",
+        "git_commit": "d74ff962aaf07c5209f1a1d1c69832735c654a0d",
+        "component_root": "candidates/a2_batched_iwrr_k2"
+      },
+      "status": {
+        "digital_functional": "GO",
+        "physical_and_widened_link": "HOLD"
+      },
+      "policy": {
+        "name": "batched_iwrr_k2",
+        "semantic_grade": "DISTINCT_WEIGHTED_POLICY_NOT_EXACT_SCALAR_PREFIX",
+        "calendar_rows": [1, 2, 0, 1, 2, 3, 1, 2, 1, 2, 1, 2],
+        "persistent_six_commit_row_grants": [1, 5, 5, 1],
+        "sparse_fallback": "per_microstep_cyclic_row_scan_no_debt_or_credit",
+        "advance": "one_calendar_microstep_per_committed_address"
+      },
+      "atomic_offer": {
+        "timing": "combinational_fresh_offer_registered_only_when_stalled",
+        "count_values": [0, 1, 2],
+        "ordered_address_fields": 2,
+        "explicit_bundle_valid": false,
+        "valid_expression": "grant_count != 0",
+        "commit_expression": "grant_count != 0 && bundle_ready",
+        "count_zero_commit": false,
+        "stalled_offer": "internally_captured_and_stable",
+        "commit_scope": "all_count_lanes_together"
+      },
+      "ready_capability": {
+        "atomic_bundle_backpressure": true,
+        "independent_lane_ready": false,
+        "stalled_policy_stable": true,
+        "downstream_retire_backpressure": "not_in_scheduler_boundary"
+      },
+      "RETIRE_LANES": 2,
+      "storage": {
+        "registered_state_bits": 22,
+        "policy_bits": 12,
+        "held_offer_bits": 10,
+        "queue_bits": 0,
+        "breakdown": "4_bit_calendar_cursor_plus_four_2_bit_row_pointers_plus_hold_valid_hold_two_and_two_4_bit_addresses"
+      },
+      "latency": {
+        "request_level_to_fresh_offer_cycles": 0,
+        "offer_commit_to_p6_retire_cycles": 1,
+        "request_level_to_p6_retire_cycles_always_ready": 1
+      },
+      "reset": {
+        "polarity": "active_high",
+        "timing": "synchronous_state_reset",
+        "effects": "cursor_and_row_pointers_zero_held_offer_cleared_outputs_forced_zero",
+        "external_requirement": "system_reset_clears_external_req_bitmap"
+      },
+      "drain": {
+        "exported": true,
+        "signal": "drain_idle",
+        "condition": "req == 0 && !hold_q",
+        "accepted_work_flush_on_reset": false
+      },
+      "link_width": {
+        "owns_physical_link": false,
+        "logical_offer_payload_bits": 10,
+        "grant_bitmap_sideband_bits": 16,
+        "physical_link_signals": null
+      },
+      "source_files": {
+        "CONTRACT.md": "e373df5980329c14862c6edacf645d1d29995bde50129c26c6f7b305b777ae6f",
+        "rtl/a2_batched_iwrr_k2.sv": "800d320cdb82a53ce84e4bace69f27a241eef1aaebf447025394574b994a135d",
+        "rtl/files.f": "a109f7e126f6052027934e0726612e3f13ba72df41abe3432d383d1ea6e42865"
+      }
+    },
+    "a3_exact_scalar_prefix_k2": {
+      "kind": "scheduler",
+      "repository": {
+        "root_key": "a3",
+        "git_commit": "bd1c1ee955685fc077afe930116a03bc49a8218f",
+        "component_root": "rtl/candidates/a3_exact_scalar_prefix_k2"
+      },
+      "status": {
+        "digital_functional": "GO",
+        "physical_timing_independent_lane_xcelium_formal": "HOLD"
+      },
+      "policy": {
+        "name": "exact_scalar_prefix_k2",
+        "semantic_grade": "EXACT_CANONICAL_FOVEA_SCALAR_PREFIX",
+        "persistent_row_ratio": [1, 5, 5, 1],
+        "lane0": "canonical_scalar_grant_g0",
+        "lane1": "canonical_next_scalar_grant_after_masking_g0_and_applying_all_g0_policy_transitions",
+        "advance": "one_canonical_scalar_microstep_per_committed_address"
+      },
+      "atomic_offer": {
+        "timing": "registered_offer",
+        "count_values": [0, 1, 2],
+        "ordered_address_fields": 2,
+        "explicit_bundle_valid": false,
+        "valid_expression": "grant_count != 0",
+        "commit_expression": "grant_count != 0 && bundle_ready",
+        "count_zero_commit": false,
+        "stalled_offer": "registered_count_addresses_and_saved_post_bundle_policy_stable",
+        "commit_scope": "all_count_lanes_together"
+      },
+      "ready_capability": {
+        "atomic_bundle_backpressure": true,
+        "independent_lane_ready": false,
+        "stalled_policy_stable": true,
+        "downstream_retire_backpressure": "not_in_scheduler_boundary"
+      },
+      "RETIRE_LANES": 2,
+      "storage": {
+        "registered_state_bits": 34,
+        "committed_policy_bits": 12,
+        "saved_post_bundle_policy_bits": 12,
+        "registered_offer_bits": 10,
+        "queue_bits": 0
+      },
+      "latency": {
+        "request_level_to_registered_offer_cycles": 1,
+        "offer_commit_to_p6_retire_cycles": 1,
+        "request_level_to_p6_retire_cycles_always_ready": 2
+      },
+      "reset": {
+        "polarity": "active_high",
+        "timing": "synchronous",
+        "effects": "round_zero_all_committed_and_saved_arbiter_tree_states_111_count_and_addresses_zero",
+        "stalled_offer": "aborted_without_retirement"
+      },
+      "drain": {
+        "exported": false,
+        "integration_condition": "source_pending == 0 && grant_count == 0",
+        "accepted_work_flush_on_reset": false
+      },
+      "link_width": {
+        "owns_physical_link": false,
+        "logical_offer_payload_bits": 10,
+        "physical_link_signals": null
+      },
+      "source_files": {
+        "README.md": "41144deadd0106aada07bce5708a3430b52512b45b5b14c2ff4a25be892aa0f9",
+        "candidate-profile.json": "6945c4e65b16b389ccb9dd2161d7eb6c8a31fb33b2e7d1e4b466ab7665da7a59",
+        "files.f": "a4574344a3181676de011c144c95818ea990f5a2d0438d815a45d00a01b3ae9d",
+        "rtl/a3_exact_scalar_prefix_k2.sv": "bd00ade6ebd5f6c5e03ff356393a59f1baf6d890cfb3809a10bf0cda3bb1b0d9"
+      }
+    },
+    "a7_p6_exact_pair_endpoint": {
+      "kind": "link_endpoint",
+      "repository": {
+        "root_key": "a7",
+        "git_commit": "89f8eb6a89095d7e29b41de83eb5ea89e1734f5e",
+        "component_root": "rtl/candidates/a7_p6_exact_pair_endpoint"
+      },
+      "status": {
+        "digital_functional": "GO",
+        "physical_ddr_timing_pvt_pnr_power": "HOLD"
+      },
+      "policy": {
+        "name": "scheduler_neutral",
+        "owns_or_ranks_policy": false,
+        "advance_evidence": "policy_microsteps_o_equals_grant_count_on_bundle_commit_else_zero"
+      },
+      "atomic_offer": {
+        "timing": "one_atomic_input_transaction_per_armed_reference_cycle",
+        "count_values": [0, 1, 2],
+        "ordered_address_fields": 2,
+        "explicit_bundle_valid": true,
+        "commit_expression": "bundle_valid_i && bundle_ready_o",
+        "count_zero_commit": true,
+        "count_zero_effect": "one_noop_commit_zero_microsteps_no_link_cell",
+        "count_three_effect": "protocol_error_ready_low_no_commit",
+        "stalled_offer_requirement": "valid_count_and_both_addresses_stable",
+        "commit_scope": "all_count_lanes_together"
+      },
+      "ready_capability": {
+        "atomic_bundle_backpressure": true,
+        "independent_lane_ready": false,
+        "ready_during_reset": false,
+        "ready_on_first_reference_edge_after_reset_release": false,
+        "steady_state_transactions_per_reference_cycle": 1,
+        "downstream_retire_backpressure": false,
+        "receiver_contract": "always_ready"
+      },
+      "RETIRE_LANES": 2,
+      "storage": {
+        "endpoint_core_state_bits": 40,
+        "queue_bits": 0,
+        "atomic_frontend_state_bits": 0,
+        "scheduler_policy_bits": 0
+      },
+      "latency": {
+        "accepted_nonempty_bundle_to_retire_cycles": 1,
+        "fixed": true,
+        "count_zero_launches_cell": false
+      },
+      "reset": {
+        "polarity": "active_low",
+        "timing": "asynchronous_clear_in_endpoint_state",
+        "legal_assertion": "only_after_drain_idle_o_while_p6_clk_o_low",
+        "mid_frame_behavior": "may_truncate_clock_and_is_not_a_delivery_or_flush_contract",
+        "release_arm_edges_before_ready": 1
+      },
+      "drain": {
+        "exported": true,
+        "signal": "drain_idle_o",
+        "condition": "!launch_fire && !frame_active && !p6_clk_o && !(raw_toggle ^ seen_toggle) && retire_valid_o == 0",
+        "excludes_unaccepted_external_offer": true
+      },
+      "link_width": {
+        "encoded_word_bits": 10,
+        "ddr_data_signals": 5,
+        "forwarded_clock_signals": 1,
+        "physical_link_signals": 6,
+        "fair_parallel_reference_signals": 10,
+        "word_layout": "pair_flag_reserved_zero_addr0_addr1_or_zero"
+      },
+      "source_files": {
+        "a7_p6_atomic_bundle_adapter.sv": "8000cf6de7b4eb64fe73ca3f1f4d38417d306408d04a21db26a718320ead5df4",
+        "a7_p6_atomic_bundle_frontend.sv": "369d878c40f31364c197830ae8534eff4b8c9e6b3fd326cb855b1d99566fc170",
+        "a7_p6_atomic_bundle_parallel_reference.sv": "fc6718bbe3749614b58befe684da810db462f71242dcfb656b4357b9edb1fa09",
+        "a7_p6_exact_pair_endpoint.f": "9ee786048ade844a6884e14ca5b6dfdd022be5edc2b1062db2444e647cb1d270",
+        "a7_p6_exact_pair_endpoint.sv": "73fab090ab363d44d5910d563785a4c28faf703185fc6715b140efcf64524c68",
+        "a7_p6_exact_pair_parallel_reference.sv": "251b80c0ad66167c5ac7edc86436507c848d4389d0151069fdc12608ab93316c",
+        "a7_p6_pair_launch.sv": "696c08a8275aa2e955b88bc72d5bf1d59d37f21eea5a1e33d85a172078de280c",
+        "a7_p6_pair_observer.sv": "7bb460ef147211e5af890773feea3d7e3dad150630c366b3740ddf646c5ee877",
+        "a7_p6_pair_rx.sv": "0691a1b8726de015ac9475218aa173729d29da19532a480aa94324a224b8b018",
+        "a7_p6_pair_tx.sv": "28a0290c5759e5e0ca8a39acd3bdb7182ee15011f4703ddb22dd194b207caceb"
+      },
+      "contract_files": {
+        "docs/research/a7_p6_exact_pair_endpoint.md": "d71ea1b99f2f0c8d9bcd2d7a4340d4b8274395f6329015036900780b7d0a137e"
+      }
+    }
+  }
+}
