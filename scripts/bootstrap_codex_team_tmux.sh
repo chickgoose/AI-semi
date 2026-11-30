@@ -20,6 +20,10 @@ if [[ ! -d "$repo" ]]; then
   exit 2
 fi
 
+# WSL/PC restarts erase registered worker worktrees that historically lived
+# under /tmp. Restore their committed branch/HEAD state before creating panes.
+"$repo/scripts/restore_registered_worktrees.sh" "$repo"
+
 if tmux has-session -t "=$session" 2>/dev/null; then
   printf 'refusing to overwrite existing tmux session: %s\n' "$session" >&2
   printf 'attach with: tmux attach-session -t %s\n' "$session" >&2
@@ -29,15 +33,32 @@ fi
 tmux new-session -d -s "$session" -x 200 -y 60 -n supervisor -c "$repo"
 tmux new-window -d -t "$session":1 -n agents -c "$repo"
 
-for _ in 1 2 3 4 5 6 7; do
-  tmux split-window -d -t "$session":agents -c "$repo"
-  tmux select-layout -t "$session":agents tiled >/dev/null
+# Build an explicit 4-column x 2-row grid.  tmux's generic "tiled" layout
+# chooses 3+3+2 for some terminal aspect ratios, so it is not a 4x2 contract.
+left_pane=$(tmux display-message -p -t "$session":agents.0 '#{pane_id}')
+right_pane=$(tmux split-window -d -h -p 50 -P -F '#{pane_id}' \
+  -t "$left_pane" -c "$repo")
+tmux split-window -d -h -p 50 -t "$left_pane" -c "$repo" >/dev/null
+tmux split-window -d -h -p 50 -t "$right_pane" -c "$repo" >/dev/null
+
+mapfile -t top_panes < <(
+  tmux list-panes -t "$session":agents -F '#{pane_left}:#{pane_id}' |
+    sort -t: -k1,1n |
+    cut -d: -f2-
+)
+if [[ ${#top_panes[@]} -ne 4 ]]; then
+  printf 'expected 4 top-row panes, got %s\n' "${#top_panes[@]}" >&2
+  exit 2
+fi
+for pane in "${top_panes[@]}"; do
+  tmux split-window -d -v -p 50 -t "$pane" -c "$repo" >/dev/null
 done
 
 mapfile -t panes < <(
-  tmux list-panes -t "$session":agents -F '#{pane_index}:#{pane_id}' |
-    sort -t: -k1,1n |
-    cut -d: -f2-
+  tmux list-panes -t "$session":agents \
+    -F '#{pane_top}:#{pane_left}:#{pane_id}' |
+    sort -t: -k1,1n -k2,2n |
+    cut -d: -f3-
 )
 if [[ ${#panes[@]} -ne 8 ]]; then
   printf 'expected 8 worker panes, got %s\n' "${#panes[@]}" >&2
@@ -54,11 +75,15 @@ for i in "${!panes[@]}"; do
   tmux select-pane -t "${panes[$i]}" -T "a${worker}"
   tmux send-keys -t "${panes[$i]}" "cd '$worktree'" Enter
   if [[ "$launch_workers" == "--launch-workers" ]]; then
-    tmux send-keys -t "${panes[$i]}" codex Enter
+    effort=medium
+    case "$worker" in
+      5|6|9) effort=high ;;
+    esac
+    tmux send-keys -t "${panes[$i]}" \
+      "codex -m gpt-5.6-sol -c 'model_reasoning_effort=\"$effort\"'" Enter
   fi
 done
 
-tmux select-layout -t "$session":agents tiled >/dev/null
 tmux select-window -t "$session":supervisor
 
 printf 'created tmux team: %s\n' "$session"

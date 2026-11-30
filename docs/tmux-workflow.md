@@ -9,6 +9,12 @@ cd /home/chickgoose/projects/a1
 scripts/bootstrap_codex_team_tmux.sh
 ```
 
+bootstrap은 먼저 `scripts/restore_registered_worktrees.sh`를 실행하여 재부팅으로 사라진 등록 `/tmp` worktree의 커밋된 branch/HEAD를 복구한다. Git에 들어가지 않은 `/tmp` 미커밋·untracked 파일은 복구되지 않는다. worktree만 복구할 때는 다음을 실행한다.
+
+```bash
+scripts/restore_registered_worktrees.sh
+```
+
 새 세션 인수인계와 운영 원칙은 `docs/NEW_SESSION_HANDOFF_20260818.md`가 우선한다. `docs/tmux_all_agents_layout_20260814.txt`의 21-pane 레이아웃은 역사적 기록이며 현재 기본 구성이 아니다.
 
 ## 최종 구성

@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "worldmap.perception.exchange/v1",
+  "title": "Worldmap perception candidate/assay exchange contract",
+  "description": "Ideal synthetic contrast-link estimator assay only; not the UZH raw threshold-sensor pipeline. World coordinates are Y-up: lon=atan2(X,Z), lat=asin(Y), and tangent gradient=(dL/dlon/cos(lat), dL/dlat). Candidate inputs contain measured links and causal design rows only. Candidate inputs and assay-only truth are separate. worldmap.perception.evaluate_stream accepts only candidate_input.observations, never assay_truth. sequence_id isolates estimator state; visit_id identifies a causally completed acquisition visit for later-visit validation and cannot encode truth or choose thresholds/rules.",
+  "type": "object",
+  "required": ["schema_version", "candidate_input"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "worldmap.perception.exchange/v1"},
+    "candidate_input": {
+      "type": "object",
+      "required": ["observations"],
+      "additionalProperties": false,
+      "properties": {
+        "observations": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/observation"}
+        }
+      }
+    },
+    "assay_truth": {
+      "description": "Optional external scorer data. This object MUST NOT be passed to evaluate_stream.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "true_change_steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["sequence_id", "step", "region"],
+            "additionalProperties": false,
+              "properties": {
+                "sequence_id": {"type": "string"},
+                "step": {"type": "integer", "minimum": 0},
+                "region": {"type": "string"},
+                "old_gradient": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}},
+                "new_gradient": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}
+            }
+          }
+        },
+        "true_gradients": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["sequence_id", "step", "gradient"],
+            "additionalProperties": false,
+            "properties": {
+              "sequence_id": {"type": "string"},
+              "step": {"type": "integer", "minimum": 0},
+              "gradient": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {"type": "number"}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "ray": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {"type": "number"}
+    },
+    "observation": {
+      "type": "object",
+      "required": [
+        "observation_id",
+        "sequence_id",
+        "step",
+        "time_s",
+        "ray_prev",
+        "ray_curr",
+        "contrast_delta",
+        "noise_variance"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "observation_id": {"type": ["string", "integer"]},
+        "sequence_id": {"type": "string", "minLength": 1},
+        "step": {"type": "integer", "minimum": 0},
+        "time_s": {"type": "number"},
+        "ray_prev": {"$ref": "#/$defs/ray"},
+        "ray_curr": {"$ref": "#/$defs/ray"},
+        "contrast_delta": {"type": "number"},
+        "noise_variance": {"type": "number", "exclusiveMinimum": 0},
+        "pose_angular_sigma_rad": {"type": "number", "minimum": 0},
+        "link_valid": {"type": "boolean"},
+        "visit_id": {"type": ["string", "integer"]}
+      }
+    }
+  },
+  "candidate_output_contract": {
+    "description": "Informative, non-schema annotation: evaluate_stream returns a JSON-serializable dict containing schema_version, mode, config, metrics, state_cost, update_counts, refinement, detections, prediction_records, and trace_hash. Each prediction_record exposes the selected pre-update tangent-gradient estimate, displacement, and predicted contrast for external spatial-truth scoring. Detections carry observation identity/step only; external assay_truth scores true delay."
+  }
+}
