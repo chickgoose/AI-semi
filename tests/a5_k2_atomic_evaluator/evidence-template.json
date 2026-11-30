@@ -1,0 +1,34 @@
+{
+  "schema": "a5_k2_atomic_candidate_evidence_v2",
+  "candidate": {
+    "id": "REPLACE_CANDIDATE_ID",
+    "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "binding_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "runner_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "policy_class": "actual_fovea_snapshot_prefix",
+    "policy_id": "actual_fovea_snapshot_prefix_v1",
+    "edge_semantics_id": "occurrence_latch_before_offer_same_index_edge_v1",
+    "commit_semantics_id": "atomic_bundle_ready_count_microsteps_v1",
+    "native_reset_state_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "qualification": "OWNER_RTL_V2_EVIDENCE",
+    "claims": {"full_future_trace_equivalence": false}
+  },
+  "provenance": {
+    "mode": "PINNED_OWNER_RUNNER",
+    "source_commit": "0000000000000000000000000000000000000000",
+    "runner_output_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "vector_bundle_sha256": "005040bbfe34b0eff08fcbc135a0d3369c2bc92bbc454cf8dbe8be6a62ef9cb2",
+  "runs": [{
+    "name": "REPLACE_RUN",
+    "run_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "cycles": [{
+      "cycle": 0,
+      "offer": {"grant_count": 0, "addresses": []},
+      "committed_microsteps": 0,
+      "trusted_oracle_state_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "native_policy_state_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "drain_idle": true
+    }]
+  }]
+}

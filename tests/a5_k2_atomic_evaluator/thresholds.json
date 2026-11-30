@@ -1,0 +1,29 @@
+{
+  "schema": "a5_k2_atomic_thresholds_v2",
+  "hard_gates": {
+    "atomic_all_or_nothing": true,
+    "distinct_ordered_addresses": true,
+    "held_offer_and_policy_stable": true,
+    "microstep_delta_equals_committed_count": true,
+    "persistent_commit_window_events": 120,
+    "persistent_row_counts": [10, 50, 50, 10],
+    "reset_phantom_count": 0,
+    "sparse_max_occurrence_to_accept_cycles": 2,
+    "truthful_drain": true
+  },
+  "comparison": {
+    "cross_policy_grade_ranking": "forbidden",
+    "aggregate_score": "forbidden",
+    "fixed_window_event_per_cycle_equivalence_band": {"absolute": 0.005, "relative": 0.01},
+    "source_overrun_ratio_equivalence_band": {"absolute": 0.005},
+    "p99_occurrence_to_accept_equivalence_band": {"absolute_cycles": 1, "relative": 0.05},
+    "minimum_all_three_matched_events_total": 7,
+    "minimum_all_three_matched_events_per_latency_run": 7,
+    "minimum_all_three_coverage_ratio_total": 0.8,
+    "minimum_all_three_jaccard_total": 0.8,
+    "minimum_all_three_coverage_ratio_per_latency_run": 0.8,
+    "minimum_all_three_jaccard_per_latency_run": 0.8,
+    "accept_to_retire": "not a scheduler metric; add the same bound A7 link result after scheduler comparison",
+    "ranking": "rank only exact FULL policy+edge+commit peers after cohort gates; otherwise INCOMPARABLE/HOLD and no Pareto"
+  }
+}

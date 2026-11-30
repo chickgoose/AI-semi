@@ -1,0 +1,13 @@
+{
+  "schema": "a5_k2_atomic_adversarial_lock_v2",
+  "bundle_sha256": "005040bbfe34b0eff08fcbc135a0d3369c2bc92bbc454cf8dbe8be6a62ef9cb2",
+  "runs": [
+    {"name": "persistent_weight_120", "cycles": 104, "run_sha256": "3f0c54af79615bc315f39f8d20c28db66abe2264b9eeef5bfaa4d9660027f463"},
+    {"name": "sparse_work_conservation", "cycles": 44, "run_sha256": "ce7ec80568468b2e95661966561594c7e20c714567bf47d1a58ab91a42e9839c"},
+    {"name": "same_row_distinct_pair", "cycles": 18, "run_sha256": "19bee0160613e159fd24a6f8f4774c3ae0cbd5047a6713b472799527eb41dd6a"},
+    {"name": "stale_second_revalidation", "cycles": 20, "run_sha256": "64cef42cbb4e5c1e84eea1b699c3a13aaeb1ee11777feb28fff7bffc060e2cb6"},
+    {"name": "future_arrival_divergence_witness", "cycles": 16, "run_sha256": "0978225b6bce7ba7ef282776b023e158c84be3d14ef20ec214ca033b5d295813"},
+    {"name": "atomic_bundle_stall", "cycles": 22, "run_sha256": "1b5dd60d3cd242eb260c9b1c18f0f01a3e43c7b7b0de04a72384afe2b2b55847"},
+    {"name": "reset_abort_no_phantom", "cycles": 16, "run_sha256": "e0b845a60fa2382ffb0b4b75db7f2df3fe9820bb284305744fa2b30740b583f1"}
+  ]
+}

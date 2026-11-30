@@ -1,0 +1,144 @@
+{
+  "schema": "a5_k2_atomic_owner_bindings_v1",
+  "a5_parent": {
+    "commit": "41c425bec79aca6c84f5856ca7dee2a4865a6447",
+    "status": "SUPERSEDED_FOR_SCHEDULER_COMPARISON",
+    "reason": "per-lane retire-ready evidence cannot prove one atomic scheduler bundle handshake",
+    "files": {
+      "tests/a5_k2_common_evaluator/evaluate_k2.py": "512129fcd302e511a88c896ac7824f903a359a612915922c13ff6738354ce444",
+      "tests/a5_k2_common_evaluator/schemas/k2-candidate-evidence.schema.json": "43849e665f6ee8ff580806523446f2be3fd7a6917d38e5580a8b103c0c1c275f",
+      "tests/a5_k2_common_evaluator/thresholds.json": "1d6e4c0f4f0a32d1ac15f3bde595cb5be42c513b76ce5eedcc41dadee54de0ad",
+      "tests/a5_fovea_a7_structural/fixtures/aer_tx16_trad_rowcol_fovea.v": "353ffa6e2530400688561e3cb54f1f40ac0aa2de423b765254fbe06f6a5f806e",
+      "tests/a5_fovea_a7_structural/fixtures/arbiter4_tree.v": "108d3ddfd386c2e537ee4eb757dfcd0a6c1d3a50b22c41cbbacc34741bd86e31",
+      "tests/a5_fovea_a7_structural/fixtures/arbiter2.v": "25d2ffcfe9fbddda4925627e91d52249ee495a1ba91eb40c22b157993da9a684"
+    }
+  },
+  "owners": {
+    "a2": {
+      "commit": "d74ff962aaf07c5209f1a1d1c69832735c654a0d",
+      "parent_commit": "7c30d54866d81e856f9aa652db236c3a9face924",
+      "status": "ATOMIC_SCHEMA_COMPATIBLE_ALTERNATIVE_WEIGHTED",
+      "reason": "committed follow-up adds count/address bundle_ready, internally held offer under request changes, and one cursor microstep per committed address",
+      "v2_evidence": {
+        "candidate_id": "a2-batched-iwrr-k2",
+        "policy_class": "alternative_weighted",
+        "policy_id": "a2_iwrr_calendar_v1",
+        "edge_semantics_id": "occurrence_latch_before_offer_same_index_edge_v1",
+        "commit_semantics_id": "atomic_bundle_ready_count_microsteps_v1",
+        "source_path": "candidates/a2_batched_iwrr_k2/rtl/a2_batched_iwrr_k2.sv",
+        "source_sha256": "800d320cdb82a53ce84e4bace69f27a241eef1aaebf447025394574b994a135d",
+        "binding_path": null,
+        "binding_sha256": null,
+        "runner_path": null,
+        "runner_sha256": null,
+        "native_reset_state_sha256": null,
+        "receipt_commit": null,
+        "evidence_path": null,
+        "evidence_sha256": null,
+        "runner_output_path": null,
+        "runner_output_sha256": null,
+        "status": "NOT_SUPPLIED"
+      },
+      "files": {
+        "candidates/a2_batched_iwrr_k2/A5_COMPATIBILITY.md": "08102b2e7cfc77fdd22d25f8d4b9887facad8534c050faeba762907a465e7f61",
+        "candidates/a2_batched_iwrr_k2/CONTRACT.md": "e373df5980329c14862c6edacf645d1d29995bde50129c26c6f7b305b777ae6f",
+        "candidates/a2_batched_iwrr_k2/model/batched_iwrr_k2.py": "032d2ccaa3c40b747e13b27dd2789daa3e88ad424a808672dd106657c3bf98d6",
+        "candidates/a2_batched_iwrr_k2/results/frozen_v4_replay.json": "2160e0770234477c212ed72317a9ee20be4f6f1298526a401d22ac4bd7a69ba2",
+        "candidates/a2_batched_iwrr_k2/results/qualification.json": "bcd3bc31b9c9b03787290a238f52aacb9b0af60e2b4c6f711b755672a78ef4ba",
+        "candidates/a2_batched_iwrr_k2/rtl/a2_batched_iwrr_k2.sv": "800d320cdb82a53ce84e4bace69f27a241eef1aaebf447025394574b994a135d"
+      }
+    },
+    "a3": {
+      "commit": "bd1c1ee955685fc077afe930116a03bc49a8218f",
+      "parent_commit": "632e68d247ec36a35b62dbd5c100b0a23d47cf7b",
+      "status": "ATOMIC_SCHEMA_COMPATIBLE_CANONICAL_SCALAR_PREFIX",
+      "reason": "latest follow-up retains atomic scheduler boundary and adds link/trace cross-validation, but no A5 v2 receipt",
+      "v2_evidence": {
+        "candidate_id": "a3-exact-scalar-prefix-k2",
+        "policy_class": "actual_fovea_snapshot_prefix",
+        "policy_id": "actual_fovea_snapshot_prefix_v1",
+        "edge_semantics_id": "occurrence_latch_before_offer_same_index_edge_v1",
+        "commit_semantics_id": "atomic_bundle_ready_count_microsteps_v1",
+        "source_path": "rtl/candidates/a3_exact_scalar_prefix_k2/rtl/a3_exact_scalar_prefix_k2.sv",
+        "source_sha256": "bd00ade6ebd5f6c5e03ff356393a59f1baf6d890cfb3809a10bf0cda3bb1b0d9",
+        "binding_path": null,
+        "binding_sha256": null,
+        "runner_path": null,
+        "runner_sha256": null,
+        "native_reset_state_sha256": null,
+        "receipt_commit": null,
+        "evidence_path": null,
+        "evidence_sha256": null,
+        "runner_output_path": null,
+        "runner_output_sha256": null,
+        "status": "NOT_SUPPLIED"
+      },
+      "files": {
+        "rtl/candidates/a3_exact_scalar_prefix_k2/README.md": "41144deadd0106aada07bce5708a3430b52512b45b5b14c2ff4a25be892aa0f9",
+        "rtl/candidates/a3_exact_scalar_prefix_k2/cross_validation/a5_trace_exporter.py": "6d617c35982ecf0570f959b6451399cb27bfbb1d32f0ab0b255d4b060a26175d",
+        "rtl/candidates/a3_exact_scalar_prefix_k2/evidence/cross-validation-followup.json": "24d89aaa31305ee8315de9c5a7a95311d8d837ac5ae036567219fbf906d7a417",
+        "rtl/candidates/a3_exact_scalar_prefix_k2/evidence/results.json": "b436ef84ac6717c5a1f857cfefb6a81d4bc6d42cc4a36c2cff72b7045b0fe908",
+        "rtl/candidates/a3_exact_scalar_prefix_k2/oracle.py": "c2c793a284cb6d58507de6e2d62c25ce54d7120bbd6f9ee642bd210528f0ff9c",
+        "rtl/candidates/a3_exact_scalar_prefix_k2/rtl/a3_exact_scalar_prefix_k2.sv": "bd00ade6ebd5f6c5e03ff356393a59f1baf6d890cfb3809a10bf0cda3bb1b0d9"
+      }
+    },
+    "a4": {
+      "commit": "0e613b6933f1bb92e9b2f75b79a50663187f17d3",
+      "parent_commit": "2884eb831cc6437efaa52bcd21929ab288f3d265",
+      "status": "ATOMIC_SCHEMA_COMPATIBLE_AGGREGATE_ONLY",
+      "reason": "latest follow-up keeps the atomic boundary and fixes live-reset outputs, but remains aggregate-only and has no A5 v2 receipt",
+      "v2_evidence": {
+        "candidate_id": "a4-paired-cortical-column-k2",
+        "policy_class": "alternative_weighted",
+        "policy_id": "a4_paired_cortical_column_v1",
+        "edge_semantics_id": "occurrence_latch_before_offer_same_index_edge_v1",
+        "commit_semantics_id": "atomic_bundle_ready_count_microsteps_v1",
+        "source_path": "rtl/candidates/a4_paired_cortical_column_k2/a4_paired_cortical_column_k2.sv",
+        "source_sha256": "56bde1a765cd750e5b4581e51d90ec1cf6893bcea9cbe904b09aeeafe89a0185",
+        "binding_path": null,
+        "binding_sha256": null,
+        "runner_path": null,
+        "runner_sha256": null,
+        "native_reset_state_sha256": null,
+        "receipt_commit": null,
+        "evidence_path": null,
+        "evidence_sha256": null,
+        "runner_output_path": null,
+        "runner_output_sha256": null,
+        "status": "NOT_SUPPLIED"
+      },
+      "files": {
+        "rtl/candidates/a4_paired_cortical_column_k2/README.md": "297928ed94e7528964b0e07bd889ec0f660d89a8585e95d3189706f1a112ec38",
+        "rtl/candidates/a4_paired_cortical_column_k2/a4_paired_cortical_column_k2.sv": "56bde1a765cd750e5b4581e51d90ec1cf6893bcea9cbe904b09aeeafe89a0185",
+        "rtl/candidates/a4_paired_cortical_column_k2/a4_pcck2_ordered_link_adapter.sv": "ec91ebfaa2358323def5711c083f9d2dfd7b8da85a49c8c321d152b0f1148689",
+        "rtl/candidates/a4_paired_cortical_column_k2/model.py": "88bf2637a30d251d80f066a45bc5e392726e67a94e0de465eebd162e5e701c52",
+        "rtl/candidates/a4_paired_cortical_column_k2/results/qualification.json": "035cf3d4556eba5113bbc30e5b049ffb37d133accd2ec5d1a95c4927f4b8b39e",
+        "rtl/candidates/a4_paired_cortical_column_k2/results/replay_summary.json": "cba69222c4428639af49e44e27396a26e631f354a9572927ee8c7c73f8857d7c",
+        "rtl/candidates/a4_paired_cortical_column_k2/results/reset_live_regression.json": "b23c073f97fdf65a4cbc3c400f06c7f342921c2222b84869f1f5c46d9dd1d954",
+        "rtl/candidates/a4_paired_cortical_column_k2/run_qualification.py": "33ef7b2d6e4bc26a2e234e4aab40c6be5237c2b03bbccc173ccad9b7983a4774"
+      }
+    },
+    "a7": {
+      "commit": "4dcafd8c63963f62cc30d0c41ceef206cfed705d",
+      "status": "COMPATIBLE_COMMON_LINK_ONLY",
+      "reason": "accepts one atomic count/address transaction; its retire latency and physical cost are a common addend, not a scheduler discriminator",
+      "files": {
+        "docs/research/a7_p6_exact_pair_endpoint.md": "d6fd3db127584ee39aa6fab768cd102f1a53bbeac92c9707c2fdcc9ddc955fed",
+        "rtl/candidates/a7_p6_exact_pair_endpoint/a7_p6_exact_pair_endpoint.sv": "73fab090ab363d44d5910d563785a4c28faf703185fc6715b140efcf64524c68",
+        "rtl/candidates/a7_p6_exact_pair_endpoint/a7_p6_pair_launch.sv": "696c08a8275aa2e955b88bc72d5bf1d59d37f21eea5a1e33d85a172078de280c",
+        "tests/a7_p6_exact_pair_endpoint/p6_exact_pair_model.py": "0a60c8c8d801b6e2fb884889add7d36b461a5e1df3f3d474802887d22ad62f44"
+      },
+      "follow_up": {
+        "commit": "747db00c0913a0681f482443c66e22a0f75c7373",
+        "status": "ATOMIC_FRONTEND_AND_PARTIAL_COMMIT_FALSIFIER_ADDED",
+        "files": {
+          "docs/research/a7_p6_exact_pair_endpoint.md": "d71ea1b99f2f0c8d9bcd2d7a4340d4b8274395f6329015036900780b7d0a137e",
+          "rtl/candidates/a7_p6_exact_pair_endpoint/a7_p6_atomic_bundle_adapter.sv": "8000cf6de7b4eb64fe73ca3f1f4d38417d306408d04a21db26a718320ead5df4",
+          "rtl/candidates/a7_p6_exact_pair_endpoint/a7_p6_atomic_bundle_frontend.sv": "369d878c40f31364c197830ae8534eff4b8c9e6b3fd326cb855b1d99566fc170",
+          "tests/a7_p6_exact_pair_endpoint/a7_p6_atomic_bundle_contract_tb.sv": "75874464160c4a90e8d564f0c7e7dd4bd4c4f64b9c1fbfff9f23bd2d8a987d12",
+          "tests/a7_p6_exact_pair_endpoint/run_all.sh": "6f3d851b0757c580f80fe5c2f92b50fd35f4b191eb296398b00056123efe5c43"
+        }
+      }
+    }
+  }
+}
